@@ -174,7 +174,7 @@ export function Header() {
           <Logo />
         </NavLink>
 
-        <nav aria-label="Primary" className="ml-2 hidden items-center gap-0.5 xl:flex">
+        <nav aria-label="Primary" className="ml-2 hidden items-center gap-0.5 lg:flex">
           {NAV.map((item) => {
             const active = item.match.includes(route.view);
             return (
@@ -206,7 +206,7 @@ export function Header() {
             className="hidden h-9 cursor-pointer items-center gap-2 rounded-lg border border-border/70 bg-card pl-3 pr-2 text-[13px] text-muted-foreground transition-colors hover:border-brand/40 hover:text-foreground lg:flex"
           >
             <Search className="h-3.5 w-3.5 shrink-0" />
-            <span className="w-24 text-left xl:w-36">Search catalog…</span>
+            <span className="w-20 text-left xl:w-32">Search catalog…</span>
             <kbd className="pointer-events-none rounded border border-border/60 bg-muted/60 px-1.5 py-0.5 font-mono text-[10px] font-semibold">
               ⌘K
             </kbd>
@@ -260,7 +260,7 @@ export function Header() {
             aria-label={mobileOpen ? "Close menu" : "Open menu"}
             aria-expanded={mobileOpen}
             onClick={() => setMobileOpen((v) => !v)}
-            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border/70 bg-card text-muted-foreground xl:hidden"
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border/70 bg-card text-muted-foreground lg:hidden"
           >
             {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
           </button>
@@ -273,7 +273,7 @@ export function Header() {
           role="dialog"
           aria-modal="true"
           aria-label="Mobile navigation"
-          className="border-t border-border/60 bg-background xl:hidden"
+          className="border-t border-border/60 bg-background lg:hidden"
         >
           <div className="mx-auto grid max-w-6xl gap-1 px-4 py-3">
             {NAV.map((item) => (

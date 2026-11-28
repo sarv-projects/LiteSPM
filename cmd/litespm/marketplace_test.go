@@ -7,7 +7,7 @@ import (
 
 func TestMarketplaceURL(t *testing.T) {
 	t.Setenv("LITESPM_WEB_URL", "")
-	if got := marketplaceURL(); got != "https://lite-spm-nine.vercel.app/marketplace" {
+	if got := marketplaceURL(); got != "https://litespm-web.sarveshbh-2022.workers.dev/marketplace" {
 		t.Fatalf("default marketplaceURL = %q", got)
 	}
 

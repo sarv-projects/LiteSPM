@@ -28,6 +28,19 @@ import { cn } from "@/lib/utils";
 import { useApp, exploreHash } from "@/lib/litespm/router";
 import { formatFull, formatDate, displayPackageName, formatVersion } from "@/lib/litespm/format";
 import { useRecentlyViewed } from "@/lib/litespm/hooks";
+
+function TermHint({ term, hint }: { term: string; hint: string }) {
+  return (
+    <abbr
+      title={hint}
+      aria-label={`${term}: ${hint}`}
+      tabIndex={0}
+      className="cursor-help border-b border-dotted border-muted-foreground/60 no-underline decoration-dotted focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-brand rounded-xs"
+    >
+      {term}
+    </abbr>
+  );
+}
 import type {
   CatalogHit,
   CatalogListResponse,
@@ -265,7 +278,7 @@ export function HomeView() {
               style={{ "--d": "520ms" } as React.CSSProperties}
             >
               <strong className="font-semibold text-foreground">Install once, sync 52 agents, undo byte-for-byte.</strong>{" "}
-              Preview every JSON or TOML diff before write, preserve your comments and sibling keys, and roll back cleanly via SHA-256 pre-image backups.
+              Preview every JSON or <TermHint term="TOML" hint="Human-readable config format used by Codex and Grok Build" /> diff before write, preserve your comments and sibling keys, and roll back cleanly via SHA-256 pre-image backups.
             </p>
 
             <div
@@ -1078,9 +1091,17 @@ export function HomeView() {
                   ["Byte-exact SHA-256 rollback", "litespm restore <id> (preserves comments)", "Manual undo", "No config rollback", "N/A"],
                   ["Agent-to-agent config porting", "litespm copy --from A --to B (strips secrets)", "Copy-paste & reformat", "No MCP config port", "N/A"],
                   ["Reproducible lockfile & SBOM", "litespm lock --check & CycloneDX/SPDX", "None", "Partial lock", "Image digests only"],
-                  ["Zero-runtime overhead", "Native CLI + stdio bridge (no Docker)", "Zero overhead", "Node.js required", "Requires Docker Desktop"],
-                ].map(([cap, litespmCol, manualCol, npxCol, dockerCol]) => (
-                  <tr key={cap} className="hover:bg-muted/20">
+                  [
+                    "Zero-runtime overhead",
+                    <span key="zero-rt">
+                      Native CLI + <TermHint term="stdio" hint="Local process pipe — no Docker container or background daemon required" /> bridge (no Docker)
+                    </span>,
+                    "Zero overhead",
+                    "Node.js required",
+                    "Requires Docker Desktop",
+                  ],
+                ].map(([cap, litespmCol, manualCol, npxCol, dockerCol], idx) => (
+                  <tr key={typeof cap === "string" ? cap : idx} className="hover:bg-muted/20">
                     <td className="px-4 py-3 font-medium text-foreground">{cap}</td>
                     <td className="px-4 py-3 font-medium text-brand">{litespmCol}</td>
                     <td className="px-4 py-3 text-muted-foreground">{manualCol}</td>

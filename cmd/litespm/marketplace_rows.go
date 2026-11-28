@@ -308,6 +308,14 @@ func buildMarketplaceRows(cat marketplaceSearcher, records []inventoryRecord, op
 				continue
 			}
 			row := catalogRow(res.Listing)
+			if checker, ok := cat.(interface{ IsListingInstallable(*domain.Listing) bool }); ok {
+				row.Installable = checker.IsListingInstallable(res.Listing)
+				if !row.Installable {
+					row.Reason = notInstallableReason(res.Listing)
+				} else {
+					row.Reason = ""
+				}
+			}
 			if inst, ok := installed[row.ID]; ok {
 				mergeInstalled(&row, inst)
 			}

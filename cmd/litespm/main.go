@@ -1698,14 +1698,24 @@ const searchSynopsis = "Usage: litespm search <query> [--installable] [--json] [
 // partitionInstallable is a stable partition: installable rows first, each
 // band keeping the catalog's relevance order. It does not touch the input.
 func partitionInstallable(results []*catalog.SearchResult) []*catalog.SearchResult {
+	return partitionInstallableWithClient(results, nil)
+}
+
+func partitionInstallableWithClient(results []*catalog.SearchResult, cat *catalog.Client) []*catalog.SearchResult {
+	isInst := func(l *domain.Listing) bool {
+		if cat != nil {
+			return cat.IsListingInstallable(l)
+		}
+		return l.IsInstallable()
+	}
 	out := make([]*catalog.SearchResult, 0, len(results))
 	for _, r := range results {
-		if r.Listing.IsInstallable() {
+		if isInst(r.Listing) {
 			out = append(out, r)
 		}
 	}
 	for _, r := range results {
-		if !r.Listing.IsInstallable() {
+		if !isInst(r.Listing) {
 			out = append(out, r)
 		}
 	}
@@ -1714,9 +1724,19 @@ func partitionInstallable(results []*catalog.SearchResult) []*catalog.SearchResu
 
 // filterInstallable keeps the installable rows, in order.
 func filterInstallable(results []*catalog.SearchResult) []*catalog.SearchResult {
+	return filterInstallableWithClient(results, nil)
+}
+
+func filterInstallableWithClient(results []*catalog.SearchResult, cat *catalog.Client) []*catalog.SearchResult {
+	isInst := func(l *domain.Listing) bool {
+		if cat != nil {
+			return cat.IsListingInstallable(l)
+		}
+		return l.IsInstallable()
+	}
 	out := make([]*catalog.SearchResult, 0, len(results))
 	for _, r := range results {
-		if r.Listing.IsInstallable() {
+		if isInst(r.Listing) {
 			out = append(out, r)
 		}
 	}
@@ -1905,9 +1925,9 @@ func runSearch(opts searchOptions) {
 	} else {
 		results = catClient.Search(opts.query, catalog.SearchOptions{Limit: searchCandidateCap})
 		if opts.installable {
-			results = filterInstallable(results)
+			results = filterInstallableWithClient(results, catClient)
 		} else if !opts.json {
-			results = partitionInstallable(results)
+			results = partitionInstallableWithClient(results, catClient)
 		}
 		if len(results) > opts.limit {
 			results = results[:opts.limit]
@@ -1956,8 +1976,11 @@ func runSearch(opts searchOptions) {
 		}
 		fmt.Printf("No capabilities found matching %q.\n", opts.query)
 		if opts.installable {
-			fmt.Println("Only installable rows were requested; try again without --installable to see listing-only matches.")
+			fmt.Println("  - Only installable rows were requested; try again without --installable to see listing-only matches.")
 		}
+		fmt.Printf("  - Try searching skills directly: litespm skills find %s\n", opts.query)
+		fmt.Println("  - Popular keywords: github, postgres, playwright, pdf, memory, security")
+		fmt.Println("  - Or browse by category: litespm marketplace")
 		return
 	}
 

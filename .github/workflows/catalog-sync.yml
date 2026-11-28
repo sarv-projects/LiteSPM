@@ -23,6 +23,7 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
+      id-token: write
 
     steps:
       - name: Check out repository
@@ -53,9 +54,13 @@ jobs:
           echo "Syncing skills (agentskills.io, skills.sh) and MCP servers (mcpservers.org, registry)..."
           python3 scripts/build_full_catalog.py
 
-      - name: Rebuild materialized catalog release pointer
+      - name: Install cosign
+        uses: sigstore/cosign-installer@v3
+
+      - name: Rebuild and sign catalog release pointer
         run: |
           go run ./cmd/litespm catalog build --out web/public
+          cosign sign-blob --yes --bundle web/public/v1/current.json.sigstore.json web/public/v1/current.json
 
       - name: Check catalog coherence
         run: |

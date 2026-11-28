@@ -214,7 +214,10 @@ function buildWhere(
   };
 }
 
-function orderBySql(sort: CatalogQuery["sort"], hasFts: boolean): string {
+function orderBySql(sort: CatalogQuery["sort"], hasFts: boolean, allowTestSpam = false): string {
+  const spamPenalty = allowTestSpam
+    ? ""
+    : `CASE WHEN (lower(c."name") LIKE '%\\_test\\_mcp%' ESCAPE '\\' OR lower(c."name") LIKE '%my\\_test%' ESCAPE '\\' OR lower(c."name") LIKE '%-test\\_m%' ESCAPE '\\' OR lower(c."id") LIKE '%badroobot%') THEN 1 ELSE 0 END ASC, `;
   switch (sort) {
     case "name":
       return `ORDER BY c."name" COLLATE NOCASE ASC`;
@@ -223,11 +226,11 @@ function orderBySql(sort: CatalogQuery["sort"], hasFts: boolean): string {
     case "publisher":
       return `ORDER BY c."publisherName" COLLATE NOCASE ASC, c."name" COLLATE NOCASE ASC`;
     case "rank":
-      return `ORDER BY c."installable" DESC, c."rankScore" DESC, c."name" COLLATE NOCASE ASC`;
+      return `ORDER BY c."installable" DESC, ${spamPenalty}c."rankScore" DESC, c."name" COLLATE NOCASE ASC`;
     default:
       return hasFts
-        ? `ORDER BY c."installable" DESC, bm25(CatalogFts, 4.0, 2.5, 2.0, 1.2, 1.5, 1.0) ASC, c."rankScore" DESC`
-        : `ORDER BY c."installable" DESC, c."rankScore" DESC, c."name" COLLATE NOCASE ASC`;
+        ? `ORDER BY c."installable" DESC, ${spamPenalty}bm25(CatalogFts, 4.0, 2.5, 2.0, 1.2, 1.5, 1.0) ASC, c."rankScore" DESC`
+        : `ORDER BY c."installable" DESC, ${spamPenalty}c."rankScore" DESC, c."name" COLLATE NOCASE ASC`;
   }
 }
 
@@ -348,8 +351,9 @@ export async function searchCatalogD1(query: CatalogQuery): Promise<CatalogListR
   const page = Math.min(pageCount, Math.max(1, query.page ?? 1));
   const offset = (page - 1) * pageSize;
 
+  const allowTestSpam = Boolean(query.q && /\b(test|hello)\b/i.test(query.q));
   const rowsRes = await db
-    .prepare(`SELECT c."hitJson" ${fromSql} ${fullWhere} ${orderBySql(query.sort, Boolean(activeFts))} LIMIT ? OFFSET ?`)
+    .prepare(`SELECT c."hitJson" ${fromSql} ${fullWhere} ${orderBySql(query.sort, Boolean(activeFts), allowTestSpam)} LIMIT ? OFFSET ?`)
     .bind(...fullParams, pageSize, offset)
     .all<{ hitJson: string }>();
 

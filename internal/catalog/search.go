@@ -170,6 +170,31 @@ func (idx *SearchIndex) Count() int {
 	return len(idx.listings)
 }
 
+// IsInstallable reports whether l can be installed by this build, checking
+// pinned-artifact requirements on plugins using indexed version records.
+func (idx *SearchIndex) IsInstallable(l *domain.Listing) bool {
+	if l == nil || !l.IsInstallable() {
+		return false
+	}
+	if l.Kind != domain.KindPlugin {
+		return true
+	}
+	idx.mu.RLock()
+	recs := idx.versions[l.ID]
+	idx.mu.RUnlock()
+	for _, vr := range recs {
+		if vr == nil {
+			continue
+		}
+		for _, a := range vr.Artifacts {
+			if a.Type == domain.ArtifactGitTree && a.FetchPolicy == domain.FetchImmutable && a.ImmutableRef != "" {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // Search performs lexical query matching and ranking.
 func (idx *SearchIndex) Search(query string, opts SearchOptions) []*SearchResult {
 	idx.mu.RLock()
@@ -177,6 +202,9 @@ func (idx *SearchIndex) Search(query string, opts SearchOptions) []*SearchResult
 
 	queryNorm := strings.ToLower(strings.TrimSpace(query))
 	queryTokens := tokenize(queryNorm)
+	if !strings.Contains(queryNorm, ":") {
+		queryTokens = filterSearchStopWords(queryTokens)
+	}
 
 	var results []*SearchResult
 
@@ -325,6 +353,9 @@ func scoreListing(l *domain.Listing, queryNorm string, queryTokens []string) (fl
 			score += 5.0
 		}
 		score += scoreSourceAndIDBoost(idLower, queryNorm)
+		if !strings.Contains(queryNorm, "test") && !strings.Contains(queryNorm, "hello") && looksLikeTestSpam(idLower, nameLower) {
+			score -= 40.0
+		}
 		if score < 1.0 {
 			score = 1.0
 		}
@@ -352,6 +383,45 @@ func scoreSourceAndIDBoost(lid, queryNorm string) float64 {
 		}
 	}
 	return bonus
+}
+
+var searchStopWords = map[string]bool{
+	"a": true, "an": true, "and": true, "are": true, "as": true, "at": true,
+	"be": true, "by": true, "can": true, "do": true, "find": true, "for": true,
+	"from": true, "get": true, "give": true, "help": true, "how": true, "i": true,
+	"in": true, "into": true, "is": true, "it": true, "let": true, "make": true,
+	"me": true, "my": true, "need": true, "of": true, "on": true, "or": true,
+	"show": true, "some": true, "that": true, "the": true, "to": true, "use": true,
+	"using": true, "want": true, "with": true, "you": true, "your": true,
+	"agent": true, "agents": true, "ai": true, "assistant": true,
+	"mcp": true, "mcps": true, "plugin": true, "plugins": true,
+	"server": true, "servers": true, "skill": true, "skills": true,
+	"tool": true, "tools": true,
+}
+
+func filterSearchStopWords(tokens []string) []string {
+	if len(tokens) <= 1 {
+		return tokens
+	}
+	filtered := make([]string, 0, len(tokens))
+	for _, t := range tokens {
+		if !searchStopWords[t] {
+			filtered = append(filtered, t)
+		}
+	}
+	if len(filtered) > 0 {
+		return filtered
+	}
+	return tokens
+}
+
+func looksLikeTestSpam(idLower, nameLower string) bool {
+	for _, pat := range []string{"_test_mcp", "my_test", "-test_m", "badroobot", "smoke-test", "smoke_test", "hello-world", "hello_world"} {
+		if strings.Contains(idLower, pat) || strings.Contains(nameLower, pat) {
+			return true
+		}
+	}
+	return false
 }
 
 func tokenize(text string) []string {

@@ -26,7 +26,7 @@ served from this machine.
 
 Flags:
   --url <url>   Open a specific marketplace URL (default: $LITESPM_WEB_URL or
-                https://lite-spm-nine.vercel.app/marketplace).
+                https://litespm-web.sarveshbh-2022.workers.dev/marketplace).
   --no-open     Print the URL instead of opening a browser.
   -h, --help    Show this help.
 
@@ -42,7 +42,7 @@ func marketplaceURL() string {
 		}
 		return raw + "/marketplace"
 	}
-	return "https://lite-spm-nine.vercel.app/marketplace"
+	return "https://litespm-web.sarveshbh-2022.workers.dev/marketplace"
 }
 
 func runMarketplace(args []string) {

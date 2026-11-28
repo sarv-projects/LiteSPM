@@ -353,6 +353,9 @@ func lowerAll(values []string) []string {
 func (d *diskIndex) search(query string, opts SearchOptions) ([]*SearchResult, error) {
 	queryNorm := strings.ToLower(strings.TrimSpace(query))
 	tokens := tokenize(queryNorm)
+	if !strings.Contains(queryNorm, ":") {
+		tokens = filterSearchStopWords(tokens)
+	}
 
 	status := opts.Status
 	if status == "" {

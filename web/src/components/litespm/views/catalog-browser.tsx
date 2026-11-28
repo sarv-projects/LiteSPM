@@ -563,24 +563,71 @@ export function CatalogBrowser({ query, tab }: { query: ExploreQuery; tab: Marke
               )}
             </>
           ) : (
-            <div className="rounded-2xl border border-dashed border-border/70 p-12 text-center">
+            <div className="rounded-2xl border border-dashed border-border/70 p-10 text-center">
               <p className="text-[15px] font-medium">
                 {query.q ? `Nothing in ${TAB_NOUN[tab]} matches “${query.q}”.` : "No listings match these filters."}
               </p>
               <p className="mt-1 text-[13px] text-muted-foreground">
-                Try removing a filter, or search for something broader.
+                Try broadening a filter, switching to all kinds, or picking a goal below.
               </p>
-              <Button
-                className="mt-4"
-                variant="outline"
-                onClick={() => {
-                  setSearchText("");
-                  lastPushed.current = "";
-                  navigate(exploreHash({ kind: query.kind }, tab));
-                }}
-              >
-                Reset search and filters
-              </Button>
+              <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    setSearchText("");
+                    lastPushed.current = "";
+                    navigate(exploreHash({ kind: query.kind }, tab));
+                  }}
+                >
+                  Reset search and filters
+                </Button>
+                {tab !== "all" && (
+                  <Button
+                    variant="outline"
+                    onClick={() => navigate(exploreHash({ ...query, kind: "all", page: 1 }, "all"))}
+                  >
+                    Search across all kinds
+                  </Button>
+                )}
+                {query.installable === "1" && (
+                  <Button
+                    variant="outline"
+                    onClick={() => navigate(exploreHash({ ...query, installable: undefined, page: 1 }, tab))}
+                  >
+                    Include listing-only results
+                  </Button>
+                )}
+              </div>
+              <div className="mt-5 flex flex-wrap items-center justify-center gap-1.5">
+                {[
+                  { label: "Developer & Code", goal: "developer" },
+                  { label: "Browser & Web", goal: "browser" },
+                  { label: "Data & DBs", goal: "database" },
+                  { label: "Documents", goal: "documents" },
+                  { label: "Security", goal: "security" },
+                ].map((g) => (
+                  <button
+                    key={g.goal}
+                    type="button"
+                    onClick={() => {
+                      setSearchText("");
+                      lastPushed.current = "";
+                      navigate(exploreHash({ kind: "all", goal: g.goal }, "all"));
+                    }}
+                    className="rounded-full border border-border/70 bg-card px-3 py-1 text-[12px] font-medium text-muted-foreground transition-colors hover:border-brand/40 hover:text-brand"
+                  >
+                    {g.label}
+                  </button>
+                ))}
+              </div>
+              {query.q && (
+                <p className="mt-4 text-[12px] text-muted-foreground">
+                  Or search skills directly from your terminal:{" "}
+                  <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-[11.5px] text-foreground">
+                    litespm skills find {query.q}
+                  </code>
+                </p>
+              )}
             </div>
           )}
         </div>

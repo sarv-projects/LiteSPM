@@ -1336,6 +1336,28 @@ func (c *Client) Count() int {
 	return c.index.Count()
 }
 
+// IsListingInstallable reports whether this build can install l, including
+// pinned git-tree verification for plugins (excluding local-dir / unpinned).
+func (c *Client) IsListingInstallable(l *domain.Listing) bool {
+	if l == nil || !l.IsInstallable() {
+		return false
+	}
+	if l.Kind != domain.KindPlugin {
+		return true
+	}
+	for _, vr := range c.versionRecords(l.ID) {
+		if vr == nil {
+			continue
+		}
+		for _, a := range vr.Artifacts {
+			if a.Type == domain.ArtifactGitTree && a.FetchPolicy == domain.FetchImmutable && a.ImmutableRef != "" {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // versionRecords returns a listing's records, newest first.
 func (c *Client) versionRecords(listingID string) []*domain.VersionRecord {
 	for attempt := 0; attempt < 2; attempt++ {
