@@ -143,16 +143,20 @@ function PackageDetailBody({ data }: { data: PackageDetailData }) {
   const navigate = useApp((s) => s.navigate);
   const compareKeys = useApp((s) => s.compareKeys);
   const toggleCompare = useApp((s) => s.toggleCompare);
+  const selectedAgent = useApp((s) => s.selectedAgent);
   const { isWatched, toggle } = useWatchlist();
 
-  const defaultHost = data.installTargets.some((t) => t.id === "claude-code")
+  const defaultHost = selectedAgent && data.installTargets.some((t) => t.id === selectedAgent)
+    ? selectedAgent
+    : data.installTargets.some((t) => t.id === "claude-code")
     ? "claude-code"
-    : (data.installTargets[0]?.id ?? "claude-code");
+    : (data.installTargets[0]?.id ?? selectedAgent ?? "claude-code");
   const [host, setHost] = React.useState<string>(defaultHost);
   // null follows the CLI tab's target agent; a pick in the Manual tab overrides it.
   const [selectedHostId, setSelectedHostId] = React.useState<string | null>(null);
   const sourceDocs = useSourceDocs(data.linkKey);
   const [showAllHosts, setShowAllHosts] = React.useState(false);
+  const [verifyState, setVerifyState] = React.useState<"preview" | "applied" | "verified">("preview");
   React.useEffect(() => setHost(defaultHost), [defaultHost]);
 
   const watched = isWatched(data.linkKey);
@@ -455,6 +459,68 @@ function PackageDetailBody({ data }: { data: PackageDetailData }) {
       />
 
       <CheckItWorks data={data} host={host} />
+
+      {data.installable && (
+        <section className="rounded-2xl border border-border/70 bg-card p-5" aria-labelledby="verify-flow-title">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 id="verify-flow-title" className="flex items-center gap-2 text-[14.5px] font-semibold">
+              <CheckCircle2 className="h-4 w-4 text-brand" /> Preview, Apply &amp; Verify ({host})
+            </h2>
+            <span
+              className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
+                verifyState === "verified"
+                  ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400"
+                  : verifyState === "applied"
+                  ? "bg-amber-500/15 text-amber-700 dark:text-amber-400"
+                  : "bg-muted text-muted-foreground"
+              }`}
+            >
+              {verifyState === "verified"
+                ? "Capability verified"
+                : verifyState === "applied"
+                ? "Setup applied · Needs verification"
+                : "Preview before write"}
+            </span>
+          </div>
+          <ol className="mt-3 space-y-2 text-[12.5px] text-muted-foreground">
+            <li>
+              <strong className="text-foreground">1. Preview diff &amp; backup path:</strong>{" "}
+              <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-[11.5px] text-foreground">
+                {installCommand} --dry-run
+              </code>
+            </li>
+            <li>
+              <strong className="text-foreground">2. Apply &amp; verify inside {host}:</strong> Run without{" "}
+              <code className="font-mono">--dry-run</code>, restart or reload {host}, and confirm the capability responds before marking verified.
+            </li>
+            <li>
+              <strong className="text-foreground">3. Remove or conditional restore:</strong> Use{" "}
+              <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-[11.5px] text-foreground">
+                litespm list
+              </code>{" "}
+              then <code className="font-mono">litespm install remove &lt;installId&gt;</code>. LiteSPM can restore a saved configuration when a backup exists and the current file passes the conflict check.
+            </li>
+          </ol>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Button
+              size="sm"
+              variant={verifyState === "applied" ? "default" : "outline"}
+              className="h-8 text-[12px]"
+              onClick={() => setVerifyState("applied")}
+            >
+              Mark setup applied
+            </Button>
+            <Button
+              size="sm"
+              variant={verifyState === "verified" ? "default" : "outline"}
+              className="h-8 text-[12px]"
+              onClick={() => setVerifyState("verified")}
+            >
+              Confirm capability verified
+            </Button>
+          </div>
+        </section>
+      )}
 
       {/* =========================================================================
           TYPE-SPECIFIC SECTION 1: MCP SERVER EXPERIENCE

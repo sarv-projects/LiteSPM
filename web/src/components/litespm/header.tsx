@@ -11,6 +11,7 @@ import type { CatalogStatsResponse } from "@/lib/litespm/types";
 import { formatCompact, formatFull } from "@/lib/litespm/format";
 import { Logo } from "./logo";
 import { NavLink } from "./nav-link";
+import { AgentPickerButton, AgentPickerModal } from "./agent-picker";
 
 const NAV: Array<{ label: string; hash: string; match: Route["view"][] }> = [
   { label: "Marketplace", hash: "/marketplace", match: ["marketplace", "package"] },
@@ -223,6 +224,8 @@ export function Header() {
             <Search className="h-4 w-4" />
           </button>
 
+          <AgentPickerButton className="hidden md:inline-flex" />
+
           <Button
             size="sm"
             variant="outline"
@@ -314,6 +317,7 @@ export function Header() {
           </div>
         </nav>
       )}
+      <AgentPickerModal />
     </header>
   );
 }

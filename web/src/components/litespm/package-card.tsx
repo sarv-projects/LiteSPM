@@ -43,9 +43,12 @@ export function PackageCard({
 }) {
   const compareKeys = useApp((s) => s.compareKeys);
   const toggleCompare = useApp((s) => s.toggleCompare);
+  const selectedAgent = useApp((s) => s.selectedAgent);
   const { isWatched, toggle } = useWatchlist();
 
-  const href = `/package/${encodeURIComponent(hit.linkKey)}`;
+  const href = selectedAgent
+    ? `/package/${encodeURIComponent(hit.linkKey)}?agent=${encodeURIComponent(selectedAgent)}`
+    : `/package/${encodeURIComponent(hit.linkKey)}`;
   const [copied, setCopied] = React.useState(false);
   const inCompare = compareKeys.includes(hit.linkKey);
   const watched = isWatched(hit.linkKey);
@@ -169,8 +172,10 @@ export function PackageCard({
         )}
         {hit.installable && (
           <span className="ml-auto font-mono text-[10.5px] text-brand font-medium whitespace-nowrap">
-            {hit.kind === "skill"
-              ? "79 skill targets"
+            {selectedAgent
+              ? `Ready for ${selectedAgent}`
+              : hit.kind === "skill"
+              ? "81 skill targets"
               : hit.kind === "plugin"
               ? "Portable hosts"
               : hit.transport && hit.transport.toLowerCase() !== "stdio"
@@ -186,8 +191,11 @@ export function PackageCard({
           title="Copy the install command"
           aria-label={`litespm install ${shortId(hit)} (${hit.name})`}
           onClick={() => {
+            const cmd = selectedAgent
+              ? `litespm install ${shellArg(shortId(hit))} --agent ${shellArg(selectedAgent)}`
+              : `litespm install ${shellArg(shortId(hit))}`;
             navigator.clipboard
-              ?.writeText(`litespm install ${shellArg(shortId(hit))}`)
+              ?.writeText(cmd)
               .then(() => {
                 setCopied(true);
                 window.setTimeout(() => setCopied(false), 1400);
@@ -198,6 +206,7 @@ export function PackageCard({
         >
           <span className="min-w-0 truncate">
             <span className="text-brand">$</span> litespm install {shellArg(shortId(hit))}
+            {selectedAgent ? ` --agent ${shellArg(selectedAgent)}` : ""}
           </span>
           {copied ? (
             <Check className="h-3.5 w-3.5 shrink-0 text-brand" aria-hidden="true" />

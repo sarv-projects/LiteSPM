@@ -226,6 +226,9 @@ export function PublishView() {
                   {errors.email && (
                     <p className="mt-1 text-[11.5px] text-destructive">{errors.email}</p>
                   )}
+                  <p className="mt-1.5 text-[11px] leading-relaxed text-muted-foreground">
+                    Used only to follow up on your listing request or correction. Stored in the feedback queue (omitted on GitHub Issues fallback), accessible to LiteSPM maintainers, retained until resolved or 90 days, and deleted on request via GitHub Security/Issues.
+                  </p>
                 </div>
               </div>
 

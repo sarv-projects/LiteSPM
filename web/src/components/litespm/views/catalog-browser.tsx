@@ -100,6 +100,8 @@ const FACET_CACHE = new Map<string, CatalogFacets>([
  */
 export function CatalogBrowser({ query, tab }: { query: ExploreQuery; tab: MarketplaceTab }) {
   const navigate = useApp((s) => s.navigate);
+  const selectedAgent = useApp((s) => s.selectedAgent);
+  const setSelectedAgent = useApp((s) => s.setSelectedAgent);
   const [searchText, setSearchText] = React.useState(query.q ?? "");
   const [filtersOpen, setFiltersOpen] = React.useState(false);
   const debouncedSearch = useDebounced(searchText, 300);
@@ -137,6 +139,11 @@ export function CatalogBrowser({ query, tab }: { query: ExploreQuery; tab: Marke
   // Results: one page for the current route with instant in-memory cache.
   React.useEffect(() => {
     const controller = new AbortController();
+    let timedOut = false;
+    const timer = window.setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, 12_000);
     const params = paramsFor(query);
     if (query.sort) params.set("sort", query.sort);
     params.set("page", String(query.page ?? 1));
@@ -160,18 +167,23 @@ export function CatalogBrowser({ query, tab }: { query: ExploreQuery; tab: Marke
         return r.json() as Promise<CatalogListResponse>;
       })
       .then((response) => {
+        window.clearTimeout(timer);
         CATALOG_QUERY_CACHE.set(cacheKey, response);
         setData(response);
         setLoading(false);
       })
       .catch((err: unknown) => {
-        if ((err as { name?: string }).name === "AbortError") return;
+        window.clearTimeout(timer);
+        if ((err as { name?: string }).name === "AbortError" && !timedOut) return;
         if (!cached) {
           setFailed(true);
           setLoading(false);
         }
       });
-    return () => controller.abort();
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
   }, [query, retry]);
 
   // Facet counts depend on the filters and search, not on page or sort.
@@ -517,6 +529,81 @@ export function CatalogBrowser({ query, tab }: { query: ExploreQuery; tab: Marke
             </div>
           ) : data && data.items.length > 0 ? (
             <>
+              {(query.q || query.goal || query.category || query.publisher || query.host || query.installable === "1" || selectedAgent) && (
+                <div className="mb-4 flex flex-wrap items-center gap-1.5" aria-label="Active filters">
+                  {selectedAgent && !query.host && (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedAgent(null)}
+                      className="inline-flex items-center gap-1 rounded-full border border-brand/40 bg-brand-soft px-2.5 py-1 text-[11.5px] font-medium text-brand hover:bg-brand/15"
+                    >
+                      Agent: {selectedAgent} <X className="h-3 w-3" />
+                    </button>
+                  )}
+                  {query.host && (
+                    <button
+                      type="button"
+                      onClick={() => setParam("host")}
+                      className="inline-flex items-center gap-1 rounded-full border border-brand/40 bg-brand-soft px-2.5 py-1 text-[11.5px] font-medium text-brand hover:bg-brand/15"
+                    >
+                      Host: {query.host} <X className="h-3 w-3" />
+                    </button>
+                  )}
+                  {query.goal && (
+                    <button
+                      type="button"
+                      onClick={() => setParam("goal")}
+                      className="inline-flex items-center gap-1 rounded-full border border-border/70 bg-card px-2.5 py-1 text-[11.5px] hover:border-brand/40"
+                    >
+                      Goal: {query.goal} <X className="h-3 w-3" />
+                    </button>
+                  )}
+                  {query.installable === "1" && (
+                    <button
+                      type="button"
+                      onClick={() => setParam("installable")}
+                      className="inline-flex items-center gap-1 rounded-full border border-border/70 bg-card px-2.5 py-1 text-[11.5px] hover:border-brand/40"
+                    >
+                      Installable only <X className="h-3 w-3" />
+                    </button>
+                  )}
+                  {query.q && (
+                    <button
+                      type="button"
+                      onClick={() => setParam("q")}
+                      className="inline-flex items-center gap-1 rounded-full border border-border/70 bg-card px-2.5 py-1 text-[11.5px] hover:border-brand/40"
+                    >
+                      &ldquo;{query.q}&rdquo; <X className="h-3 w-3" />
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {query.q && page === 1 && data.items.length >= 2 && (
+                <section aria-label="Top recommendations" className="mb-5 rounded-2xl border border-brand/25 bg-brand-soft/30 p-3.5 sm:p-4">
+                  <div className="mb-2.5 flex items-center justify-between gap-2">
+                    <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-brand">
+                      Top {Math.min(3, data.items.length)} recommended for &ldquo;{query.q}&rdquo;
+                    </p>
+                    <span className="text-[11px] text-muted-foreground">
+                      {selectedAgent ? `Target: ${selectedAgent}` : "Installable & best match first"}
+                    </span>
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                    {data.items.slice(0, 3).map((hit, i) => (
+                      <div key={`top-${hit.id}`} className="flex flex-col gap-1.5">
+                        <PackageCard hit={hit} index={i} compact />
+                        <p className="px-1 text-[11px] text-muted-foreground">
+                          {hit.installable ? "Ready to install" : "Listing-only metadata"}
+                          {hit.publisher?.verified ? " · Verified publisher" : ""}
+                          {selectedAgent ? ` · Target: ${selectedAgent}` : ""}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              )}
+
               {failed && (
                 <p className="mb-3 text-[12px] text-amber-700 dark:text-amber-400">
                   This page could not be refreshed; showing the previous results.{" "}

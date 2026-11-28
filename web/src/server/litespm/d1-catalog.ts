@@ -54,6 +54,47 @@ const EMPTY_FACETS: CatalogFacets = {
   hosts: [],
 };
 
+const D1_CACHE = new Map<string, { ts: number; data: CatalogListResponse }>();
+const D1_CACHE_TTL_MS = 5 * 60_000;
+
+function d1CacheKey(query: CatalogQuery): string {
+  return JSON.stringify({
+    q: query.q ?? "",
+    kind: query.kind ?? "",
+    goal: query.goal ?? "",
+    category: query.category ?? "",
+    source: query.source ?? "",
+    publisher: query.publisher ?? "",
+    installability: query.installability ?? "",
+    transport: query.transport ?? "",
+    host: query.host ?? "",
+    installable: query.installable ?? "",
+    sort: query.sort ?? "",
+    page: query.page ?? 1,
+    pageSize: query.pageSize ?? 24,
+    facets: query.facets ?? true,
+    match: query.match ?? "all",
+  });
+}
+
+function getCachedD1(key: string): CatalogListResponse | null {
+  const hit = D1_CACHE.get(key);
+  if (!hit) return null;
+  if (Date.now() - hit.ts > D1_CACHE_TTL_MS) {
+    D1_CACHE.delete(key);
+    return null;
+  }
+  return hit.data;
+}
+
+function setCachedD1(key: string, data: CatalogListResponse): void {
+  if (D1_CACHE.size >= 80) {
+    const oldest = D1_CACHE.keys().next().value;
+    if (oldest) D1_CACHE.delete(oldest);
+  }
+  D1_CACHE.set(key, { ts: Date.now(), data });
+}
+
 const CONVERSATIONAL_STOP_WORDS = new Set([
   "a", "an", "and", "are", "as", "at", "be", "better", "by", "can", "do",
   "find", "for", "from", "get", "give", "good", "help", "how", "i", "in",
@@ -84,6 +125,10 @@ const SEARCH_SYNONYMS: Record<string, string[]> = {
   papers: ["papers", "paper", "arxiv", "academic", "research", "scholar"],
   pdf: ["pdf", "pdfs", "document", "pypdf"],
   pdfs: ["pdfs", "pdf", "document"],
+  read: ["read", "reader", "extract", "parse", "analyze", "ocr", "pypdf"],
+  create: ["create", "generate", "writer", "export", "builder"],
+  ocr: ["ocr", "scan", "vision", "extract"],
+  tables: ["tables", "table", "csv", "spreadsheet", "extract"],
   research: ["research", "arxiv", "paper", "scholar", "search"],
   security: ["security", "audit", "auditing", "semgrep", "vulnerability"],
 };
@@ -214,10 +259,13 @@ function buildWhere(
   };
 }
 
-function orderBySql(sort: CatalogQuery["sort"], hasFts: boolean, allowTestSpam = false): string {
+function orderBySql(sort: CatalogQuery["sort"], hasFts: boolean, allowTestSpam = false, exactSlug: string | null = null): string {
   const spamPenalty = allowTestSpam
     ? ""
     : `CASE WHEN (lower(c."name") LIKE '%\\_test\\_mcp%' ESCAPE '\\' OR lower(c."name") LIKE '%my\\_test%' ESCAPE '\\' OR lower(c."name") LIKE '%-test\\_m%' ESCAPE '\\' OR lower(c."id") LIKE '%badroobot%') THEN 1 ELSE 0 END ASC, `;
+  const exactBoost = exactSlug
+    ? `CASE WHEN lower(c."name") = '${exactSlug.replace(/'/g, "")}' OR lower(c."slug") = '${exactSlug.replace(/'/g, "")}' THEN 0 ELSE 1 END ASC, `
+    : "";
   switch (sort) {
     case "name":
       return `ORDER BY c."name" COLLATE NOCASE ASC`;
@@ -226,17 +274,21 @@ function orderBySql(sort: CatalogQuery["sort"], hasFts: boolean, allowTestSpam =
     case "publisher":
       return `ORDER BY c."publisherName" COLLATE NOCASE ASC, c."name" COLLATE NOCASE ASC`;
     case "rank":
-      return `ORDER BY c."installable" DESC, ${spamPenalty}c."rankScore" DESC, c."name" COLLATE NOCASE ASC`;
+      return `ORDER BY c."installable" DESC, ${spamPenalty}${exactBoost}c."rankScore" DESC, c."name" COLLATE NOCASE ASC`;
     default:
       return hasFts
-        ? `ORDER BY c."installable" DESC, ${spamPenalty}bm25(CatalogFts, 4.0, 2.5, 2.0, 1.2, 1.5, 1.0) ASC, c."rankScore" DESC`
-        : `ORDER BY c."installable" DESC, ${spamPenalty}c."rankScore" DESC, c."name" COLLATE NOCASE ASC`;
+        ? `ORDER BY c."installable" DESC, ${spamPenalty}${exactBoost}bm25(CatalogFts, 4.0, 2.5, 2.0, 1.2, 1.5, 1.0) ASC, c."rankScore" DESC`
+        : `ORDER BY c."installable" DESC, ${spamPenalty}${exactBoost}c."rankScore" DESC, c."name" COLLATE NOCASE ASC`;
   }
 }
 
 export async function searchCatalogD1(query: CatalogQuery): Promise<CatalogListResponse | null> {
   const db = getD1();
   if (!db) return null;
+
+  const cKey = d1CacheKey(query);
+  const cached = getCachedD1(cKey);
+  if (cached) return cached;
 
   const pageSize = Math.max(1, Math.min(100, query.pageSize ?? 24));
   const { sql: whereSql, params, ftsQuery, ftsFallbackQuery, singleRawToken } = buildWhere(query, "c");
@@ -313,30 +365,64 @@ export async function searchCatalogD1(query: CatalogQuery): Promise<CatalogListR
       const pre = await readPrecomputedJson<CatalogFacets>("facets.json");
       if (pre) facets = pre;
     } else {
-      const [kindsRes, goalsRes, catsRes, sourcesRes, pubsRes, instRes, transRes] = await Promise.all([
-        db.prepare(`SELECT c."kind" AS k, COUNT(DISTINCT c."dk") AS cnt ${fromSql} ${fullWhere} GROUP BY c."kind" ORDER BY cnt DESC`).bind(...fullParams).all<{ k: string; cnt: number }>(),
-        db.prepare(`SELECT c."goal" AS k, COUNT(DISTINCT c."dk") AS cnt ${fromSql} ${fullWhere} GROUP BY c."goal" ORDER BY cnt DESC`).bind(...fullParams).all<{ k: string; cnt: number }>(),
-        db.prepare(`SELECT c."category" AS k, COUNT(DISTINCT c."dk") AS cnt ${fromSql} ${fullWhere} AND c."category" != '' GROUP BY c."category" ORDER BY cnt DESC LIMIT 20`).bind(...fullParams).all<{ k: string; cnt: number }>().catch(() => ({ results: [] })),
-        db.prepare(`SELECT c."source" AS k, COUNT(DISTINCT c."dk") AS cnt ${fromSql} ${fullWhere} GROUP BY c."source" ORDER BY cnt DESC`).bind(...fullParams).all<{ k: string; cnt: number }>(),
-        db.prepare(`SELECT c."publisherName" AS k, COUNT(DISTINCT c."dk") AS cnt ${fromSql} ${fullWhere} GROUP BY c."publisherName" ORDER BY cnt DESC LIMIT 20`).bind(...fullParams).all<{ k: string; cnt: number }>(),
-        db.prepare(`SELECT c."installability" AS k, COUNT(DISTINCT c."dk") AS cnt ${fromSql} ${fullWhere} GROUP BY c."installability" ORDER BY cnt DESC`).bind(...fullParams).all<{ k: string; cnt: number }>(),
-        db.prepare(`SELECT c."transport" AS k, COUNT(DISTINCT c."dk") AS cnt ${fromSql} ${fullWhere} GROUP BY c."transport" ORDER BY cnt DESC`).bind(...fullParams).all<{ k: string; cnt: number }>(),
-      ]);
+      // Single bounded sample query (<= 1,000 rows) instead of 7 full GROUP BY scans
+      // to stay well within Cloudflare D1 free-tier daily row-read limits.
+      const sampleRes = await db
+        .prepare(
+          `SELECT c."dk" AS dk, c."kind" AS kind, c."goal" AS goal, c."category" AS category, c."source" AS source, c."publisherName" AS publisherName, c."installability" AS installability, c."transport" AS transport ${fromSql} ${fullWhere} LIMIT 1000`,
+        )
+        .bind(...fullParams)
+        .all<{
+          dk: string;
+          kind: string;
+          goal: string;
+          category: string;
+          source: string;
+          publisherName: string;
+          installability: string;
+          transport: string;
+        }>();
+      const seenDk = new Set<string>();
+      const kinds = new Map<string, number>();
+      const goals = new Map<string, number>();
+      const categories = new Map<string, number>();
+      const sources = new Map<string, number>();
+      const publishers = new Map<string, number>();
+      const installability = new Map<string, number>();
+      const transports = new Map<string, number>();
+      const inc = (m: Map<string, number>, k: string | null | undefined) => {
+        if (k) m.set(k, (m.get(k) ?? 0) + 1);
+      };
+      for (const r of sampleRes.results) {
+        if (r.dk && seenDk.has(r.dk)) continue;
+        if (r.dk) seenDk.add(r.dk);
+        inc(kinds, r.kind);
+        inc(goals, r.goal);
+        inc(categories, r.category);
+        inc(sources, r.source);
+        inc(publishers, r.publisherName);
+        inc(installability, r.installability);
+        inc(transports, r.transport);
+      }
+      const sortEntries = (m: Map<string, number>, limit = 50): Array<[string, number]> =>
+        Array.from(m.entries())
+          .sort((a, b) => b[1] - a[1])
+          .slice(0, limit);
       facets = {
-        kinds: kindsRes.results.filter((r) => r.k).map((r) => [r.k, r.cnt]),
-        goals: goalsRes.results.filter((r) => r.k).map((r) => ({ id: r.k, label: GOAL_LABELS[r.k] ?? r.k, count: r.cnt })),
-        categories: catsRes.results.filter((r) => r.k).map((r) => [r.k, r.cnt]),
-        sources: sourcesRes.results.filter((r) => r.k).map((r) => [r.k, r.cnt]),
-        publishers: pubsRes.results.filter((r) => r.k).map((r) => [r.k, r.cnt]),
-        installability: instRes.results.filter((r) => r.k).map((r) => [r.k, r.cnt]),
-        transports: transRes.results.filter((r) => r.k).map((r) => [r.k, r.cnt]),
+        kinds: sortEntries(kinds),
+        goals: sortEntries(goals).map(([id, count]) => ({ id, label: GOAL_LABELS[id] ?? id, count })),
+        categories: sortEntries(categories, 20),
+        sources: sortEntries(sources),
+        publishers: sortEntries(publishers, 20),
+        installability: sortEntries(installability),
+        transports: sortEntries(transports),
         hosts: [],
       };
     }
   }
 
   if (query.facets === "only") {
-    return {
+    const out: CatalogListResponse = {
       total,
       uniqueListings: 68933,
       page: 1,
@@ -345,6 +431,8 @@ export async function searchCatalogD1(query: CatalogQuery): Promise<CatalogListR
       items: [],
       facets,
     };
+    setCachedD1(cKey, out);
+    return out;
   }
 
   const pageCount = Math.max(1, Math.ceil(total / pageSize));
@@ -352,14 +440,15 @@ export async function searchCatalogD1(query: CatalogQuery): Promise<CatalogListR
   const offset = (page - 1) * pageSize;
 
   const allowTestSpam = Boolean(query.q && /\b(test|hello)\b/i.test(query.q));
+  const exactSlug = query.q && /^[a-z0-9._-]+$/i.test(query.q.trim()) ? query.q.trim().toLowerCase() : null;
   const rowsRes = await db
-    .prepare(`SELECT c."hitJson" ${fromSql} ${fullWhere} ${orderBySql(query.sort, Boolean(activeFts), allowTestSpam)} LIMIT ? OFFSET ?`)
+    .prepare(`SELECT c."hitJson" ${fromSql} ${fullWhere} ${orderBySql(query.sort, Boolean(activeFts), allowTestSpam, exactSlug)} LIMIT ? OFFSET ?`)
     .bind(...fullParams, pageSize, offset)
     .all<{ hitJson: string }>();
 
   const items = rowsRes.results.map((r) => JSON.parse(r.hitJson) as CatalogHit);
 
-  return {
+  const out: CatalogListResponse = {
     total,
     uniqueListings: 68933,
     page,
@@ -368,6 +457,8 @@ export async function searchCatalogD1(query: CatalogQuery): Promise<CatalogListR
     items,
     facets,
   };
+  setCachedD1(cKey, out);
+  return out;
 }
 
 export async function findListingD1(key: string): Promise<Listing | null> {

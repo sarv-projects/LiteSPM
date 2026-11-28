@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { displayPackageName } from "@/lib/litespm/format";
+import { useApp } from "@/lib/litespm/router";
 import { shellArg } from "@/lib/litespm/shell";
 import type { BundleData, BundleDifficulty, BundlesResponse } from "@/lib/litespm/types";
 import { KindBadge } from "../primitives";
@@ -52,7 +53,12 @@ export function BundleCard({
   agents: Array<{ id: string; name: string }>;
   compact?: boolean;
 }) {
-  const [agent, setAgent] = React.useState("");
+  const selectedAgent = useApp((s) => s.selectedAgent);
+  const [agent, setAgent] = React.useState(() => selectedAgent ?? "");
+  React.useEffect(() => {
+    if (selectedAgent && !agent) setAgent(selectedAgent);
+  }, [selectedAgent, agent]);
+  const [selectedIds, setSelectedIds] = React.useState<Set<string>>(() => new Set(bundle.items.map((i) => i.id)));
   const [copiedBar, setCopiedBar] = React.useState(false);
   const [copiedInstall, setCopiedInstall] = React.useState(false);
   const [copiedAll, setCopiedAll] = React.useState(false);
@@ -60,7 +66,8 @@ export function BundleCard({
   const [showCommands, setShowCommands] = React.useState(false);
 
   const targets = React.useMemo(() => [ANY_AGENT, ...agents], [agents]);
-  const installable = bundle.items.filter((item) => item.installable);
+  const installable = bundle.items.filter((item) => item.installable && selectedIds.has(item.id));
+  const isFullSubset = selectedIds.size === bundle.items.length;
   // With an agent chosen, only commands that agent can take are copied; an
   // item the agent cannot receive (for example a remote server on a local-only
   // host) is left out and counted, never emitted as a command that would fail.
@@ -123,7 +130,7 @@ export function BundleCard({
         <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11.5px] font-medium uppercase tracking-[0.08em] text-muted-foreground/80">
           <span>For: {bundle.audience}</span>
           <span aria-hidden="true">·</span>
-          <span className="text-brand">~{Math.max(10, bundle.items.length * 4)} min saved</span>
+          <span className="text-brand">{bundle.items.length} curated items (editorial)</span>
         </p>
         <p className="mt-2 text-[13px] leading-relaxed text-muted-foreground">{bundle.blurb}</p>
 
@@ -280,42 +287,76 @@ export function BundleCard({
 
             <div>
               <h4 className="text-[13px] font-semibold text-foreground mb-2 flex items-center justify-between">
-                <span>Included Capabilities ({bundle.items.length})</span>
-                <span className="text-[11.5px] font-normal text-muted-foreground">All installable via LiteSPM</span>
+                <span>Included Capabilities ({selectedIds.size}/{bundle.items.length} selected)</span>
+                <span className="text-[11.5px] font-normal text-muted-foreground">
+                  {isFullSubset ? "Full bundle" : "Custom subset plan"}
+                </span>
               </h4>
               <ul className="space-y-2">
-                {bundle.items.map((item) => (
-                  <li
-                    key={item.id}
-                    className="flex flex-col gap-1 rounded-xl border border-border/60 bg-card p-3 text-[12.5px]"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <KindBadge kind={item.kind} />
-                        <span className="font-semibold text-foreground truncate">
-                          {displayPackageName(item.name)}
-                        </span>
+                {bundle.items.map((item) => {
+                  const checked = selectedIds.has(item.id);
+                  return (
+                    <li
+                      key={item.id}
+                      className={cn(
+                        "flex flex-col gap-1 rounded-xl border p-3 text-[12.5px] transition-colors",
+                        checked ? "border-border/60 bg-card" : "border-border/40 bg-muted/20 opacity-60",
+                      )}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <label className="flex items-center gap-2 min-w-0 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() => {
+                              setSelectedIds((prev) => {
+                                const next = new Set(prev);
+                                if (next.has(item.id)) next.delete(item.id);
+                                else next.add(item.id);
+                                return next;
+                              });
+                            }}
+                            className="h-4 w-4 rounded border-border accent-brand"
+                          />
+                          <KindBadge kind={item.kind} />
+                          <span className="font-semibold text-foreground truncate">
+                            {displayPackageName(item.name)}
+                          </span>
+                          <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+                            {item.kind === "mcp" ? "MCP server" : item.kind === "skill" ? "Agent skill" : "Plugin"}
+                          </span>
+                        </label>
+                        <NavLink
+                          to={`/package/${encodeURIComponent(item.linkKey)}`}
+                          className="text-[11.5px] font-medium text-brand hover:underline shrink-0"
+                        >
+                          View package →
+                        </NavLink>
                       </div>
-                      <NavLink
-                        to={`/package/${encodeURIComponent(item.linkKey)}`}
-                        className="text-[11.5px] font-medium text-brand hover:underline shrink-0"
-                      >
-                        View package →
-                      </NavLink>
-                    </div>
-                    {item.summary && (
-                      <p className="text-[11.5px] text-muted-foreground leading-relaxed line-clamp-2">
-                        {item.summary}
-                      </p>
-                    )}
-                    {item.publisher && (
-                      <span className="text-[10.5px] font-mono text-muted-foreground/80">
-                        publisher: {item.publisher}
-                      </span>
-                    )}
-                  </li>
-                ))}
+                      {item.summary && (
+                        <p className="text-[11.5px] text-muted-foreground leading-relaxed line-clamp-2 pl-6">
+                          {item.summary}
+                        </p>
+                      )}
+                      {item.publisher && (
+                        <span className="text-[10.5px] font-mono text-muted-foreground/80 pl-6">
+                          publisher: {item.publisher}
+                        </span>
+                      )}
+                    </li>
+                  );
+                })}
               </ul>
+              {!isFullSubset && commands && (
+                <div className="mt-3 rounded-xl border border-brand/30 bg-brand-soft/30 p-3">
+                  <p className="text-[11.5px] font-medium text-foreground mb-1.5">
+                    Subset install plan ({forAgent.length} command{forAgent.length === 1 ? "" : "s"}):
+                  </p>
+                  <pre className="overflow-x-auto rounded-lg bg-card p-2.5 font-mono text-[11px] text-foreground">
+                    {commands}
+                  </pre>
+                </div>
+              )}
             </div>
 
             <div className="pt-2 border-t border-border/60">

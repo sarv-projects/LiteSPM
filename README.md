@@ -9,7 +9,7 @@ Discover, preview, install and manage MCP servers, skills and plugins across sup
 
 [![npm version](https://img.shields.io/npm/v/litespm.svg)](https://www.npmjs.com/package/litespm) [![CI](https://github.com/sarv-projects/LiteSPM/actions/workflows/ci.yml/badge.svg)](https://github.com/sarv-projects/LiteSPM/actions/workflows/ci.yml) [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
-[Marketplace](https://lite-spm-nine.vercel.app/marketplace) · [Quickstart](https://lite-spm-nine.vercel.app/docs/getting-started) · [Compatibility](https://lite-spm-nine.vercel.app/docs/agent-compatibility) · [Releases](https://github.com/sarv-projects/LiteSPM/releases)
+[Marketplace](https://litespm-web.sarveshbh-2022.workers.dev/marketplace) · [Quickstart](https://litespm-web.sarveshbh-2022.workers.dev/docs/getting-started) · [Compatibility](https://litespm-web.sarveshbh-2022.workers.dev/docs/agent-compatibility) · [Releases](https://github.com/sarv-projects/LiteSPM/releases)
 
 </div>
 
@@ -80,7 +80,7 @@ litespm skills find pdf
 litespm skills list
 ```
 
-See the [in-agent guide](https://lite-spm-nine.vercel.app/docs/in-agent-marketplace).
+See the [in-agent guide](https://litespm-web.sarveshbh-2022.workers.dev/docs/in-agent-marketplace).
 
 ## Security and privacy
 

@@ -72,7 +72,50 @@ const GOAL_LABELS: Record<string, string> = {
   other: "Other",
 };
 
-const HERO_WORDS = ["One", "package", "manager."];
+const HERO_WORDS = ["Add", "tools", "and", "skills", "to", "the", "AI", "agents"];
+
+const INTERACTIVE_DEMO_STEPS = [
+  {
+    id: "agent",
+    step: "1. Choose agent",
+    command: "litespm host detect",
+    output: [
+      "claude-code   config found (~/.claude.json) · verified",
+      "opencode      config found (~/.config/opencode/opencode.jsonc) · verified",
+      "codex         ready (~/.codex/config.toml)",
+    ],
+  },
+  {
+    id: "package",
+    step: "2. Choose package",
+    command: "litespm search \"read pdfs\" --installable",
+    output: [
+      "mcp:builtin:mcp-registry:io.github.github-github-mcp-server   [installable]",
+      "skill:anthropics:pdf                                        [installable]",
+      "mcp:builtin:mcp-registry:io.github.upstash-context7         [installable]",
+    ],
+  },
+  {
+    id: "review",
+    step: "3. Review changes",
+    command: "litespm install github --agent claude-code --dry-run",
+    output: [
+      "Target: ~/.claude.json (CAS backup staged)",
+      "+ mcpServers.github = { command: \"npx\", args: [\"-y\", \"@modelcontextprotocol/server-github\"] }",
+      "No files written (--dry-run). Approve to apply.",
+    ],
+  },
+  {
+    id: "verify",
+    step: "4. Verify in agent",
+    command: "litespm list && claude mcp list",
+    output: [
+      "Setup applied: github -> claude-code (backup recorded)",
+      "Needs verification: restart claude-code or run /mcp to confirm tools load",
+      "Restore anytime: litespm restore <installId> (checks for later edits)",
+    ],
+  },
+] as const;
 
 type ExploreTab = "ranked" | "goals" | "bundles" | "featured" | "trending";
 
@@ -131,6 +174,9 @@ export function HomeView() {
   const [marqueePaused, setMarqueePaused] = React.useState(false);
   const [openAccordions, setOpenAccordions] = React.useState<Record<string, boolean>>({});
   const [exploreTab, setExploreTab] = React.useState<ExploreTab>("ranked");
+  const [demoStep, setDemoStep] = React.useState(0);
+  const selectedAgent = useApp((s) => s.selectedAgent);
+  const setAgentPickerOpen = useApp((s) => s.setAgentPickerOpen);
   type InstallMode = "npm" | "curl" | "powershell" | "npx";
   const [installMode, setInstallMode] = React.useState<InstallMode>("npm");
   const { entries: recent } = useRecentlyViewed();
@@ -269,7 +315,7 @@ export function HomeView() {
                 className="rise-word pb-[0.08em] text-brand"
                 style={{ "--i": HERO_WORDS.length + 1 } as React.CSSProperties}
               >
-                Every AI agent.
+                you already use.
               </span>
             </h1>
 
@@ -277,8 +323,8 @@ export function HomeView() {
               className="rise-block mt-6 max-w-[56ch] text-[15px] leading-relaxed text-muted-foreground sm:text-[16.5px]"
               style={{ "--d": "520ms" } as React.CSSProperties}
             >
-              <strong className="font-semibold text-foreground">Install once, sync 52 agents, undo byte-for-byte.</strong>{" "}
-              Preview every JSON or <TermHint term="TOML" hint="Human-readable config format used by Codex and Grok Build" /> diff before write, preserve your comments and sibling keys, and roll back cleanly via SHA-256 pre-image backups.
+              Find MCP servers, skills, and plugins. Choose your agent, preview setup (JSON or{" "}
+              <TermHint term="TOML" hint="Human-readable config format used by Codex and Grok Build" /> diff), and check that it works. LiteSPM can restore a saved configuration when a backup exists and the current file passes the conflict check.
             </p>
 
             <div
@@ -379,13 +425,13 @@ export function HomeView() {
               style={{ "--d": "720ms" } as React.CSSProperties}
             >
               <Button
-                asChild
+                type="button"
                 size="lg"
+                onClick={() => setAgentPickerOpen(true)}
                 className="group btn-shine h-11 rounded-xl bg-brand px-5 text-[14.5px] font-semibold text-brand-foreground shadow-[0_8px_30px_-8px_var(--brand)] transition-transform hover:bg-brand/90 active:scale-[0.98]"
               >
-                <NavLink to="/marketplace">
-                  Browse the marketplace <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
-                </NavLink>
+                {selectedAgent ? `Agent: ${selectedAgent}` : "Choose your agent"}{" "}
+                <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
               </Button>
               <Button
                 asChild
@@ -393,11 +439,17 @@ export function HomeView() {
                 variant="outline"
                 className="group h-11 rounded-xl px-5 font-mono text-[12.5px] uppercase tracking-[0.06em] transition-transform active:scale-[0.98]"
               >
-                <NavLink to="/docs/getting-started">
-                  <BracketLabel>Read the quickstart</BracketLabel>
+                <NavLink to={selectedAgent ? `/marketplace?agent=${encodeURIComponent(selectedAgent)}` : "/marketplace"}>
+                  <BracketLabel>Browse marketplace</BracketLabel>
                 </NavLink>
               </Button>
             </div>
+            <p className="mt-3 text-[12px] text-muted-foreground">
+              Tested flows: <strong className="text-foreground">Pi</strong> &amp; <strong className="text-foreground">OpenCode</strong> (popup), <strong className="text-foreground">Copilot CLI</strong> (experimental), <strong className="text-foreground">Claude Code</strong> &amp; <strong className="text-foreground">Gemini CLI</strong> (verified).{" "}
+              <NavLink to="/agents" className="text-brand hover:underline">
+                Full agent directory →
+              </NavLink>
+            </p>
 
             <dl
               className="rise-block mt-9 grid max-w-lg grid-cols-3 gap-3 border-t border-border/50 pt-6"
@@ -484,10 +536,74 @@ export function HomeView() {
               <span aria-hidden="true" className="pointer-events-none absolute -bottom-2 -left-2 h-3 w-3 border-b border-l border-brand/45" />
               <span aria-hidden="true" className="pointer-events-none absolute -bottom-2 -right-2 h-3 w-3 border-b border-r border-brand/45" />
               <div className="glow-frame shadow-[0_30px_90px_-30px_rgba(16,185,129,0.35)]">
+                <div className="rounded-t-xl border-b border-border/60 bg-card/90 px-3 py-2">
+                  <div className="mb-1.5 flex items-center justify-between text-[11px] font-mono uppercase tracking-wider text-muted-foreground">
+                    <span>Interactive demo</span>
+                    <span>Step {demoStep + 1} / {INTERACTIVE_DEMO_STEPS.length}</span>
+                  </div>
+                  <div className="flex flex-wrap gap-1">
+                    {INTERACTIVE_DEMO_STEPS.map((s, idx) => (
+                      <button
+                        key={s.id}
+                        type="button"
+                        aria-pressed={demoStep === idx}
+                        onClick={() => setDemoStep(idx)}
+                        className={cn(
+                          "rounded-md px-2 py-1 text-[11px] font-medium transition-colors",
+                          demoStep === idx
+                            ? "bg-brand text-brand-foreground"
+                            : "bg-muted/60 text-muted-foreground hover:text-foreground",
+                        )}
+                      >
+                        {s.step}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="mt-2 rounded-lg border border-border/60 bg-background/80 p-2.5 font-mono text-[11px]">
+                    <div className="text-brand">$ {INTERACTIVE_DEMO_STEPS[demoStep].command}</div>
+                    {INTERACTIVE_DEMO_STEPS[demoStep].output.map((line) => (
+                      <div key={line} className="mt-0.5 text-muted-foreground">{line}</div>
+                    ))}
+                  </div>
+                </div>
                 <TerminalHero framed hostsCount={stats?.hosts ?? facts.hosts} />
-                <p className="px-4 py-2 text-[11px] text-muted-foreground">Static preview by default; click Replay to stream. Paths vary by version and machine.</p>
+                <p className="px-4 py-2 text-[11px] text-muted-foreground">Interactive 4-step walkthrough above + static terminal preview (click Replay to stream).</p>
               </div>
             </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ----------------------------- task cards ----------------------------- */}
+      <section className="border-b border-border/60 bg-background py-8" aria-label="Common tasks">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6">
+          <p className="mb-3 font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-brand">
+            / Start with a task
+          </p>
+          <div className="grid gap-3 sm:grid-cols-3">
+            {[
+              { title: "Read PDFs", desc: "Extract text, analyze reports, and parse document tables.", q: "read pdf" },
+              { title: "Connect GitHub", desc: "Manage issues, pull requests, and repository code search.", q: "github" },
+              { title: "Build a frontend", desc: "UI components, Tailwind layouts, and browser verification.", q: "frontend design" },
+            ].map((task) => {
+              const target = exploreHash(
+                { q: task.q, installable: "1", ...(selectedAgent ? { host: selectedAgent } : {}) },
+                "all",
+              );
+              return (
+                <NavLink
+                  key={task.title}
+                  to={selectedAgent ? `${target}&agent=${encodeURIComponent(selectedAgent)}` : target}
+                  className="group rounded-xl border border-border/70 bg-card p-4 transition-colors hover:border-brand/45"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 className="text-[14.5px] font-semibold group-hover:text-brand">{task.title}</h2>
+                    <ArrowRight className="h-4 w-4 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-brand" />
+                  </div>
+                  <p className="mt-1 text-[12.5px] text-muted-foreground">{task.desc}</p>
+                </NavLink>
+              );
+            })}
           </div>
         </div>
       </section>
@@ -1039,10 +1155,11 @@ export function HomeView() {
               <div className="faq-answer">
                 <div className="mt-3 space-y-3">
                   {[
-                    { q: "Do I need to sync the catalog myself?", a: `The first command that needs the catalog downloads it; later runs refresh it in the background at most every 6 hours. Set LITESPM_NO_AUTO_SYNC=1 (or run under CI) to turn that off. litespm catalog sync still works on demand. On npm v${facts.npmVersion}, background auto-sync is active.` },
-                    { q: "Why do some listings say Discovery only?", a: "A server needs a remote endpoint or a publisher-declared command with arguments. If a listing has only a repository link, LiteSPM will not guess whether to run it with npx, python or uvx. The detail page links only to the source the catalog recorded." },
-                    { q: "How do installs protect my config?", a: "LiteSPM splices JSON/JSONC and TOML by byte offset, so comments and key order survive. Use dry-run to inspect a plan. Managed removal reconciles tracked entries and preserves conflicting edits." },
-                    { q: "Can I install from inside my agent?", a: `Selected integrations offer marketplace commands. Pi and OpenCode have tested interactive workflows; Copilot CLI has a tested select flow. Check compatibility for other hosts. npm v${facts.npmVersion}.` },
+                    { q: "What do MCP servers and agent skills add?", a: "MCP servers connect external tools and APIs (like GitHub, databases, or browsers) to your agent; skills add portable SKILL.md workflows and prompt instructions." },
+                    { q: "Which AI apps work with LiteSPM?", a: `${facts.hosts} MCP host adapters (${facts.remoteHosts} remote-capable) and ${facts.skillTargets} skill targets, including Claude Code, Cursor, OpenAI Codex, OpenCode, Cline, Gemini CLI, and Pi.` },
+                    { q: "When is a terminal or account needed?", a: "LiteSPM itself requires no account. Local CLI setup runs in a terminal (npm, curl, or PowerShell), and individual third-party MCP servers may require their own API token (e.g. GITHUB_TOKEN)." },
+                    { q: "What files change and how do installs protect my config?", a: "LiteSPM edits only the selected host's documented config file via byte-offset JSON/JSONC or TOML splicing, preserving comments and saving a SHA-256 backup beforehand. Use --dry-run to inspect first." },
+                    { q: "How do I verify activation, remove, or restore?", a: "Restart or reload your agent and run its tool check (e.g. /mcp). Remove tracked entries with litespm install remove <installId>. LiteSPM can restore a saved configuration when a backup exists and the current file passes the conflict check." },
                   ].map((item) => (
                     <div key={item.q} className="rounded-xl border border-border/60 px-3.5 py-3">
                       <p className="text-[13px] font-semibold">{item.q}</p>

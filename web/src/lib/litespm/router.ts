@@ -40,10 +40,15 @@ interface AppState {
   route: Route;
   paletteOpen: boolean;
   assistantOpen: boolean;
+  agentPickerOpen: boolean;
+  selectedAgent: string | null;
   /** Compare tray: the linkKeys currently staged for comparison. */
   compareKeys: string[];
   setPalette: (open: boolean) => void;
   setAssistant: (open: boolean) => void;
+  setAgentPickerOpen: (open: boolean) => void;
+  setSelectedAgent: (agentId: string | null) => void;
+  hydrateSelectedAgent: () => void;
   toggleCompare: (linkKey: string) => void;
   clearCompare: () => void;
   navigate: (target: string, options?: { replace?: boolean }) => void;
@@ -54,11 +59,41 @@ export const useApp = create<AppState>((set, get) => ({
   route: { view: "home" },
   paletteOpen: false,
   assistantOpen: false,
+  agentPickerOpen: false,
+  selectedAgent: null,
   compareKeys: [],
   setPalette: (open) =>
-    set(open ? { paletteOpen: true, assistantOpen: false } : { paletteOpen: false }),
+    set(open ? { paletteOpen: true, assistantOpen: false, agentPickerOpen: false } : { paletteOpen: false }),
   setAssistant: (open) =>
-    set(open ? { assistantOpen: true, paletteOpen: false } : { assistantOpen: false }),
+    set(open ? { assistantOpen: true, paletteOpen: false, agentPickerOpen: false } : { assistantOpen: false }),
+  setAgentPickerOpen: (open) =>
+    set(open ? { agentPickerOpen: true, paletteOpen: false, assistantOpen: false } : { agentPickerOpen: false }),
+  setSelectedAgent: (agentId) => {
+    const clean = agentId?.trim() || null;
+    if (typeof window !== "undefined") {
+      try {
+        if (clean) window.localStorage.setItem("litespm.selectedAgent", clean);
+        else window.localStorage.removeItem("litespm.selectedAgent");
+        const url = new URL(window.location.href);
+        if (clean) url.searchParams.set("agent", clean);
+        else url.searchParams.delete("agent");
+        window.history.replaceState(null, "", url.pathname + url.search);
+      } catch {}
+    }
+    set({ selectedAgent: clean });
+  },
+  hydrateSelectedAgent: () => {
+    if (typeof window === "undefined") return;
+    try {
+      const urlAgent = new URLSearchParams(window.location.search).get("agent")?.trim();
+      const stored = window.localStorage.getItem("litespm.selectedAgent")?.trim();
+      const resolved = urlAgent || stored || null;
+      if (resolved && resolved !== get().selectedAgent) {
+        if (urlAgent) window.localStorage.setItem("litespm.selectedAgent", urlAgent);
+        set({ selectedAgent: resolved });
+      }
+    } catch {}
+  },
   toggleCompare: (linkKey) => {
     const keys = get().compareKeys;
     set({

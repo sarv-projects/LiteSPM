@@ -120,7 +120,7 @@ export function AgentsView({
             </h1>
             <p className="mt-5 max-w-[56ch] text-[15px] leading-relaxed text-muted-foreground sm:text-[16px]">
               LiteSPM writes each agent&apos;s own config — {facts.hosts} MCP hosts
-              ({facts.remoteHosts} remote-capable), {stats ? formatFull(stats.withSkills) : "79"} skill targets, across {facts.skillTargets} agent profiles. Choose the agent you use,
+              ({facts.remoteHosts} remote-capable), {stats ? formatFull(stats.withSkills) : "79"} active skill targets (with ≥1 listed skill) across {facts.skillTargets} defined skill profiles. Choose the agent you use,
               then browse packages with clear setup details. Each profile includes sourced product
               facts and the exact config file it touches.
             </p>
