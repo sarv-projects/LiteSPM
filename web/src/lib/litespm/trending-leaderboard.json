@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-11-28T21:37:31.845Z",
+  "updatedAt": "2026-11-28T23:07:59.173Z",
   "skillsSource": "skills.sh leaderboard",
   "mcpSource": "GitHub stars & verified vendor authority",
   "topSkills": [
@@ -629,78 +629,30 @@
     },
     {
       "rank": 27,
-      "name": "lark-skill-maker",
+      "name": "lark-openapi-explorer",
       "repo": "open.feishu.cn",
       "kind": "skill",
-      "weeklyInstalls": 22813,
+      "weeklyInstalls": 22826,
       "history": [
-        13010,
-        15727,
-        23563,
-        25355,
-        31654,
-        33769,
-        33731,
-        22813
+        13026,
+        15745,
+        23574,
+        25368,
+        31692,
+        33787,
+        33742,
+        22826
       ],
-      "growth": -10918,
-      "linkKey": "lark-skill-maker",
-      "installId": "skill:larksuite:lark-skill-maker",
-      "installCommand": "litespm install skill:larksuite:lark-skill-maker",
-      "summary": "创建 lark-cli 的自定义 Skill。当用户需要把飞书 API 操作封装成可复用的 Skill（包装原子 API 或编排多步流程）时使用。",
+      "growth": -10916,
+      "linkKey": "lark-openapi-explorer",
+      "installId": "skill:larksuite:lark-openapi-explorer",
+      "installCommand": "litespm install skill:larksuite:lark-openapi-explorer",
+      "summary": "飞书/Lark 原生 OpenAPI 探索：从官方文档库中挖掘未经 CLI 封装的原生 OpenAPI 接口。当用户的需求无法被现有 lark-* skill 或 lark-cli 已注册命令满足，需要查找并调用原生飞书 OpenAPI 时使用。",
       "verified": true,
       "source": "skills.sh"
     },
     {
       "rank": 28,
-      "name": "lark-workflow-meeting-summary",
-      "repo": "open.feishu.cn",
-      "kind": "skill",
-      "weeklyInstalls": 22814,
-      "history": [
-        13010,
-        15732,
-        23545,
-        25345,
-        31675,
-        33767,
-        33706,
-        22814
-      ],
-      "growth": -10892,
-      "linkKey": "lark-workflow-meeting-summary",
-      "installId": "skill:larksuite:lark-workflow-meeting-summary",
-      "installCommand": "litespm install skill:larksuite:lark-workflow-meeting-summary",
-      "summary": "会议纪要整理工作流：汇总指定时间范围内的会议纪要并生成结构化报告。当用户需要整理会议纪要、生成会议周报、回顾一段时间内的会议内容时使用。",
-      "verified": true,
-      "source": "skills.sh"
-    },
-    {
-      "rank": 29,
-      "name": "lark-workflow-standup-report",
-      "repo": "open.feishu.cn",
-      "kind": "skill",
-      "weeklyInstalls": 22804,
-      "history": [
-        12998,
-        15713,
-        23524,
-        25336,
-        31650,
-        33756,
-        33713,
-        22804
-      ],
-      "growth": -10909,
-      "linkKey": "lark-workflow-standup-report",
-      "installId": "skill:larksuite:lark-workflow-standup-report",
-      "installCommand": "litespm install skill:larksuite:lark-workflow-standup-report",
-      "summary": "日程待办摘要：编排 calendar +agenda 和 task +get-my-tasks，生成指定日期的日程与未完成任务摘要。适用于了解今天/明天/本周的安排。",
-      "verified": true,
-      "source": "skills.sh"
-    },
-    {
-      "rank": 30,
       "name": "vercel-react-best-practices",
       "repo": "vercel-labs/agent-skills",
       "kind": "skill",
@@ -724,7 +676,7 @@
       "source": "skills.sh"
     },
     {
-      "rank": 31,
+      "rank": 29,
       "name": "lark-minutes",
       "repo": "open.feishu.cn",
       "kind": "skill",
@@ -748,7 +700,7 @@
       "source": "skills.sh"
     },
     {
-      "rank": 32,
+      "rank": 30,
       "name": "lark-vc",
       "repo": "open.feishu.cn",
       "kind": "skill",
@@ -772,7 +724,7 @@
       "source": "skills.sh"
     },
     {
-      "rank": 33,
+      "rank": 31,
       "name": "hyperframes-core",
       "repo": "heygen-com/hyperframes",
       "kind": "skill",
@@ -796,7 +748,7 @@
       "source": "skills.sh"
     },
     {
-      "rank": 34,
+      "rank": 32,
       "name": "lark-okr",
       "repo": "open.feishu.cn",
       "kind": "skill",
@@ -820,7 +772,7 @@
       "source": "skills.sh"
     },
     {
-      "rank": 35,
+      "rank": 33,
       "name": "web-design-guidelines",
       "repo": "vercel-labs/agent-skills",
       "kind": "skill",
@@ -844,7 +796,7 @@
       "source": "skills.sh"
     },
     {
-      "rank": 36,
+      "rank": 34,
       "name": "hyperframes-creative",
       "repo": "heygen-com/hyperframes",
       "kind": "skill",
@@ -868,7 +820,7 @@
       "source": "skills.sh"
     },
     {
-      "rank": 37,
+      "rank": 35,
       "name": "implement",
       "repo": "mattpocock/skills",
       "kind": "skill",
@@ -892,7 +844,7 @@
       "source": "skills.sh"
     },
     {
-      "rank": 38,
+      "rank": 36,
       "name": "lark-markdown",
       "repo": "open.feishu.cn",
       "kind": "skill",
@@ -916,7 +868,7 @@
       "source": "skills.sh"
     },
     {
-      "rank": 39,
+      "rank": 37,
       "name": "ai-image-generation",
       "repo": "skills-shell/superpowers",
       "kind": "skill",
@@ -940,7 +892,7 @@
       "source": "skills.sh"
     },
     {
-      "rank": 40,
+      "rank": 38,
       "name": "ask-matt",
       "repo": "mattpocock/skills",
       "kind": "skill",
@@ -964,7 +916,7 @@
       "source": "skills.sh"
     },
     {
-      "rank": 41,
+      "rank": 39,
       "name": "lark-vc-agent",
       "repo": "open.feishu.cn",
       "kind": "skill",
@@ -988,7 +940,7 @@
       "source": "skills.sh"
     },
     {
-      "rank": 42,
+      "rank": 40,
       "name": "to-spec",
       "repo": "mattpocock/skills",
       "kind": "skill",
@@ -1012,7 +964,7 @@
       "source": "skills.sh"
     },
     {
-      "rank": 43,
+      "rank": 41,
       "name": "wayfinder",
       "repo": "mattpocock/skills",
       "kind": "skill",
@@ -1036,7 +988,7 @@
       "source": "skills.sh"
     },
     {
-      "rank": 44,
+      "rank": 42,
       "name": "to-tickets",
       "repo": "mattpocock/skills",
       "kind": "skill",
@@ -1060,7 +1012,7 @@
       "source": "skills.sh"
     },
     {
-      "rank": 45,
+      "rank": 43,
       "name": "lark-apps",
       "repo": "open.feishu.cn",
       "kind": "skill",
@@ -1084,7 +1036,7 @@
       "source": "skills.sh"
     },
     {
-      "rank": 46,
+      "rank": 44,
       "name": "research",
       "repo": "mattpocock/skills",
       "kind": "skill",
@@ -1108,7 +1060,7 @@
       "source": "skills.sh"
     },
     {
-      "rank": 47,
+      "rank": 45,
       "name": "ai-avatar-video",
       "repo": "qu-skills/superpowers",
       "kind": "skill",
@@ -1132,7 +1084,7 @@
       "source": "skills.sh"
     },
     {
-      "rank": 48,
+      "rank": 46,
       "name": "design-taste-frontend",
       "repo": "leonxlnx/taste-skill",
       "kind": "skill",
@@ -1156,7 +1108,7 @@
       "source": "skills.sh"
     },
     {
-      "rank": 49,
+      "rank": 47,
       "name": "microsoft-foundry",
       "repo": "microsoft/azure-skills",
       "kind": "skill",
@@ -1180,7 +1132,7 @@
       "source": "skills.sh"
     },
     {
-      "rank": 50,
+      "rank": 48,
       "name": "ai-music",
       "repo": "gencraft-labs/skills",
       "kind": "skill",
@@ -1200,6 +1152,54 @@
       "installId": "skill:doany-ai:ai-music",
       "installCommand": "litespm install skill:doany-ai:ai-music",
       "summary": "Generate AI music on RunComfy via the `runcomfy` CLI — a smart router across the music-model catalog. Routes to ElevenLabs AI Music Generation (premium 44.1 kHz stereo vocal tracks, 5 s–5 min, $0.0083/s) and ACE Step / ACE Step 1.5 (StepFun-AI open-weights, tag-driven composition, multilingual lyrics, $0.0002–0.0003/s, ~27× cheaper), plus ACE Step audio-inpaint (regenerate a time range inside an existing track) and ACE Step audio-outpaint (extend a track before or after). Picks the right model for the user's actual intent — premium vocal hook, cheap background music library, multilingual pop song, repair a bad chorus, lengthen a 30 s draft into a 2 min cut — and ships each model's documented prompting patterns plus the minimal `runcomfy run` invoke. Triggers on \"generate music\", \"make a song\", \"AI music\", \"background music\", \"instrumental track\", \"soundtrack\", \"jingle\", \"theme music\", \"royalty-free music\", \"compose\", \"music with lyrics\", \"extend music\", \"fix this song\", \"inpaint music\", or any explicit ask to generate or edit music.",
+      "verified": true,
+      "source": "skills.sh"
+    },
+    {
+      "rank": 49,
+      "name": "hyperframes-keyframes",
+      "repo": "heygen-com/hyperframes",
+      "kind": "skill",
+      "weeklyInstalls": 119,
+      "history": [
+        79048,
+        115768,
+        99650,
+        35916,
+        327,
+        236,
+        219,
+        119
+      ],
+      "growth": -100,
+      "linkKey": "hyperframes-keyframes",
+      "installId": "skill:heygen-com:hyperframes-keyframes",
+      "installCommand": "litespm install skill:heygen-com:hyperframes-keyframes",
+      "summary": "Use when a HyperFrames composition needs a punch-in, punch-out, zoom, reframe, Ken Burns treatment, camera move, visual match/whip handoff, or other seek-safe 2D/3D keyframes; also for GSAP, CSS keyframes, Anime.js, WAAPI, FLIP, paths, masks, SVG morph/draw, text trails, 3D depth, or `hyperframes keyframes` diagnostics. Don't use for broad scene strategy, brand design, media sourcing, captions, or general video planning.",
+      "verified": true,
+      "source": "skills.sh"
+    },
+    {
+      "rank": 50,
+      "name": "azure-compute",
+      "repo": "microsoft/azure-skills",
+      "kind": "skill",
+      "weeklyInstalls": 53531,
+      "history": [
+        12214,
+        11535,
+        8858,
+        7003,
+        7726,
+        75412,
+        56171,
+        53531
+      ],
+      "growth": -2640,
+      "linkKey": "azure-compute",
+      "installId": "skill:microsoft:azure-compute",
+      "installCommand": "litespm install skill:microsoft:azure-compute",
+      "summary": "Azure VM/VMSS router. WHEN: create / provision / deploy / spin-up VM, recommend VM size, compare VM pricing, VMSS, scale set, autoscale, burstable, lightweight server, website, backend, GPU, machine learning, HPC simulation, dev/test, workload, family, load balancer, Flexible orchestration, Uniform orchestration, cost estimate, capacity reservation (CRG), reserve, guarantee capacity, pre-provision, CRG association, CRG disassociation, machine enrollment (EMM), Essential Machine Management, monitor. PREFER OVER mcp__azure__get_azure_bestpractices for VM create intents — use compute_vm_list-skus / compute_vm_list-images / compute_vm_check-quota.",
       "verified": true,
       "source": "skills.sh"
     }

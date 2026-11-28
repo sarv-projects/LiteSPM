@@ -290,6 +290,99 @@ export async function searchCatalogD1(query: CatalogQuery): Promise<CatalogListR
   const cached = getCachedD1(cKey);
   if (cached) return cached;
 
+  try {
+    return await executeD1Search(db, cKey, query);
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    if (msg.includes("D1_ERROR") || msg.includes("row read limit")) {
+      const degraded = await fallbackBundleSearch(query);
+      if (degraded) return degraded;
+    }
+    throw err;
+  }
+}
+
+async function fallbackBundleSearch(query: CatalogQuery): Promise<CatalogListResponse | null> {
+  const bundlesDoc = await readPrecomputedJson<{
+    bundles?: Array<{
+      items?: Array<{
+        id: string;
+        linkKey: string;
+        name: string;
+        kind: Listing["kind"];
+        summary?: string;
+        publisher?: string;
+        installable?: boolean;
+        hostIds?: string[];
+      }>;
+    }>;
+  }>("bundles.json");
+  if (!bundlesDoc?.bundles?.length) return null;
+
+  const byId = new Map<string, CatalogHit>();
+  for (const b of bundlesDoc.bundles) {
+    for (const item of b.items ?? []) {
+      if (byId.has(item.id)) continue;
+      byId.set(item.id, {
+        id: item.id,
+        linkKey: item.linkKey,
+        name: item.name,
+        slug: item.linkKey,
+        kind: item.kind,
+        summary: item.summary ?? "",
+        category: "",
+        goal: "developer",
+        publisher: { name: item.publisher || "community", verified: false, url: undefined },
+        installability: item.installable ? "metadata_verified" : "discovery_only",
+        installable: Boolean(item.installable),
+        transport: null,
+        runtime: null,
+        url: null,
+        version: null,
+        stars: null,
+        rankScore: 50,
+        command: null,
+        args: null,
+        installHint: `litespm install ${item.id}`,
+        repoUrl: null,
+        sourceType: "catalog",
+      });
+    }
+  }
+
+  let items = Array.from(byId.values());
+  if (query.kind && query.kind !== "all") {
+    items = items.filter((i) => i.kind === query.kind);
+  }
+  if (query.q) {
+    const terms = ftsTokens(query.q);
+    if (terms.length > 0) {
+      items = items.filter((i) => {
+        const hay = `${i.name} ${i.summary} ${i.id} ${i.publisher.name}`.toLowerCase();
+        return terms.some((t) => hay.includes(t));
+      });
+    }
+  }
+  const pageSize = Math.max(1, Math.min(100, query.pageSize ?? 24));
+  const total = items.length;
+  const pageCount = Math.max(1, Math.ceil(total / pageSize));
+  const page = Math.min(pageCount, Math.max(1, query.page ?? 1));
+  const offset = (page - 1) * pageSize;
+  const facets = (await readPrecomputedJson<CatalogFacets>("facets.json")) ?? EMPTY_FACETS;
+
+  return {
+    total,
+    uniqueListings: 68933,
+    page,
+    pageSize,
+    pageCount,
+    items: query.facets === "only" ? [] : items.slice(offset, offset + pageSize),
+    facets,
+  };
+}
+
+async function executeD1Search(db: D1Binding, cKey: string, query: CatalogQuery): Promise<CatalogListResponse> {
+
   const pageSize = Math.max(1, Math.min(100, query.pageSize ?? 24));
   const { sql: whereSql, params, ftsQuery, ftsFallbackQuery, singleRawToken } = buildWhere(query, "c");
 

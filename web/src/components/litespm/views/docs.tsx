@@ -339,6 +339,33 @@ function GettingStarted() {
       </P>
       <InstallBar command="npm install -g litespm" label="npm" />
 
+      <div className="rounded-xl border border-border/70 bg-card p-4 text-[12.5px]">
+        <p className="font-semibold text-foreground">Version-specific setup &amp; compatibility</p>
+        <div className="mt-2 overflow-x-auto">
+          <table className="w-full text-left text-[12px]">
+            <thead>
+              <tr className="border-b border-border/60 text-muted-foreground">
+                <th className="py-1.5 pr-4">Channel</th>
+                <th className="py-1.5 pr-4">Hosts / Skill targets</th>
+                <th className="py-1.5">Available features</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border/40">
+              <tr>
+                <td className="py-1.5 pr-4 font-mono font-medium text-brand">v{facts.npmVersion} (npm)</td>
+                <td className="py-1.5 pr-4">50 MCP hosts / {facts.skillTargets} skill targets</td>
+                <td className="py-1.5 text-muted-foreground">Core install, skills CLI, --dry-run, restore, lockfile, browser marketplace</td>
+              </tr>
+              <tr>
+                <td className="py-1.5 pr-4 font-mono font-medium text-foreground">main (source preview)</td>
+                <td className="py-1.5 pr-4">{facts.hosts} MCP hosts / {facts.skillTargets} skill targets</td>
+                <td className="py-1.5 text-muted-foreground">Adds in-agent /litespm-marketplace popups &amp; commands (pre-release)</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
       <div className="grid gap-3 sm:grid-cols-2 pt-2">
         <div className="rounded-xl border border-border/70 bg-card p-3.5 space-y-1.5 text-[12.5px]">
           <p className="font-semibold text-foreground">Global install via npm</p>
