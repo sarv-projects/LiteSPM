@@ -63,7 +63,8 @@ import {
 export function PackageView({ linkKey, initial }: { linkKey: string; initial?: PackageDetailData }) {
   const navigate = useApp((s) => s.navigate);
   const [data, setData] = React.useState<PackageDetailData | null>(initial ?? null);
-  const [state, setState] = React.useState<"loading" | "found" | "missing">(initial ? "found" : "loading");
+  const [state, setState] = React.useState<"loading" | "found" | "missing" | "error">(initial ? "found" : "loading");
+  const [attempt, setAttempt] = React.useState(0);
 
   React.useEffect(() => {
     let cancelled = false;
@@ -93,7 +94,11 @@ export function PackageView({ linkKey, initial }: { linkKey: string; initial?: P
     }
     setState("loading");
     fetch(`/api/litespm/package/${encodeURIComponent(linkKey)}`)
-      .then((r) => (r.status === 404 ? null : r.json()))
+      .then((r) => {
+        if (r.status === 404) return null;
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return r.json();
+      })
       .then((response: PackageDetailResponse | null) => {
         if (cancelled) return;
         if (response?.found && response.detail) {
@@ -104,11 +109,11 @@ export function PackageView({ linkKey, initial }: { linkKey: string; initial?: P
           setState("missing");
         }
       })
-      .catch(() => !cancelled && setState("missing"));
+      .catch(() => !cancelled && setState("error"));
     return () => {
       cancelled = true;
     };
-  }, [linkKey, initial]);
+  }, [linkKey, initial, attempt]);
 
   if (state === "loading") {
     return (
@@ -116,6 +121,26 @@ export function PackageView({ linkKey, initial }: { linkKey: string; initial?: P
         <div className="h-8 w-40 animate-pulse rounded bg-muted/40" />
         <div className="mt-6 h-40 animate-pulse rounded-2xl bg-muted/30" />
         <div className="mt-4 h-64 animate-pulse rounded-2xl bg-muted/20" />
+      </div>
+    );
+  }
+
+  if (state === "error") {
+    return (
+      <div className="mx-auto w-full max-w-3xl px-4 py-24 text-center sm:px-6" role="alert">
+        <PackageIcon className="mx-auto h-10 w-10 text-muted-foreground/40" />
+        <h1 className="mt-4 text-[22px] font-semibold">Could not load package details</h1>
+        <p className="mt-2 text-[13.5px] text-muted-foreground">
+          The catalog request for “{linkKey}” failed temporarily.
+        </p>
+        <div className="mt-6 flex flex-wrap justify-center gap-3">
+          <Button className="rounded-xl" onClick={() => setAttempt((n) => n + 1)}>
+            Try again
+          </Button>
+          <Button variant="outline" className="rounded-xl" onClick={() => navigate(exploreHash({}))}>
+            <ArrowLeft className="h-4 w-4" /> Back to the marketplace
+          </Button>
+        </div>
       </div>
     );
   }
@@ -476,9 +501,9 @@ function PackageDetailBody({ data }: { data: PackageDetailData }) {
               }`}
             >
               {verifyState === "verified"
-                ? "Capability verified"
+                ? "Checked locally"
                 : verifyState === "applied"
-                ? "Setup applied · Needs verification"
+                ? "Setup applied · Needs local check"
                 : "Preview before write"}
             </span>
           </div>
@@ -516,7 +541,7 @@ function PackageDetailBody({ data }: { data: PackageDetailData }) {
               className="h-8 text-[12px]"
               onClick={() => setVerifyState("verified")}
             >
-              Confirm capability verified
+              Mark checked locally
             </Button>
           </div>
         </section>

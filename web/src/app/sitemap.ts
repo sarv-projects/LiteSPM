@@ -6,6 +6,7 @@ const SITE_ORIGIN = process.env.NEXT_PUBLIC_SITE_ORIGIN || "https://litespm-web.
 
 const DOC_SECTIONS = [
   "introduction",
+  "glossary",
   "getting-started",
   "commands",
   "install-flow",

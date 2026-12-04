@@ -54,6 +54,14 @@ export function AgentsView({
   const [gridView, setGridView] = React.useState(true);
   const railRef = React.useRef<HTMLDivElement>(null);
   const [loading, setLoading] = React.useState(!initial);
+  const [error, setError] = React.useState(false);
+  const [attempt, setAttempt] = React.useState(0);
+
+  const retry = React.useCallback(() => {
+    setError(false);
+    setLoading(true);
+    setAttempt((n) => n + 1);
+  }, []);
 
   React.useEffect(() => {
     setGridView(initialGridView());
@@ -73,15 +81,16 @@ export function AgentsView({
 
   React.useEffect(() => {
     if (initial) return;
+    setError(false);
     fetch("/api/litespm/agents")
-      .then((r) => r.json())
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
       .then((data: { agents: AgentRow[]; stats: AgentStats }) => {
         setAgents(data.agents ?? []);
         setStats(data.stats ?? null);
       })
-      .catch(() => {})
+      .catch(() => setError(true))
       .finally(() => setLoading(false));
-  }, [initial]);
+  }, [initial, attempt]);
 
   const visible = React.useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -317,7 +326,19 @@ export function AgentsView({
           </div>
         )}
 
-        {!loading && visible.length === 0 && (
+        {!loading && error && (
+          <div className="mt-6 rounded-2xl border border-dashed border-border/70 p-10 text-center" role="alert">
+            <p className="text-[15px] font-medium">Could not load the agents directory.</p>
+            <p className="mt-1 text-[13px] text-muted-foreground">
+              The directory request failed temporarily. Your search and filter are preserved.
+            </p>
+            <Button className="mt-4" variant="outline" onClick={retry}>
+              Try again
+            </Button>
+          </div>
+        )}
+
+        {!loading && !error && visible.length === 0 && (
           <div className="mt-6 rounded-2xl border border-dashed border-border/70 p-10 text-center" role="status">
             <p className="text-[15px] font-medium">No agents match “{query}”.</p>
             <p className="mt-1 text-[13px] text-muted-foreground">
