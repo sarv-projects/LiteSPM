@@ -15,7 +15,7 @@ const HOME_JSON_LD = {
       applicationCategory: "DeveloperApplication",
       operatingSystem: "Windows, macOS, Linux",
       description:
-        "Local-first package manager for AI agents unifying MCP servers, agent skills, and plugins across 52+ hosts with diff previews, backups, and byte-exact rollback.",
+        "Local-first package manager for AI agents unifying MCP servers, agent skills, and plugins across 50 published MCP hosts (52 in main, 81 skill targets) with diff previews, backups, and byte-exact rollback.",
       offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
     },
   ],

@@ -199,28 +199,45 @@ export function HomeView() {
   }, []);
   React.useEffect(() => () => cancelAnimationFrame(pointerFrame.current), []);
 
+  const homeAbortRef = React.useRef<AbortController | null>(null);
+
   const loadHomeData = React.useCallback(() => {
+    homeAbortRef.current?.abort();
+    const controller = new AbortController();
+    homeAbortRef.current = controller;
+    let timedOut = false;
+    const timeoutId = window.setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, 10000);
+
     setStatsError(false);
     setFeaturedError(false);
     setListsError(false);
 
-    fetch("/api/litespm/stats")
+    const opts = { signal: controller.signal };
+
+    fetch("/api/litespm/stats", opts)
       .then((r) => {
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
         return r.json();
       })
       .then((data: CatalogStatsResponse) => setStats(data))
-      .catch(() => setStatsError(true));
+      .catch((err) => {
+        if (timedOut || err?.name !== "AbortError") setStatsError(true);
+      });
 
-    fetch("/api/litespm/featured")
+    fetch("/api/litespm/featured", opts)
       .then((r) => {
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
         return r.json();
       })
       .then((data: FeaturedResponse) => setFeatured(data))
-      .catch(() => setFeaturedError(true));
+      .catch((err) => {
+        if (timedOut || err?.name !== "AbortError") setFeaturedError(true);
+      });
 
-    fetch("/api/litespm/trending")
+    fetch("/api/litespm/trending", opts)
       .then((r) => {
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
         return r.json();
@@ -229,11 +246,11 @@ export function HomeView() {
       .catch(() => {});
 
     Promise.all([
-      fetch("/api/litespm/list?sort=rank&kind=mcp&installable=1&pageSize=8&facets=0").then((r) => {
+      fetch("/api/litespm/list?sort=rank&kind=mcp&installable=1&pageSize=8&facets=0", opts).then((r) => {
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
         return r.json() as Promise<CatalogListResponse>;
       }),
-      fetch("/api/litespm/list?sort=rank&kind=skill&installable=1&pageSize=8&facets=0").then((r) => {
+      fetch("/api/litespm/list?sort=rank&kind=skill&installable=1&pageSize=8&facets=0", opts).then((r) => {
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
         return r.json() as Promise<CatalogListResponse>;
       }),
@@ -242,11 +259,15 @@ export function HomeView() {
         setTopMcp(mcpData.items ?? []);
         setTopSkills(skillData.items ?? []);
       })
-      .catch(() => setListsError(true));
+      .catch((err) => {
+        if (timedOut || err?.name !== "AbortError") setListsError(true);
+      })
+      .finally(() => window.clearTimeout(timeoutId));
   }, []);
 
   React.useEffect(() => {
     loadHomeData();
+    return () => homeAbortRef.current?.abort();
   }, [loadHomeData]);
 
   // One number system (server/litespm/counts.ts): "listings" = unique listings.

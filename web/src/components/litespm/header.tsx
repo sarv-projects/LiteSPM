@@ -7,8 +7,8 @@ import { Github, Menu, Moon, Search, Sparkles, Sun, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useApp, type Route } from "@/lib/litespm/router";
-import type { CatalogStatsResponse } from "@/lib/litespm/types";
-import { formatCompact, formatFull } from "@/lib/litespm/format";
+import facts from "@/lib/litespm/site-facts.json";
+import { formatCompact } from "@/lib/litespm/format";
 import { Logo } from "./logo";
 import { NavLink } from "./nav-link";
 import { AgentPickerButton, AgentPickerModal } from "./agent-picker";
@@ -23,38 +23,9 @@ const NAV: Array<{ label: string; hash: string; match: Route["view"][] }> = [
 ];
 
 export function AnnouncementBar() {
-  const [stats, setStats] = React.useState<CatalogStatsResponse | null>(null);
-
-  React.useEffect(() => {
-    try {
-      if (typeof window !== "undefined") {
-        const cached = window.sessionStorage.getItem("litespm-stats-cache");
-        if (cached) {
-          setStats(JSON.parse(cached));
-        }
-      }
-    } catch {}
-
-    fetch("/api/litespm/stats")
-      .then((r) => {
-        if (!r.ok) throw new Error(`HTTP ${r.status}`);
-        return r.json();
-      })
-      .then((data: CatalogStatsResponse) => {
-        setStats(data);
-        try {
-          if (typeof window !== "undefined") {
-            window.sessionStorage.setItem("litespm-stats-cache", JSON.stringify(data));
-          }
-        } catch {}
-      })
-      .catch(() => {});
-  }, []);
-
-  const total = stats?.counts?.uniqueListings ?? stats?.uniqueTotal ?? 68933;
-  const hosts = stats?.hosts ?? 52;
-  const cliVersion = Array.isArray(stats?.cli) ? stats.cli[0]?.version : undefined;
-  const versionLabel = cliVersion ? `v${cliVersion.replace(/^v/, "")}` : "v0.6.0";
+  const total = facts.listings;
+  const hosts = facts.hosts;
+  const versionLabel = `v${facts.npmVersion.replace(/^v/, "")}`;
 
   return (
     <div className="border-b border-border/50 bg-muted/40 font-mono text-[11px] text-muted-foreground transition-colors">
@@ -67,10 +38,10 @@ export function AnnouncementBar() {
           <span className="text-border">·</span>
           <span className="truncate">{formatCompact(total)} Capabilities</span>
           <span className="hidden sm:inline text-border">·</span>
-          <span className="hidden sm:inline">{hosts} Agent Hosts</span>
+          <span className="hidden sm:inline">{hosts} Catalog Hosts</span>
           <span className="hidden md:inline text-border">·</span>
           <span className="hidden md:inline font-semibold text-foreground/80">
-            {versionLabel} · {hosts} hosts · Open source
+            {versionLabel} (50 MCP hosts · {hosts} in main)
           </span>
         </div>
 

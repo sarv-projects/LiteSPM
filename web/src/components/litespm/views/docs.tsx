@@ -450,11 +450,13 @@ litespm catalog sync        # optional: refresh the catalog right now`}
         background sync starts without opening a console window.
       </P>
       <div className="rounded-xl border border-brand/30 bg-brand-soft/60 p-4">
-        <p className="text-[13px] font-semibold text-brand">Availability</p>
+        <p className="text-[13px] font-semibold text-brand">Availability (v{facts.npmVersion} vs. source preview)</p>
         <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">
-          Automatic sync, search index caching, and in-agent popups are fully available in version{" "}
-          <strong className="text-foreground">v{facts.npmVersion}</strong>. Running{" "}
-          <C>npm install -g litespm</C> installs the complete suite.
+          <strong className="text-foreground">v{facts.npmVersion}</strong> (published on npm and GitHub
+          Releases) includes automatic catalog sync, SQLite FTS search caching, 50 MCP host
+          adapters, and 81 skill targets. In-agent <C>/litespm-marketplace</C> popups and the 2
+          newest host adapters (52 total) are on <C>main</C> (preview for v0.6.1) and are not yet
+          in the published <C>v{facts.npmVersion}</C> npm/binary release.
         </p>
       </div>
 
@@ -465,13 +467,17 @@ litespm catalog sync        # optional: refresh the catalog right now`}
       </P>
 
       <div className="rounded-xl border border-brand/25 bg-brand-soft/60 p-4">
-        <p className="text-[13px] font-semibold">Then open the marketplace inside your agent</p>
+        <p className="text-[13px] font-semibold">Browse packages in the web marketplace (v{facts.npmVersion})</p>
         <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">
-          <code className="rounded bg-muted/60 px-1 font-mono text-[12px]">litespm setup</code> (or{" "}
-          <code className="rounded bg-muted/60 px-1 font-mono text-[12px]">litespm host setup &lt;id&gt;</code>)
-          connects the agent <em>and</em> installs a marketplace command for it. Pi, OpenCode, Claude
-          Code and GitHub Copilot CLI get an interactive popup; most other agents get a prompt
-          command. See{" "}
+          With <C>v{facts.npmVersion}</C>, browse and copy install commands from{" "}
+          <NavLink to="/marketplace" className="font-medium text-brand hover:underline">
+            the web marketplace
+          </NavLink>
+          , or run <code className="rounded bg-muted/60 px-1 font-mono text-[12px]">litespm search</code>{" "}
+          in your terminal. In-agent popups written by{" "}
+          <code className="rounded bg-muted/60 px-1 font-mono text-[12px]">litespm setup</code>{" "}
+          (Pi, OpenCode, Claude Code, GitHub Copilot CLI) are previewed on <C>main</C> for v0.6.1;
+          see{" "}
           <NavLink to="/docs/in-agent-marketplace" className="font-medium text-brand hover:underline">
             the in-agent marketplace
           </NavLink>{" "}

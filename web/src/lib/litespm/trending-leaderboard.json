@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-04T17:57:31.106Z",
+  "updatedAt": "2026-12-04T21:57:10.453Z",
   "skillsSource": "skills.sh leaderboard",
   "mcpSource": "GitHub stars & verified vendor authority",
   "topSkills": [
@@ -581,30 +581,6 @@
     },
     {
       "rank": 25,
-      "name": "lark-okr",
-      "repo": "open.feishu.cn",
-      "kind": "skill",
-      "weeklyInstalls": 19360,
-      "history": [
-        15766,
-        23586,
-        25366,
-        31708,
-        33775,
-        33728,
-        22816,
-        19360
-      ],
-      "growth": -3456,
-      "linkKey": "lark-okr",
-      "installId": "skill:larksuite:lark-okr",
-      "installCommand": "litespm install skill:larksuite:lark-okr",
-      "summary": "飞书 OKR：管理目标与关键结果。查看和编辑 OKR 周期、目标、关键结果、对齐关系、量化指标和进展记录。当用户需要查看或创建 OKR、管理目标和关键结果、查看对齐关系时使用。不负责：待办任务管理（lark-task）、日程/会议安排（lark-calendar）、绩效评估",
-      "verified": true,
-      "source": "skills.sh"
-    },
-    {
-      "rank": 26,
       "name": "web-design-guidelines",
       "repo": "vercel-labs/agent-skills",
       "kind": "skill",
@@ -624,6 +600,30 @@
       "installId": "skill:antfu:web-design-guidelines",
       "installCommand": "litespm install skill:antfu:web-design-guidelines",
       "summary": "Review UI code for Web Interface Guidelines compliance. Use when asked to \"review my UI\", \"check accessibility\", \"audit design\", \"review UX\", or \"check my site against best practices\".",
+      "verified": true,
+      "source": "skills.sh"
+    },
+    {
+      "rank": 26,
+      "name": "lark-okr",
+      "repo": "open.feishu.cn",
+      "kind": "skill",
+      "weeklyInstalls": 19360,
+      "history": [
+        15766,
+        23586,
+        25366,
+        31708,
+        33775,
+        33728,
+        22816,
+        19360
+      ],
+      "growth": -3456,
+      "linkKey": "lark-okr",
+      "installId": "skill:larksuite:lark-okr",
+      "installCommand": "litespm install skill:larksuite:lark-okr",
+      "summary": "飞书 OKR：管理目标与关键结果。查看和编辑 OKR 周期、目标、关键结果、对齐关系、量化指标和进展记录。当用户需要查看或创建 OKR、管理目标和关键结果、查看对齐关系时使用。不负责：待办任务管理（lark-task）、日程/会议安排（lark-calendar）、绩效评估",
       "verified": true,
       "source": "skills.sh"
     },
@@ -725,30 +725,6 @@
     },
     {
       "rank": 31,
-      "name": "hyperframes-creative",
-      "repo": "heygen-com/hyperframes",
-      "kind": "skill",
-      "weeklyInstalls": 124,
-      "history": [
-        116135,
-        124499,
-        58088,
-        332,
-        237,
-        222,
-        121,
-        124
-      ],
-      "growth": 3,
-      "linkKey": "hyperframes-creative",
-      "installId": "skill:calesthio:hyperframes-creative",
-      "installCommand": "litespm install skill:calesthio:hyperframes-creative",
-      "summary": "Non-animation creative direction for HyperFrames videos. Use for design spec (frame.md / design.md) handling, palettes, typography, narration, beat planning, audio-reactive visuals, composition patterns, and brand / style decisions. For atomic motion patterns and scene blueprints, use `hyperframes-animation`.",
-      "verified": true,
-      "source": "skills.sh"
-    },
-    {
-      "rank": 32,
       "name": "ask-matt",
       "repo": "mattpocock/skills",
       "kind": "skill",
@@ -768,6 +744,30 @@
       "installId": "skill:mattpocock:ask-matt",
       "installCommand": "litespm install skill:mattpocock:ask-matt",
       "summary": "Ask which skill or flow fits your situation. A router over the skills in this repo.",
+      "verified": true,
+      "source": "skills.sh"
+    },
+    {
+      "rank": 32,
+      "name": "hyperframes-creative",
+      "repo": "heygen-com/hyperframes",
+      "kind": "skill",
+      "weeklyInstalls": 124,
+      "history": [
+        116135,
+        124499,
+        58088,
+        332,
+        237,
+        222,
+        121,
+        124
+      ],
+      "growth": 3,
+      "linkKey": "hyperframes-creative",
+      "installId": "skill:calesthio:hyperframes-creative",
+      "installCommand": "litespm install skill:calesthio:hyperframes-creative",
+      "summary": "Non-animation creative direction for HyperFrames videos. Use for design spec (frame.md / design.md) handling, palettes, typography, narration, beat planning, audio-reactive visuals, composition patterns, and brand / style decisions. For atomic motion patterns and scene blueprints, use `hyperframes-animation`.",
       "verified": true,
       "source": "skills.sh"
     },

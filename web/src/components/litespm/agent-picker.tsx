@@ -137,7 +137,7 @@ export function AgentPickerModal() {
               autoFocus
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search 52+ hosts (Claude Code, Codex, Cursor, OpenCode…)"
+              placeholder="Search 52 catalog hosts (Claude Code, Codex, Cursor, OpenCode…)"
               className="w-full bg-transparent text-[13px] outline-none placeholder:text-muted-foreground"
             />
           </div>

@@ -15,7 +15,6 @@ import type {
   PackageDetailData,
 } from "@/lib/litespm/types";
 import { getPackageDetail } from "@/server/litespm/package-detail";
-import { getBundles } from "@/server/litespm/bundles";
 import { buildAgentRows, agentStats, buildAgentDetail } from "@/server/litespm/agents";
 import { getInsights } from "@/server/litespm/insights";
 import { HOSTS } from "@/server/litespm/hosts";
@@ -257,8 +256,8 @@ export default async function CatchAllPage({ params, searchParams }: Props) {
       packageInitial = resp.detail as unknown as PackageDetailData;
     }
   } else if (section === "bundles") {
-    const b = await getBundles().catch(() => null);
-    if (b) bundlesInitial = b;
+    // BundlesView loads /api/litespm/bundles (force-static + edge-cached) on the client
+    // so /bundles SSR stays lightweight and avoids serializing 170+ KB twice in HTML/RSC.
   } else if (section === "agents") {
     const res = await Promise.all([buildAgentRows(), agentStats()]).catch(() => null);
     if (res) {

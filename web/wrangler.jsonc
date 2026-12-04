@@ -10,6 +10,9 @@
 		"directory": ".open-next/assets",
 		"binding": "ASSETS"
 	},
+	"observability": {
+		"enabled": true
+	},
 	"vars": {
 		"NEXT_PUBLIC_SITE_ORIGIN": "https://litespm-web.sarveshbh-2022.workers.dev"
 	},
