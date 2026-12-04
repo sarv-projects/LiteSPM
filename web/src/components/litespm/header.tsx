@@ -226,16 +226,6 @@ export function Header() {
 
           <AgentPickerButton className="hidden md:inline-flex" />
 
-          <Button
-            size="sm"
-            variant="outline"
-            className="hidden h-9 shrink-0 gap-1.5 rounded-lg px-3 text-[12.5px] sm:inline-flex"
-            onClick={() => setAssistant(true)}
-          >
-            <Sparkles className="h-3.5 w-3.5 text-brand" />
-            Ask AI
-          </Button>
-
           <div className="shrink-0">
             <ThemeToggle />
           </div>

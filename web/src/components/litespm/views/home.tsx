@@ -178,7 +178,7 @@ export function HomeView() {
   const selectedAgent = useApp((s) => s.selectedAgent);
   const setAgentPickerOpen = useApp((s) => s.setAgentPickerOpen);
   type InstallMode = "npm" | "curl" | "powershell" | "npx";
-  const [installMode, setInstallMode] = React.useState<InstallMode>("npm");
+  const [installMode, setInstallMode] = React.useState<InstallMode>("curl");
   const { entries: recent } = useRecentlyViewed();
 
   // Pointer spotlight: write CSS variables straight to the element (one rAF
@@ -512,23 +512,6 @@ export function HomeView() {
           </div>
 
           <div className="rise-block relative min-w-0" style={{ "--d": "300ms" } as React.CSSProperties}>
-            {/* Static callouts: decorative, positioned cleanly on outer margins without overlapping terminal text */}
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute -top-4.5 left-4 z-20 hidden items-center gap-2 rounded-xl border border-border/70 bg-card/95 px-3 py-1.5 text-[11px] shadow-xl backdrop-blur xl:flex"
-            >
-              <ShieldCheck className="h-3.5 w-3.5 text-brand" />
-              <span className="font-medium">Backup saved</span>
-              <span className="font-mono text-muted-foreground">~/.claude.json</span>
-            </div>
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute -bottom-4 right-6 z-20 hidden items-center gap-2 rounded-xl border border-border/70 bg-card/95 px-3 py-1.5 text-[11px] shadow-xl backdrop-blur xl:flex"
-            >
-              <Undo2 className="h-3.5 w-3.5 text-brand" />
-              <span className="font-medium">Managed removal or restore</span>
-            </div>
-
             <div className="relative">
               {/* Architectural corner registration marks */}
               <span aria-hidden="true" className="pointer-events-none absolute -left-2 -top-2 h-3 w-3 border-l border-t border-brand/45" />

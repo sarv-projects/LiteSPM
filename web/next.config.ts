@@ -47,6 +47,12 @@ const nextConfig: NextConfig = {
         ],
       },
       {
+        source: "/(docs|agents|bundles|insights)/:path*",
+        headers: [
+          { key: "Cache-Control", value: "public, max-age=60, s-maxage=3600, stale-while-revalidate=86400" },
+        ],
+      },
+      {
         source: "/api/litespm/:path*",
         headers: [
           { key: "Access-Control-Allow-Origin", value: "*" },
