@@ -299,7 +299,7 @@ export function HomeView() {
                 <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-brand" />
               </span>
               {cliVersion ? `${formatVersion(cliVersion)} on npm` : "v0.6.0 on npm"} ·{" "}
-              {`${stats?.hosts ?? facts.hosts} agent hosts`}
+              {`50 MCP hosts (${stats?.hosts ?? facts.hosts} in main)`}
             </p>
 
             <h1 className="mt-5 text-[clamp(2.4rem,5.5vw,4.4rem)] font-semibold leading-[1.0] tracking-[-0.045em]">

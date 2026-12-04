@@ -359,7 +359,7 @@ export function CommandPalette() {
             );
           })}
 
-          {!loading && query.trim().length >= 2 && options.items.length === 0 && (
+          {!loading && debounced.trim() === query.trim() && query.trim().length >= 2 && options.items.length === 0 && (
             <div className="px-3 py-8 text-center">
               <p className="text-[13.5px] font-medium">No packages match “{query.trim()}”.</p>
               <button

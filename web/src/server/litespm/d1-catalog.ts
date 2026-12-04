@@ -239,12 +239,15 @@ function buildWhere(
 
   let ftsQuery: string | null = null;
   let ftsFallbackQuery: string | null = null;
-  const tokens = query.q ? ftsTokens(query.q) : [];
+  const rawTrimmed = query.q?.trim() ?? "";
+  const hasSpaces = /\s/.test(rawTrimmed);
+  const tokens = rawTrimmed ? ftsTokens(rawTrimmed) : [];
   if (tokens.length > 0) {
     const groups = tokens.map(expandTokenGroup);
     const joiner = query.match === "any" ? " OR " : " AND ";
     ftsQuery = groups.join(joiner);
-    if (query.match !== "any" && tokens.length > 1) {
+    // Only fall back to OR for natural-language multi-word phrases (not hyphenated IDs like zzzz-litespm-no-package-8828).
+    if (query.match !== "any" && hasSpaces && tokens.length >= 2 && tokens.length <= 4) {
       ftsFallbackQuery = groups.join(" OR ");
     }
   }
@@ -259,12 +262,22 @@ function buildWhere(
   };
 }
 
-function orderBySql(sort: CatalogQuery["sort"], hasFts: boolean, allowTestSpam = false, exactSlug: string | null = null): string {
+function orderBySql(
+  sort: CatalogQuery["sort"],
+  hasFts: boolean,
+  allowTestSpam = false,
+  exactSlug: string | null = null,
+  readPdfIntent = false,
+): string {
   const spamPenalty = allowTestSpam
     ? ""
     : `CASE WHEN (lower(c."name") LIKE '%\\_test\\_mcp%' ESCAPE '\\' OR lower(c."name") LIKE '%my\\_test%' ESCAPE '\\' OR lower(c."name") LIKE '%-test\\_m%' ESCAPE '\\' OR lower(c."id") LIKE '%badroobot%') THEN 1 ELSE 0 END ASC, `;
-  const exactBoost = exactSlug
-    ? `CASE WHEN lower(c."name") = '${exactSlug.replace(/'/g, "")}' OR lower(c."slug") = '${exactSlug.replace(/'/g, "")}' THEN 0 ELSE 1 END ASC, `
+  const safeSlug = exactSlug ? exactSlug.replace(/'/g, "") : "";
+  const exactBoost = safeSlug
+    ? `CASE WHEN lower(c."name") = '${safeSlug}' OR lower(c."slug") = '${safeSlug}' THEN 0 WHEN lower(c."id") LIKE '%:${safeSlug}-%' OR lower(c."id") LIKE '%-${safeSlug}-mcp-server' OR lower(c."id") LIKE '%:${safeSlug}' THEN 1 ELSE 2 END ASC, `
+    : "";
+  const pdfReadBoost = readPdfIntent
+    ? `CASE WHEN (lower(c."name") || ' ' || lower(c."hitJson")) LIKE '%extract%' OR (lower(c."name") || ' ' || lower(c."hitJson")) LIKE '%ocr%' OR (lower(c."name") || ' ' || lower(c."hitJson")) LIKE '%read%' THEN 0 WHEN (lower(c."name") || ' ' || lower(c."hitJson")) LIKE '%html%' OR (lower(c."name") || ' ' || lower(c."hitJson")) LIKE '%generat%' THEN 2 ELSE 1 END ASC, `
     : "";
   switch (sort) {
     case "name":
@@ -274,11 +287,11 @@ function orderBySql(sort: CatalogQuery["sort"], hasFts: boolean, allowTestSpam =
     case "publisher":
       return `ORDER BY c."publisherName" COLLATE NOCASE ASC, c."name" COLLATE NOCASE ASC`;
     case "rank":
-      return `ORDER BY c."installable" DESC, ${spamPenalty}${exactBoost}c."rankScore" DESC, c."name" COLLATE NOCASE ASC`;
+      return `ORDER BY c."installable" DESC, ${spamPenalty}${exactBoost}${pdfReadBoost}c."rankScore" DESC, c."name" COLLATE NOCASE ASC`;
     default:
       return hasFts
-        ? `ORDER BY c."installable" DESC, ${spamPenalty}${exactBoost}bm25(CatalogFts, 4.0, 2.5, 2.0, 1.2, 1.5, 1.0) ASC, c."rankScore" DESC`
-        : `ORDER BY c."installable" DESC, ${spamPenalty}${exactBoost}c."rankScore" DESC, c."name" COLLATE NOCASE ASC`;
+        ? `ORDER BY c."installable" DESC, ${spamPenalty}${exactBoost}${pdfReadBoost}bm25(CatalogFts, 4.0, 2.5, 2.0, 1.2, 1.5, 1.0) ASC, c."rankScore" DESC`
+        : `ORDER BY c."installable" DESC, ${spamPenalty}${exactBoost}${pdfReadBoost}c."rankScore" DESC, c."name" COLLATE NOCASE ASC`;
   }
 }
 
@@ -534,8 +547,9 @@ async function executeD1Search(db: D1Binding, cKey: string, query: CatalogQuery)
 
   const allowTestSpam = Boolean(query.q && /\b(test|hello)\b/i.test(query.q));
   const exactSlug = query.q && /^[a-z0-9._-]+$/i.test(query.q.trim()) ? query.q.trim().toLowerCase() : null;
+  const readPdfIntent = Boolean(query.q && /\bread\b.*\bpdfs?\b|\bpdfs?\b.*\bread\b/i.test(query.q));
   const rowsRes = await db
-    .prepare(`SELECT c."hitJson" ${fromSql} ${fullWhere} ${orderBySql(query.sort, Boolean(activeFts), allowTestSpam, exactSlug)} LIMIT ? OFFSET ?`)
+    .prepare(`SELECT c."hitJson" ${fromSql} ${fullWhere} ${orderBySql(query.sort, Boolean(activeFts), allowTestSpam, exactSlug, readPdfIntent)} LIMIT ? OFFSET ?`)
     .bind(...fullParams, pageSize, offset)
     .all<{ hitJson: string }>();
 

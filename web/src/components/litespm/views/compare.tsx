@@ -261,7 +261,7 @@ export function CompareView({ keys }: { keys: string[] }) {
           animate={{ opacity: 1, y: 0 }}
           className="mt-8 overflow-x-auto rounded-2xl border border-border/70 bg-card"
         >
-          <table className="w-full min-w-[720px] text-left text-[13px]">
+          <table className="w-full table-fixed text-left text-[13px]">
             <thead>
               <tr className="border-b border-border/60">
                 <th className="w-[130px] px-4 py-3 align-top text-[11px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">
@@ -308,7 +308,7 @@ export function CompareView({ keys }: { keys: string[] }) {
                       key={column.linkKey}
                       command={column.installCommand}
                       compact
-                      className="min-w-[170px]"
+                      className="min-w-0 max-w-full overflow-x-auto"
                     />
                   ) : (
                     <span

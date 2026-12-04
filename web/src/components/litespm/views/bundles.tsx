@@ -403,21 +403,26 @@ export function BundleCard({
   );
 }
 
-export function useBundles(initial?: BundlesResponse): { data: BundlesResponse | null; error: boolean } {
+export function useBundles(initial?: BundlesResponse): { data: BundlesResponse | null; error: boolean; retry: () => void } {
   const [data, setData] = React.useState<BundlesResponse | null>(initial ?? null);
   const [error, setError] = React.useState(false);
+  const [attempt, setAttempt] = React.useState(0);
+  const retry = React.useCallback(() => {
+    setError(false);
+    setAttempt((n) => n + 1);
+  }, []);
   React.useEffect(() => {
     if (initial) return;
     fetch("/api/litespm/bundles")
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error("bundles"))))
       .then((response: BundlesResponse) => setData(response))
       .catch(() => setError(true));
-  }, [initial]);
-  return { data, error };
+  }, [initial, attempt]);
+  return { data, error, retry };
 }
 
 export function BundlesView({ initial }: { initial?: BundlesResponse } = {}) {
-  const { data, error } = useBundles(initial);
+  const { data, error, retry } = useBundles(initial);
   const [level, setLevel] = React.useState<BundleDifficulty | "all">("all");
 
   const shown = data?.bundles.filter((b) => level === "all" || b.difficulty === level) ?? [];
@@ -462,7 +467,12 @@ export function BundlesView({ initial }: { initial?: BundlesResponse } = {}) {
       </div>
 
       {error && (
-        <p className="mt-10 text-[14px] text-muted-foreground">Bundles are unavailable right now. Refresh in a moment.</p>
+        <div className="mt-10 flex items-center gap-3 text-[14px] text-muted-foreground">
+          <span>Bundles are unavailable right now.</span>
+          <button type="button" onClick={retry} className="font-medium text-brand hover:underline">
+            Try again
+          </button>
+        </div>
       )}
       {!data && !error && (
         <div className="mt-16 flex items-center justify-center gap-2.5 text-[13.5px] text-muted-foreground">

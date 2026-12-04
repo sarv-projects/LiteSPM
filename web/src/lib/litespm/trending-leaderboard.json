@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-04T16:42:42.519Z",
+  "updatedAt": "2026-12-04T17:57:31.106Z",
   "skillsSource": "skills.sh leaderboard",
   "mcpSource": "GitHub stars & verified vendor authority",
   "topSkills": [
@@ -821,78 +821,6 @@
     },
     {
       "rank": 35,
-      "name": "twitter-automation",
-      "repo": "qu-skills/superpowers",
-      "kind": "skill",
-      "weeklyInstalls": 61156,
-      "history": [
-        66981,
-        66991,
-        67242,
-        58473,
-        66937,
-        61509,
-        61194,
-        61156
-      ],
-      "growth": -38,
-      "linkKey": "twitter-automation",
-      "installId": "skill:101-skills:twitter-automation",
-      "installCommand": "litespm install skill:101-skills:twitter-automation",
-      "summary": "Automate Twitter/X with posting, engagement, and user management via inference.sh CLI. Apps: x/post-tweet, x/post-create (with media), x/post-like, x/post-retweet, x/dm-send, x/user-follow. Capabilities: post tweets, schedule content, like posts, retweet, send DMs, follow users, get profiles. Use for: social media automation, content scheduling, engagement bots, audience growth, X API. Triggers: twitter api, x api, tweet automation, post to twitter, twitter bot, social media automation, x automation, tweet scheduler, twitter integration, post tweet, twitter post, x post, send tweet",
-      "verified": true,
-      "source": "skills.sh"
-    },
-    {
-      "rank": 36,
-      "name": "ai-video-generation",
-      "repo": "qu-skills/superpowers",
-      "kind": "skill",
-      "weeklyInstalls": 61159,
-      "history": [
-        66995,
-        66997,
-        67252,
-        58478,
-        66939,
-        61517,
-        61202,
-        61159
-      ],
-      "growth": -43,
-      "linkKey": "ai-video-generation",
-      "installId": "skill:101-skills:ai-video-generation",
-      "installCommand": "litespm install skill:101-skills:ai-video-generation",
-      "summary": "Generate AI videos with Google Veo, Seedance 2.0, HappyHorse, Wan, Grok and 40+ models via inference.sh CLI. Models: Veo 3.1, Veo 3, Seedance 2.0, HappyHorse 1.0, Wan 2.5, Grok Imagine Video, OmniHuman, Fabric, HunyuanVideo. Capabilities: text-to-video, image-to-video, reference-to-video, video editing, lipsync, avatar animation, video upscaling, foley sound. Use for: social media videos, marketing content, explainer videos, product demos, AI avatars. Triggers: video generation, ai video, text to video, image to video, veo, animate image, video from image, ai animation, video generator, generate video, t2v, i2v, ai video maker, create video with ai, runway alternative, pika alternative, sora alternative, kling alternative, seedance, happyhorse",
-      "verified": true,
-      "source": "skills.sh"
-    },
-    {
-      "rank": 37,
-      "name": "ai-image-generation",
-      "repo": "qu-skills/superpowers",
-      "kind": "skill",
-      "weeklyInstalls": 61158,
-      "history": [
-        66987,
-        66994,
-        67243,
-        58474,
-        66937,
-        61510,
-        61196,
-        61158
-      ],
-      "growth": -38,
-      "linkKey": "ai-image-generation",
-      "installId": "skill:101-skills:ai-image-generation",
-      "installCommand": "litespm install skill:101-skills:ai-image-generation",
-      "summary": "Generate AI images with GPT-Image-2, FLUX, Gemini, Grok, Seedream, Reve and 50+ models via inference.sh CLI. Models: GPT-Image-2, FLUX Dev LoRA, FLUX.2 Klein LoRA, Gemini 3 Pro Image, Grok Imagine, Seedream 4.5, Reve, ImagineArt. Capabilities: text-to-image, image-to-image, inpainting, LoRA, image editing, upscaling, text rendering. Use for: AI art, product mockups, concept art, social media graphics, marketing visuals, illustrations. Triggers: flux, image generation, ai image, text to image, stable diffusion, generate image, ai art, midjourney alternative, dall-e alternative, text2img, t2i, image generator, ai picture, create image with ai, generative ai, ai illustration, grok image, gemini image, gpt image, openai image, chatgpt image",
-      "verified": true,
-      "source": "skills.sh"
-    },
-    {
-      "rank": 38,
       "name": "to-spec",
       "repo": "mattpocock/skills",
       "kind": "skill",
@@ -916,7 +844,7 @@
       "source": "skills.sh"
     },
     {
-      "rank": 39,
+      "rank": 36,
       "name": "lark-apps",
       "repo": "open.feishu.cn",
       "kind": "skill",
@@ -940,7 +868,7 @@
       "source": "skills.sh"
     },
     {
-      "rank": 40,
+      "rank": 37,
       "name": "design-taste-frontend",
       "repo": "leonxlnx/taste-skill",
       "kind": "skill",
@@ -964,7 +892,7 @@
       "source": "skills.sh"
     },
     {
-      "rank": 41,
+      "rank": 38,
       "name": "ai-music",
       "repo": "gencraft-labs/skills",
       "kind": "skill",
@@ -988,7 +916,7 @@
       "source": "skills.sh"
     },
     {
-      "rank": 42,
+      "rank": 39,
       "name": "microsoft-foundry",
       "repo": "microsoft/azure-skills",
       "kind": "skill",
@@ -1012,7 +940,7 @@
       "source": "skills.sh"
     },
     {
-      "rank": 43,
+      "rank": 40,
       "name": "hyperframes-keyframes",
       "repo": "heygen-com/hyperframes",
       "kind": "skill",
@@ -1036,7 +964,7 @@
       "source": "skills.sh"
     },
     {
-      "rank": 44,
+      "rank": 41,
       "name": "lark-note",
       "repo": "open.feishu.cn",
       "kind": "skill",
@@ -1060,7 +988,7 @@
       "source": "skills.sh"
     },
     {
-      "rank": 45,
+      "rank": 42,
       "name": "remotion-to-hyperframes",
       "repo": "heygen-com/hyperframes",
       "kind": "skill",
@@ -1084,7 +1012,7 @@
       "source": "skills.sh"
     },
     {
-      "rank": 46,
+      "rank": 43,
       "name": "azure-quotas",
       "repo": "microsoft/azure-skills",
       "kind": "skill",
@@ -1108,7 +1036,7 @@
       "source": "skills.sh"
     },
     {
-      "rank": 47,
+      "rank": 44,
       "name": "azure-upgrade",
       "repo": "microsoft/azure-skills",
       "kind": "skill",
@@ -1132,7 +1060,7 @@
       "source": "skills.sh"
     },
     {
-      "rank": 48,
+      "rank": 45,
       "name": "wizard",
       "repo": "mattpocock/skills",
       "kind": "skill",
@@ -1156,7 +1084,7 @@
       "source": "skills.sh"
     },
     {
-      "rank": 49,
+      "rank": 46,
       "name": "azure-enterprise-infra-planner",
       "repo": "microsoft/azure-skills",
       "kind": "skill",
@@ -1180,7 +1108,7 @@
       "source": "skills.sh"
     },
     {
-      "rank": 50,
+      "rank": 47,
       "name": "ai-image-generation",
       "repo": "bankai-skills/superpowers",
       "kind": "skill",
@@ -1200,6 +1128,78 @@
       "installId": "skill:101-skills:ai-image-generation",
       "installCommand": "litespm install skill:101-skills:ai-image-generation",
       "summary": "Generate AI images with GPT-Image-2, FLUX, Gemini, Grok, Seedream, Reve and 50+ models via inference.sh CLI. Models: GPT-Image-2, FLUX Dev LoRA, FLUX.2 Klein LoRA, Gemini 3 Pro Image, Grok Imagine, Seedream 4.5, Reve, ImagineArt. Capabilities: text-to-image, image-to-image, inpainting, LoRA, image editing, upscaling, text rendering. Use for: AI art, product mockups, concept art, social media graphics, marketing visuals, illustrations. Triggers: flux, image generation, ai image, text to image, stable diffusion, generate image, ai art, midjourney alternative, dall-e alternative, text2img, t2i, image generator, ai picture, create image with ai, generative ai, ai illustration, grok image, gemini image, gpt image, openai image, chatgpt image",
+      "verified": true,
+      "source": "skills.sh"
+    },
+    {
+      "rank": 48,
+      "name": "azure-kubernetes",
+      "repo": "microsoft/azure-skills",
+      "kind": "skill",
+      "weeklyInstalls": 22155,
+      "history": [
+        11615,
+        9146,
+        7371,
+        8159,
+        75475,
+        56183,
+        53541,
+        22155
+      ],
+      "growth": -31386,
+      "linkKey": "azure-kubernetes",
+      "installId": "skill:microsoft:azure-kubernetes",
+      "installCommand": "litespm install skill:microsoft:azure-kubernetes",
+      "summary": "Plan, create, and configure production-ready Azure Kubernetes Service (AKS) clusters. Covers Day-0 checklist, SKU selection (Automatic vs Standard), networking options (private API server, Azure CNI Overlay, egress configuration), security, and operations (autoscaling, upgrade strategy, cost analysis). WHEN: create AKS environment, provision AKS, enable AKS observability, design AKS networking, choose AKS SKU, secure AKS, optimize AKS, AKS spot nodes, AKS cluster-autoscaler, rightsize AKS pod, pod rightsizing, over-provisioned AKS pod, pod resource requests and limits, Vertical Pod Autoscaler, VPA recommendations.",
+      "verified": true,
+      "source": "skills.sh"
+    },
+    {
+      "rank": 49,
+      "name": "caveman",
+      "repo": "juliusbrussee/caveman",
+      "kind": "skill",
+      "weeklyInstalls": 14294,
+      "history": [
+        14192,
+        12197,
+        12419,
+        11908,
+        12201,
+        12149,
+        13692,
+        14294
+      ],
+      "growth": 602,
+      "linkKey": "caveman",
+      "installId": "skill:alirezarezvani:caveman",
+      "installCommand": "litespm install skill:alirezarezvani:caveman",
+      "summary": "Ultra-compressed communication mode. Cuts token usage ~75% by dropping filler, articles, and pleasantries while keeping full technical accuracy. Use when user says \"caveman mode\", \"talk like caveman\", \"use caveman\", \"less tokens\", \"be brief\", or invokes /caveman.",
+      "verified": true,
+      "source": "skills.sh"
+    },
+    {
+      "rank": 50,
+      "name": "hyperframes-audio",
+      "repo": "heygen-com/hyperframes",
+      "kind": "skill",
+      "weeklyInstalls": 123,
+      "history": [
+        129747,
+        130612,
+        44827,
+        325,
+        236,
+        219,
+        119,
+        123
+      ],
+      "growth": 4,
+      "linkKey": "hyperframes-audio",
+      "installId": "skill:heygen-com:hyperframes-audio",
+      "installCommand": "litespm install skill:heygen-com:hyperframes-audio",
+      "summary": "Use when audio already placed in a HyperFrames composition needs to be mixed: fade-in/fade-out, crossfade, track gain or volume, volume automation, ducking, a music bed that fights a voiceover (voiceover carve), effects on a track (EQ, compressor, limiter, gate, saturation, delay, reverb, chorus, phaser, bitcrush), automation envelopes drawn on a track's volume or any effect parameter, or one submix bus carrying a chain, a fader and an automation clock for several tracks at once (`<hf-audio-group>`). Don't use for sourcing or generating audio — finding BGM, SFX, or making a voiceover is `/media-use`. Don't use for clip timing or track layout, which is `/hyperframes-core`.",
       "verified": true,
       "source": "skills.sh"
     }
