@@ -64,3 +64,29 @@ func TestSearchFiltersStopWordsAndPenalizesTestSpam(t *testing.T) {
 		t.Fatalf("expected playwright-mcp ranked above test spam, got %s", res[0].Listing.ID)
 	}
 }
+
+func TestSearchTypeIntentAndFirstPartyRanking(t *testing.T) {
+	idx := NewSearchIndex()
+	listings := []*domain.Listing{
+		{ID: "mcp:builtin:mcp-registry:io.github.microsoft-playwright-mcp", Kind: domain.KindMCP, Name: "playwright-mcp", Summary: "Playwright browser automation MCP server", Status: domain.ListingStatusActive, Installability: domain.InstallabilityMetadataVerified},
+		{ID: "skill:community:playwright", Kind: domain.KindSkill, Name: "playwright", Summary: "Playwright browser testing skill", Status: domain.ListingStatusActive, Installability: domain.InstallabilityMetadataVerified},
+		{ID: "mcp:builtin:mcp-registry:io.github.randomuser-github", Kind: domain.KindMCP, Name: "github", Summary: "Community GitHub wrapper", Status: domain.ListingStatusActive, Installability: domain.InstallabilityMetadataVerified},
+		{ID: "mcp:builtin:mcp-registry:io.github.github-github-mcp-server", Kind: domain.KindMCP, Name: "github-mcp-server", Summary: "Official GitHub MCP server", Status: domain.ListingStatusActive, Installability: domain.InstallabilityMetadataVerified},
+	}
+	idx.Replace(listings, nil)
+
+	mcpRes := idx.Search("playwright mcp", SearchOptions{Limit: 10})
+	if len(mcpRes) < 2 || mcpRes[0].Listing.Kind != domain.KindMCP {
+		t.Fatalf("expected 'playwright mcp' to rank MCP first, got %+v", mcpRes)
+	}
+
+	skillRes := idx.Search("playwright skill", SearchOptions{Limit: 10})
+	if len(skillRes) < 2 || skillRes[0].Listing.Kind != domain.KindSkill {
+		t.Fatalf("expected 'playwright skill' to rank skill first, got %+v", skillRes)
+	}
+
+	ghRes := idx.Search("github mcp", SearchOptions{Limit: 10})
+	if len(ghRes) < 2 || ghRes[0].Listing.ID != "mcp:builtin:mcp-registry:io.github.github-github-mcp-server" {
+		t.Fatalf("expected official GitHub MCP server first for 'github mcp', got %s", ghRes[0].Listing.ID)
+	}
+}

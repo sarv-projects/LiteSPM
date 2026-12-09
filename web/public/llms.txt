@@ -2,7 +2,7 @@
 
 > LiteSPM connects once to your AI agent host (Claude Code, Cursor, Windsurf, OpenCode, Codex, Grok Build, Cline, etc.), enabling you to discover, install, update, and manage MCP servers, agent skills, and plugins across 52 agent hosts.
 
-- Website: https://lite-spm-nine.vercel.app/
+- Website: https://litespm-web.sarveshbh-2022.workers.dev/
 - Catalog Registry: 69,000+ packages across Model Context Protocol (MCP), Agent Skills (SKILL.md), and multi-component Plugins.
 - Supported Hosts: 52 Agent hosts (Claude Code, Cursor, Windsurf, Cline, OpenCode, Grok Build, Pi Agent, Codex, etc.).
 
@@ -35,6 +35,6 @@ Cursor users can install MCP servers directly via deep link:
 ## For AI agents
 - The stdio MCP bridge exposes 13 tools: search_catalog, get_extension, prepare_install, request_install, list_installed, load_skill, read_skill_resource, search_capabilities, describe_capability, invoke_capability, adopt_capability, get_invocation, cancel_invocation.
 - Installs require a human-approved plan; an agent cannot approve for you.
-- Command reference: https://lite-spm-nine.vercel.app/docs/commands
+- Command reference: https://litespm-web.sarveshbh-2022.workers.dev/docs/commands
 - Machine-readable catalog: /v1/current.json and /v1/releases/<id>/manifest.json
 - Honest labels: installable means a verified launch line exists; discovery-only rows are refused by install. No download counts are published.

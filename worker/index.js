@@ -11,7 +11,7 @@
 // pages-dist/; `wrangler deploy` uploads it. Set WEB_ORIGIN in wrangler.toml
 // (or the dashboard) to the Vercel production origin.
 
-const DEFAULT_WEB_ORIGIN = "https://lite-spm-nine.vercel.app";
+const DEFAULT_WEB_ORIGIN = "https://litespm-web.sarveshbh-2022.workers.dev";
 
 export default {
   async fetch(request, env) {

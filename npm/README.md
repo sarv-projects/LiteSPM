@@ -12,9 +12,9 @@ GitHub Copilot, VS Code, Zed, Pi and more. Undo any of it with one command.
 [![license](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](https://github.com/sarv-projects/LiteSPM/blob/main/LICENSE)
 [![node](https://img.shields.io/badge/node-%3E%3D22.22.2-brightgreen.svg)](https://nodejs.org)
 
-[Website](https://lite-spm-nine.vercel.app) ·
-[Marketplace](https://lite-spm-nine.vercel.app/marketplace) ·
-[Docs](https://lite-spm-nine.vercel.app/docs) ·
+[Website](https://litespm-web.sarveshbh-2022.workers.dev) ·
+[Marketplace](https://litespm-web.sarveshbh-2022.workers.dev/marketplace) ·
+[Docs](https://litespm-web.sarveshbh-2022.workers.dev/docs) ·
 [GitHub](https://github.com/sarv-projects/LiteSPM) ·
 [Changelog](https://github.com/sarv-projects/LiteSPM/blob/main/CHANGELOG.md)
 

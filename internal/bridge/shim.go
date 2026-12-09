@@ -428,7 +428,7 @@ func marketplacePromptText(query string) string {
 	b.WriteString("You are browsing the LiteSPM marketplace through the connected LiteSPM MCP server. Call list_installed ONCE to see what capabilities and tools are already installed on this machine: it returns the whole inventory in one call. Do not call it again per kind; pass {\"kind\":\"mcp\"}, {\"kind\":\"skill\"} or {\"kind\":\"plugin\"} only when the user asks for that slice, and {\"enabled\":false} only to list disabled installs.\n\n")
 	webURL := strings.TrimRight(os.Getenv("LITESPM_WEB_URL"), "/")
 	if webURL == "" {
-		webURL = "https://lite-spm-nine.vercel.app"
+		webURL = "https://litespm-web.sarveshbh-2022.workers.dev"
 	}
 	fmt.Fprintf(&b, "This in-agent marketplace is a TEXT workflow: MCP prompts cannot render a popup, a panel, or a live search bar inside the agent. Do not launch a browser, computer-use, or any other GUI from this prompt, and do not ask the user for permission to do so. If the user wants the visual marketplace, tell them to run `litespm marketplace` or open %s/marketplace themselves - that page has four tabs (Skills, Plugins, MCP Servers, Installed) with a live search bar over the catalog, and its Installed tab reads the local ledger when the page is served by `litespm marketplace`.\n\n", webURL)
 	if query != "" {

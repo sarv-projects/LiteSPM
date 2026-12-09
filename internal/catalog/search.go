@@ -201,9 +201,18 @@ func (idx *SearchIndex) Search(query string, opts SearchOptions) []*SearchResult
 	defer idx.mu.RUnlock()
 
 	queryNorm := strings.ToLower(strings.TrimSpace(query))
-	queryTokens := tokenize(queryNorm)
+	rawTokens := tokenize(queryNorm)
+	preferredKind := domain.ListingKind("")
+	queryTokens := rawTokens
 	if !strings.Contains(queryNorm, ":") {
-		queryTokens = filterSearchStopWords(queryTokens)
+		if opts.Kind == "" {
+			preferredKind = detectKindIntent(rawTokens)
+		}
+		queryTokens = filterSearchStopWords(rawTokens)
+	}
+	coreSlug := ""
+	if !strings.Contains(queryNorm, ":") && len(queryTokens) > 0 {
+		coreSlug = strings.Join(queryTokens, "-")
 	}
 
 	var results []*SearchResult
@@ -248,7 +257,7 @@ func (idx *SearchIndex) Search(query string, opts SearchOptions) []*SearchResult
 		}
 
 		// Compute relevance score
-		score, matchedFields := scoreListing(l, queryNorm, queryTokens)
+		score, matchedFields := scoreListing(l, queryNorm, queryTokens, coreSlug, preferredKind)
 		if score > 0 {
 			results = append(results, &SearchResult{
 				Listing:       l,
@@ -282,7 +291,7 @@ func (idx *SearchIndex) Search(query string, opts SearchOptions) []*SearchResult
 	return results
 }
 
-func scoreListing(l *domain.Listing, queryNorm string, queryTokens []string) (float64, []string) {
+func scoreListing(l *domain.Listing, queryNorm string, queryTokens []string, coreSlug string, preferredKind domain.ListingKind) (float64, []string) {
 	var score float64
 	var matchedFields []string
 
@@ -301,7 +310,10 @@ func scoreListing(l *domain.Listing, queryNorm string, queryTokens []string) (fl
 	if nameLower == queryNorm {
 		score += 50.0
 		matchedFields = append(matchedFields, "name_exact")
-	} else if strings.HasPrefix(nameLower, queryNorm) {
+	} else if coreSlug != "" && (nameLower == coreSlug || nameLower == coreSlug+"-mcp" || nameLower == coreSlug+"-mcp-server") {
+		score += 40.0
+		matchedFields = append(matchedFields, "name_exact")
+	} else if strings.HasPrefix(nameLower, queryNorm) || (coreSlug != "" && strings.HasPrefix(nameLower, coreSlug)) {
 		score += 25.0
 		matchedFields = append(matchedFields, "name_prefix")
 	}
@@ -352,7 +364,7 @@ func scoreListing(l *domain.Listing, queryNorm string, queryTokens []string) (fl
 		case "signature_verified":
 			score += 5.0
 		}
-		score += scoreSourceAndIDBoost(idLower, queryNorm)
+		score += scoreSourceAndIDBoost(idLower, coreSlug, l.Kind, preferredKind)
 		if !strings.Contains(queryNorm, "test") && !strings.Contains(queryNorm, "hello") && looksLikeTestSpam(idLower, nameLower) {
 			score -= 40.0
 		}
@@ -364,7 +376,43 @@ func scoreListing(l *domain.Listing, queryNorm string, queryTokens []string) (fl
 	return score, matchedFields
 }
 
-func scoreSourceAndIDBoost(lid, queryNorm string) float64 {
+var flagshipNamespaces = []string{
+	"io.github.github-", "io.github.github/", "com.github.",
+	"io.github.modelcontextprotocol-", "io.github.modelcontextprotocol/",
+	"io.github.microsoft-", "io.github.microsoft/", "com.microsoft.",
+	"io.github.anthropics-", "io.github.anthropics/", "com.anthropic.",
+	"io.github.openai-", "io.github.openai/", "com.openai.",
+	"io.github.google-", "io.github.google/", "com.google.",
+	"io.github.upstash-", "io.github.upstash/", "com.upstash.",
+	"com.stripe.", "com.cloudflare.", "com.vercel.", "com.supabase.",
+	"com.linear.", "com.notion.", "com.figma.", "com.atlassian.",
+	"com.datadoghq.", "io.sentry.",
+}
+
+func isFlagshipNamespace(lid string) bool {
+	for _, ns := range flagshipNamespaces {
+		if strings.Contains(lid, ns) {
+			return true
+		}
+	}
+	return false
+}
+
+func detectKindIntent(tokens []string) domain.ListingKind {
+	for _, t := range tokens {
+		switch t {
+		case "mcp", "mcps", "server", "servers":
+			return domain.KindMCP
+		case "skill", "skills":
+			return domain.KindSkill
+		case "plugin", "plugins":
+			return domain.KindPlugin
+		}
+	}
+	return ""
+}
+
+func scoreSourceAndIDBoost(lid, coreSlug string, kind, preferredKind domain.ListingKind) float64 {
 	var bonus float64
 	if strings.HasPrefix(lid, "mcp:builtin:mcp-registry:") {
 		bonus += 25.0
@@ -373,14 +421,35 @@ func scoreSourceAndIDBoost(lid, queryNorm string) float64 {
 	} else if strings.HasPrefix(lid, "mcp:feed:") {
 		bonus -= 10.0
 	}
-	if queryNorm != "" && !strings.ContainsAny(queryNorm, " \t") {
-		if strings.HasSuffix(lid, ":"+queryNorm) ||
-			strings.HasSuffix(lid, "-"+queryNorm) ||
-			strings.HasSuffix(lid, "-"+queryNorm+"-mcp") ||
-			strings.HasSuffix(lid, "-"+queryNorm+"-mcp-server") ||
-			strings.Contains(lid, "."+queryNorm+"-"+queryNorm) {
+	if preferredKind != "" {
+		if kind == preferredKind {
+			bonus += 45.0
+		} else {
+			bonus -= 20.0
+		}
+	}
+	if coreSlug != "" && !strings.ContainsAny(coreSlug, " \t:") {
+		if strings.HasSuffix(lid, ":"+coreSlug) ||
+			strings.HasSuffix(lid, "/"+coreSlug) ||
+			strings.HasSuffix(lid, "-"+coreSlug) ||
+			strings.HasSuffix(lid, "-"+coreSlug+"-mcp") ||
+			strings.HasSuffix(lid, "-"+coreSlug+"-mcp-server") ||
+			strings.HasSuffix(lid, "/"+coreSlug+"-mcp") ||
+			strings.HasSuffix(lid, "/"+coreSlug+"-mcp-server") ||
+			strings.Contains(lid, "."+coreSlug+"-"+coreSlug) ||
+			strings.Contains(lid, "."+coreSlug+"/"+coreSlug) {
 			bonus += 20.0
 		}
+		if strings.Contains(lid, "."+coreSlug+"-") ||
+			strings.Contains(lid, "."+coreSlug+"/") ||
+			strings.Contains(lid, ":"+coreSlug+".") ||
+			strings.Contains(lid, ":"+coreSlug+"/") ||
+			strings.Contains(lid, ":"+coreSlug+"-") {
+			bonus += 15.0
+		}
+	}
+	if isFlagshipNamespace(lid) {
+		bonus += 10.0
 	}
 	return bonus
 }

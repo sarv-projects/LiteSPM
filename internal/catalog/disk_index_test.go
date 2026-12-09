@@ -49,6 +49,7 @@ func parityListings() []*domain.Listing {
 		mk("plugin:p:pdf", "pdf", "PDF tools", "Read and write PDF files", domain.KindPlugin, []string{"Documents"}, nil, ""),
 		mk("skill:x:pdf", "PDF", "", "Use this skill for PDFs", domain.KindSkill, []string{"Documents"}, []string{"pdf"}, ""),
 		mk("mcp:u:café", "Café Menü", "", "Unicode naïve résumé", domain.KindMCP, []string{"Ünïcode"}, nil, ""),
+		mk("mcp:builtin:mcp-registry:ai.smithery-BadRooBot-my_test_mcp", "my_test_mcp", "", "GitHub smoke test", domain.KindMCP, nil, nil, ""),
 	}
 	for i := 0; i < 40; i++ {
 		out = append(out, mk(fmt.Sprintf("mcp:gen:%02d", i), fmt.Sprintf("Server %02d", i), "", "generic postgres helper", domain.KindMCP, []string{"Databases"}, nil, ""))
@@ -91,6 +92,9 @@ func TestDiskIndexMatchesInMemorySearch(t *testing.T) {
 		{"mcp:a:github", SearchOptions{}},
 		{"pdf", SearchOptions{}},
 		{"pdf", SearchOptions{Kind: domain.KindSkill}},
+		{"pdf skill", SearchOptions{}},
+		{"pdf plugin", SearchOptions{}},
+		{"github mcp", SearchOptions{}},
 		{"postgres", SearchOptions{Limit: 100}},
 		{"database", SearchOptions{Category: "databases", Limit: 100}},
 		{"db", SearchOptions{}},

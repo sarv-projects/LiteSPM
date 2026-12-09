@@ -5,7 +5,7 @@ name = "litespm"
 compatibility_date = "2026-09-01"
 
 [vars]
-WEB_ORIGIN = "https://lite-spm-nine.vercel.app"
+WEB_ORIGIN = "https://litespm-web.sarveshbh-2022.workers.dev"
 
 main = "worker/index.js"
 

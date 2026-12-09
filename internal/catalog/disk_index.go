@@ -352,9 +352,18 @@ func lowerAll(values []string) []string {
 // took 1.7 s, where this takes a fraction of that.
 func (d *diskIndex) search(query string, opts SearchOptions) ([]*SearchResult, error) {
 	queryNorm := strings.ToLower(strings.TrimSpace(query))
-	tokens := tokenize(queryNorm)
+	rawTokens := tokenize(queryNorm)
+	preferredKind := domain.ListingKind("")
+	tokens := rawTokens
 	if !strings.Contains(queryNorm, ":") {
-		tokens = filterSearchStopWords(tokens)
+		if opts.Kind == "" {
+			preferredKind = detectKindIntent(rawTokens)
+		}
+		tokens = filterSearchStopWords(rawTokens)
+	}
+	coreSlug := ""
+	if !strings.Contains(queryNorm, ":") && len(tokens) > 0 {
+		coreSlug = strings.Join(tokens, "-")
 	}
 
 	status := opts.Status
@@ -433,7 +442,7 @@ func (d *diskIndex) search(query string, opts SearchOptions) ([]*SearchResult, e
 		args = append(args, queryNorm, queryNorm)
 		where = append(where, "("+strings.Join(ors, " OR ")+")")
 	}
-	q := `SELECT rid, id, name, lid, lname, ltitle, lsummary, lcats, lkws, verify FROM listings WHERE ` + strings.Join(where, " AND ")
+	q := `SELECT rid, id, name, kind, lid, lname, ltitle, lsummary, lcats, lkws, verify FROM listings WHERE ` + strings.Join(where, " AND ")
 	rows, err := d.db.Query(q, args...)
 	if err != nil {
 		return nil, err
@@ -446,12 +455,12 @@ func (d *diskIndex) search(query string, opts SearchOptions) ([]*SearchResult, e
 	var cands []cand
 	for rows.Next() {
 		var rid int64
-		var id, name, lid, lname, ltitle, lsummary, lcats, lkws, verify string
-		if err := rows.Scan(&rid, &id, &name, &lid, &lname, &ltitle, &lsummary, &lcats, &lkws, &verify); err != nil {
+		var id, name, kind, lid, lname, ltitle, lsummary, lcats, lkws, verify string
+		if err := rows.Scan(&rid, &id, &name, &kind, &lid, &lname, &ltitle, &lsummary, &lcats, &lkws, &verify); err != nil {
 			rows.Close()
 			return nil, err
 		}
-		score := scoreColumns(queryNorm, tokens, lid, lname, ltitle, lsummary, lcats, lkws, verify)
+		score := scoreColumns(queryNorm, tokens, coreSlug, domain.ListingKind(kind), preferredKind, lid, lname, ltitle, lsummary, lcats, lkws, verify)
 		if score > 0 {
 			cands = append(cands, cand{rid: rid, id: id, name: name, score: score})
 		}
@@ -488,7 +497,7 @@ func (d *diskIndex) search(query string, opts SearchOptions) ([]*SearchResult, e
 		}
 		// Re-score from the document so MatchedFields is exactly what the
 		// in-memory path reports.
-		score, matched := scoreListing(l, queryNorm, tokens)
+		score, matched := scoreListing(l, queryNorm, tokens, coreSlug, preferredKind)
 		out = append(out, &SearchResult{Listing: l, Score: score, MatchedFields: matched})
 	}
 	return out, nil
@@ -548,14 +557,16 @@ func (d *diskIndex) getManyByRID(rids []int64, summary bool) (map[int64]*domain.
 
 // scoreColumns is scoreListing over the index's lowercased columns. It must
 // stay rule-for-rule identical (TestDiskIndexMatchesInMemorySearch pins it).
-func scoreColumns(queryNorm string, tokens []string, lid, lname, ltitle, lsummary, lcats, lkws, verify string) float64 {
+func scoreColumns(queryNorm string, tokens []string, coreSlug string, kind, preferredKind domain.ListingKind, lid, lname, ltitle, lsummary, lcats, lkws, verify string) float64 {
 	var score float64
 	if lid == queryNorm {
 		score += 100
 	}
 	if lname == queryNorm {
 		score += 50
-	} else if strings.HasPrefix(lname, queryNorm) {
+	} else if coreSlug != "" && (lname == coreSlug || lname == coreSlug+"-mcp" || lname == coreSlug+"-mcp-server") {
+		score += 40
+	} else if strings.HasPrefix(lname, queryNorm) || (coreSlug != "" && strings.HasPrefix(lname, coreSlug)) {
 		score += 25
 	}
 	for _, tok := range tokens {
@@ -582,7 +593,10 @@ func scoreColumns(queryNorm string, tokens []string, lid, lname, ltitle, lsummar
 		case "signature_verified":
 			score += 5
 		}
-		score += scoreSourceAndIDBoost(lid, queryNorm)
+		score += scoreSourceAndIDBoost(lid, coreSlug, kind, preferredKind)
+		if !strings.Contains(queryNorm, "test") && !strings.Contains(queryNorm, "hello") && looksLikeTestSpam(lid, lname) {
+			score -= 40
+		}
 		if score < 1 {
 			score = 1
 		}
