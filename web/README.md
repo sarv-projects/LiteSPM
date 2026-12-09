@@ -5,9 +5,9 @@ Tailwind CSS 4. It publishes the catalog, package detail, compare, agents, insig
 docs views, and it also hosts the Ask AI assistant API. It is not a static export: the app
 has API routes, Prisma/libSQL storage and a Node server.
 
-The site is deployed on Vercel at <https://lite-spm-nine.vercel.app>. The Cloudflare
-Worker in `../worker/` owns only the signed `/v1` catalog tree and redirects every other
-path to that origin.
+The site is deployed on Cloudflare Workers via OpenNext + D1 at
+<https://litespm-web.sarveshbh-2022.workers.dev>. The Cloudflare Worker in `../worker/`
+owns the signed `/v1` catalog tree.
 
 A dated audit of this site, with measurements, is in [`AUDIT-WEBSITE-2026-11.md`](AUDIT-WEBSITE-2026-11.md).
 

@@ -361,6 +361,7 @@ export function CatalogBrowser({ query, tab }: { query: ExploreQuery; tab: Marke
               </span>
             </SelectItem>
             <SelectItem value="relevance">Relevance</SelectItem>
+            <SelectItem value="stars">Most starred</SelectItem>
             <SelectItem value="name">Name A→Z</SelectItem>
             <SelectItem value="kind">Kind</SelectItem>
             <SelectItem value="publisher">Publisher</SelectItem>

@@ -266,27 +266,95 @@ function escapeLike(value: string): string {
   return value.replace(/[\\%_]/g, "\\$&");
 }
 
+function detectKindIntent(q: string | undefined, explicitKind: string | undefined): "mcp" | "skill" | "plugin" | null {
+  if (!q || (explicitKind && explicitKind !== "all")) return null;
+  const raw = q.trim().toLowerCase().match(/[a-z0-9_]+/g) ?? [];
+  const hasMcp = raw.some((t) => t === "mcp" || t === "mcps" || t === "server" || t === "servers");
+  const hasSkill = raw.some((t) => t === "skill" || t === "skills");
+  const hasPlugin = raw.some((t) => t === "plugin" || t === "plugins");
+  const count = Number(hasMcp) + Number(hasSkill) + Number(hasPlugin);
+  if (count !== 1) return null;
+  if (hasMcp) return "mcp";
+  if (hasSkill) return "skill";
+  return "plugin";
+}
+
+function extractCoreSlug(q: string | undefined): string | null {
+  if (!q) return null;
+  const trimmed = q.trim().toLowerCase();
+  if (/^[a-z0-9._-]+$/.test(trimmed)) return trimmed;
+  const tokens = ftsTokens(trimmed);
+  if (tokens.length === 1 && tokens[0].length >= 2) return tokens[0];
+  return null;
+}
+
+function dedupeSearchHits(items: CatalogHit[]): CatalogHit[] {
+  const seenName = new Set<string>();
+  const seenRepo = new Set<string>();
+  const out: CatalogHit[] = [];
+  for (const item of items) {
+    const normName = item.name.toLowerCase().replace(/[^a-z0-9]/g, "");
+    const nameKey = normName ? `${item.kind}:${normName}` : "";
+    const rawRepo = (item.repoUrl ?? "").trim().toLowerCase().replace(/\/+$/, "").replace(/\.git$/, "");
+    const isSubpath = rawRepo.includes("/tree/") || rawRepo.includes("/blob/");
+    const repoKey = rawRepo && !isSubpath ? `${item.kind}:${rawRepo}` : "";
+    if (nameKey && seenName.has(nameKey)) continue;
+    if (repoKey && seenRepo.has(repoKey)) continue;
+    if (nameKey) seenName.add(nameKey);
+    if (repoKey) seenRepo.add(repoKey);
+    out.push(item);
+  }
+  return out;
+}
+
 function orderBySql(
   sort: CatalogQuery["sort"],
   hasFts: boolean,
   allowTestSpam = false,
   exactSlug: string | null = null,
   readPdfIntent = false,
+  preferredKind: "mcp" | "skill" | "plugin" | null = null,
 ): { sql: string; params: unknown[] } {
   const spamPenalty = allowTestSpam
     ? ""
     : `CASE WHEN (lower(c."name") LIKE '%\\_test\\_mcp%' ESCAPE '\\' OR lower(c."name") LIKE '%my\\_test%' ESCAPE '\\' OR lower(c."name") LIKE '%-test\\_m%' ESCAPE '\\' OR lower(c."id") LIKE '%badroobot%') THEN 1 ELSE 0 END ASC, `;
   const orderParams: unknown[] = [];
+
+  let kindBoost = "";
+  if (preferredKind) {
+    kindBoost = `CASE WHEN c."kind" = ? THEN 0 ELSE 1 END ASC, `;
+    orderParams.push(preferredKind);
+  }
+
+  // Discount stars inherited from mega-monorepo subpaths (/tree/, awesome-list-claim)
+  // so a single skill inside an 80k-star templates repo does not outrank standalone official tools.
+  const effectiveStars = `CASE WHEN c."hitJson" LIKE '%/tree/%' OR c."hitJson" LIKE '%awesome-list-claim%' THEN (COALESCE(c."stars", 0) / 20) ELSE COALESCE(c."stars", 0) END`;
+
   let exactBoost = "";
+  let exactTiebreak = "";
   if (exactSlug) {
     const escaped = escapeLike(exactSlug);
-    exactBoost = `CASE WHEN lower(c."name") = ? OR lower(c."slug") = ? THEN 0 WHEN lower(c."id") LIKE ? ESCAPE '\\' OR lower(c."id") LIKE ? ESCAPE '\\' OR lower(c."id") LIKE ? ESCAPE '\\' THEN 1 ELSE 2 END ASC, `;
+    const mcpName = `${exactSlug} mcp`;
+    const mcpSlug = `${exactSlug}-mcp`;
+    const mcpServerSlug = `${exactSlug}-mcp-server`;
+    const exactMatchCond = `(lower(c."name") = ? OR lower(c."slug") = ? OR lower(c."name") = ? OR lower(c."slug") = ? OR lower(c."slug") = ?)`;
+    exactBoost =
+      `CASE ` +
+      `WHEN ${exactMatchCond} AND (lower(c."publisherName") = ? OR c."rankScore" >= 75) THEN 0 ` +
+      `WHEN ${exactMatchCond} OR lower(c."publisherName") = ? THEN 1 ` +
+      `WHEN lower(c."name") LIKE ? ESCAPE '\\' OR lower(c."id") LIKE ? ESCAPE '\\' OR lower(c."id") LIKE ? ESCAPE '\\' OR lower(c."id") LIKE ? ESCAPE '\\' THEN 2 ` +
+      `ELSE 3 END ASC, `;
     orderParams.push(
-      exactSlug,
-      exactSlug,
-      `%:${escaped}-%`,
-      `%-${escaped}-mcp-server`,
-      `%:${escaped}`,
+      exactSlug, exactSlug, mcpName, mcpSlug, mcpServerSlug, exactSlug,
+      exactSlug, exactSlug, mcpName, mcpSlug, mcpServerSlug, exactSlug,
+      `${escaped}%`, `%:${escaped}-%`, `%-${escaped}-mcp-server`, `%:${escaped}`,
+    );
+    exactTiebreak =
+      `CASE WHEN ${exactMatchCond} OR lower(c."publisherName") = ? THEN -c."rankScore" ELSE 0 END ASC, ` +
+      `CASE WHEN ${exactMatchCond} OR lower(c."publisherName") = ? THEN -(${effectiveStars}) ELSE 0 END ASC, `;
+    orderParams.push(
+      exactSlug, exactSlug, mcpName, mcpSlug, mcpServerSlug, exactSlug,
+      exactSlug, exactSlug, mcpName, mcpSlug, mcpServerSlug, exactSlug,
     );
   }
   const pdfReadBoost = readPdfIntent
@@ -300,13 +368,13 @@ function orderBySql(
     case "publisher":
       return { sql: `ORDER BY c."publisherName" COLLATE NOCASE ASC, c."name" COLLATE NOCASE ASC`, params: [] };
     case "stars":
-      return { sql: `ORDER BY c."installable" DESC, ${spamPenalty}${exactBoost}${pdfReadBoost}c."stars" DESC, c."rankScore" DESC, c."name" COLLATE NOCASE ASC`, params: orderParams };
+      return { sql: `ORDER BY c."installable" DESC, ${spamPenalty}${kindBoost}COALESCE(c."stars", 0) DESC, c."rankScore" DESC, c."name" COLLATE NOCASE ASC`, params: preferredKind ? [preferredKind] : [] };
     case "rank":
-      return { sql: `ORDER BY c."installable" DESC, ${spamPenalty}${exactBoost}${pdfReadBoost}c."stars" DESC, c."rankScore" DESC, c."name" COLLATE NOCASE ASC`, params: orderParams };
+      return { sql: `ORDER BY c."installable" DESC, ${spamPenalty}${kindBoost}${exactBoost}${pdfReadBoost}c."rankScore" DESC, ${effectiveStars} DESC, c."name" COLLATE NOCASE ASC`, params: orderParams.slice(0, orderParams.length - (exactSlug ? 12 : 0)) };
     default:
       return hasFts
-        ? { sql: `ORDER BY c."installable" DESC, ${spamPenalty}${exactBoost}${pdfReadBoost}bm25(CatalogFts, 4.0, 2.5, 2.0, 1.2, 1.5, 1.0) ASC, c."stars" DESC, c."rankScore" DESC`, params: orderParams }
-        : { sql: `ORDER BY c."installable" DESC, ${spamPenalty}${exactBoost}${pdfReadBoost}c."stars" DESC, c."rankScore" DESC, c."name" COLLATE NOCASE ASC`, params: orderParams };
+        ? { sql: `ORDER BY c."installable" DESC, ${spamPenalty}${kindBoost}${exactBoost}${exactTiebreak}${pdfReadBoost}bm25(CatalogFts, 4.0, 2.5, 2.0, 1.2, 1.5, 1.0) ASC, c."rankScore" DESC, ${effectiveStars} DESC`, params: orderParams }
+        : { sql: `ORDER BY c."installable" DESC, ${spamPenalty}${kindBoost}${exactBoost}${pdfReadBoost}c."rankScore" DESC, ${effectiveStars} DESC, c."name" COLLATE NOCASE ASC`, params: orderParams.slice(0, orderParams.length - (exactSlug ? 12 : 0)) };
   }
 }
 
@@ -570,15 +638,17 @@ async function executeD1Search(db: D1Binding, cKey: string, query: CatalogQuery)
   const offset = (page - 1) * pageSize;
 
   const allowTestSpam = Boolean(query.q && /\b(test|hello)\b/i.test(query.q));
-  const exactSlug = query.q && /^[a-z0-9._-]+$/i.test(query.q.trim()) ? query.q.trim().toLowerCase() : null;
+  const exactSlug = extractCoreSlug(query.q);
+  const preferredKind = detectKindIntent(query.q, query.kind);
   const readPdfIntent = Boolean(query.q && /\bread\b.*\bpdfs?\b|\bpdfs?\b.*\bread\b/i.test(query.q));
-  const order = orderBySql(query.sort, Boolean(activeFts), allowTestSpam, exactSlug, readPdfIntent);
+  const order = orderBySql(query.sort, Boolean(activeFts), allowTestSpam, exactSlug, readPdfIntent, preferredKind);
+  const fetchLimit = Math.min(100, pageSize + 24);
   const rowsRes = await db
     .prepare(`SELECT c."hitJson" ${fromSql} ${fullWhere} ${order.sql} LIMIT ? OFFSET ?`)
-    .bind(...fullParams, ...order.params, pageSize, offset)
+    .bind(...fullParams, ...order.params, fetchLimit, offset)
     .all<{ hitJson: string }>();
 
-  const items = rowsRes.results.map((r) => JSON.parse(r.hitJson) as CatalogHit);
+  const items = dedupeSearchHits(rowsRes.results.map((r) => JSON.parse(r.hitJson) as CatalogHit)).slice(0, pageSize);
 
   const out: CatalogListResponse = {
     total,
