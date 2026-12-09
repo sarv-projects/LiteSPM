@@ -10,6 +10,11 @@ export async function readJsonBody(request: Request, maxBytes: number): Promise<
     throw new TypeError("maxBytes must be a positive safe integer");
   }
 
+  const contentType = request.headers.get("content-type")?.toLowerCase() ?? "";
+  if (!contentType.includes("application/json")) {
+    throw new Error("Content-Type must be application/json");
+  }
+
   const declaredLength = request.headers.get("content-length");
   if (declaredLength !== null) {
     const parsedLength = Number(declaredLength);

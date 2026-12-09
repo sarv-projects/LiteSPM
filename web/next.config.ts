@@ -59,7 +59,16 @@ const nextConfig: NextConfig = {
         ],
       },
       {
-        source: "/api/litespm/:path*",
+        // Scope wildcard CORS strictly to read-only GET catalog/info routes;
+        // POST endpoints (/assistant, /feedback, /view) must not allow arbitrary cross-origin reads.
+        source: "/api/litespm/(list|stats|featured|trending|bundles|insights|agents|agent|compare|package|source)/:path*",
+        headers: [
+          { key: "Access-Control-Allow-Origin", value: "*" },
+          { key: "Access-Control-Allow-Methods", value: "GET, OPTIONS" },
+        ],
+      },
+      {
+        source: "/api/litespm/(list|stats|featured|trending|bundles|insights|agents|compare)",
         headers: [
           { key: "Access-Control-Allow-Origin", value: "*" },
           { key: "Access-Control-Allow-Methods", value: "GET, OPTIONS" },

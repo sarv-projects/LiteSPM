@@ -1115,11 +1115,19 @@ func ListServerEntriesWithValues(ctx context.Context, hostID string, scope domai
 					if u, ok := m[spec.Remote.URLKey].(string); ok {
 						entry.Endpoint = u
 					}
+					if entry.Endpoint == "" && spec.Remote.SSEURLKey != "" {
+						if u, ok := m[spec.Remote.SSEURLKey].(string); ok && u != "" {
+							entry.Endpoint = u
+							entry.Transport = TransportSSE
+						}
+					}
 					if entry.Endpoint != "" {
 						// Transport is the host's own discriminator ("http",
 						// "streamableHttp", "remote", "sse"), or the registry token
 						// when the host infers the transport from the URL alone.
-						entry.Transport = TransportStreamableHTTP
+						if entry.Transport == "" || entry.Transport == "stdio" {
+							entry.Transport = TransportStreamableHTTP
+						}
 						if spec.Remote.TypeKey != "" {
 							if v, ok := m[spec.Remote.TypeKey].(string); ok && v != "" {
 								entry.Transport = v
@@ -1224,6 +1232,12 @@ func tomlServerEntries(spec entrySpec, content string) []HostServerEntry {
 				continue
 			}
 			current = &HostServerEntry{Name: name, Transport: "stdio"}
+			continue
+		}
+		if tomlHeaderOf(line) != "" {
+			// Any other [table] header closes the current MCP server table so
+			// its keys never bleed into the previous entry.
+			flush()
 			continue
 		}
 		if current == nil {

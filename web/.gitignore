@@ -1,8 +1,12 @@
-# Next.js build and runtime artifacts
+# Next.js / OpenNext / Cloudflare build and runtime artifacts
 .next/
+.open-next/
+.wrangler/
+tmp-d1/
 out/
 build/
 *.log
+AUDIT-WEBSITE-*.md
 
 # Dependencies
 node_modules/

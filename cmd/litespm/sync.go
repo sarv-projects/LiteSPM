@@ -322,7 +322,9 @@ func executeSync(ctx context.Context, out io.Writer, opts syncOptions) (*syncRep
 			verification, vErr := adapter.VerifySetup(ctx)
 			if vErr == nil && verification != nil && verification.Registered {
 				report.AgentsConfigured++
-				installMarketplaceCommand(ctx, io.Discard, desc.HostID, execPath)
+				if !opts.dryRun {
+					installMarketplaceCommand(ctx, io.Discard, desc.HostID, execPath)
+				}
 				continue
 			}
 

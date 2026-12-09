@@ -18,6 +18,7 @@
  *                   (availabilityOf(row).installable)
  */
 
+import { readPrecomputedJson } from "./d1-catalog";
 import { availabilityOf } from "./availability";
 import { getCompactDataset, isParseArtifactOrJunk } from "./dataset";
 import { dedupeKey } from "./ranking";
@@ -42,6 +43,10 @@ if (process.env.NODE_ENV !== "production" && globalForCounts.__litespmCatalogCou
 }
 
 async function compute(): Promise<CatalogCounts> {
+  const precomputed = await readPrecomputedJson<CatalogCounts>("counts.json");
+  if (precomputed && typeof precomputed.uniqueListings === "number") {
+    return precomputed;
+  }
   const compact = await getCompactDataset();
   // The compact search file predates the junk filter in dataset.ts, so it
   // carries parse-artifact rows that the full dataset drops. Filter here too

@@ -1,12 +1,12 @@
 {
   "version": 1,
   "files": {
-    "data/catalog.json": "f0cb2dbf5e7a1fbe6603520375191d5334e423b6eb5f52ef55018642d3b9d4c7",
+    "data/catalog.json": "21f5f65464b12211fd40331b41edd7b9f595f622b336e570b9fdfb77bc8486f3",
     "data/featured.json": "5b5e5f73af35aa1152d3ffb8ca771dd711dbb585d3cf4411788b311c0be4f499",
     "data/hosts.json": "cd64f971a217892bdbf0529d1f99bc7f7d6cc2b92f618e1e966c4e516d403e1d",
     "data/published-cli.json": "54a647431bd723179a0220de7e10102d9a75db52a0bf18418628eb71d4687a34",
-    "data/release.json": "fee1019364b2dce1e15315656f830c1fa1e044f0d9fec5fae001a1b9c7d84058",
-    "data/search-catalog.json.gz": "cc0556679390bd99f9b32d0715a264b72f75498682d92636c72940d9e8f6598f",
+    "data/release.json": "91bcb6dc8f4fd686a7914b622ccbadc43c66d095f8cd81b1a9768fd41c834f0e",
+    "data/search-catalog.json.gz": "ec236e73c58d3eb1b0126ca3a806c9a0e1578322b8339a2594357f7e0c4db1a0",
     "data/search-index-compact.json.gz": "30c91b5a1288fe3ba6e2b0994facd4ba2d468407f06c83d794085ea914bb3dcc",
     "data/search-index.json.gz": "8f99a8c7c63fdf10237d9c03124581c68f65152935476c7f239cc437243abd1b",
     "data/skill-targets.json": "b769f57355fd85b7b19aee133a78d9c3955751b18f9be6fe01e34e94d9957ac6",

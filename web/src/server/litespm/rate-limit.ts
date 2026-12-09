@@ -130,8 +130,17 @@ function platformHop(value: string | null): string {
  * added by the nearest proxy — otherwise. Never the leftmost.
  */
 export function clientIp(request: Request): string {
-  const vercel = platformHop(request.headers.get("x-vercel-forwarded-for"));
-  if (vercel) return vercel;
+  // On Cloudflare Workers, cf-connecting-ip is set by the Cloudflare edge and
+  // cannot be spoofed by the caller.
+  const cf = platformHop(request.headers.get("cf-connecting-ip"));
+  if (cf) return cf;
+
+  // Only trust x-vercel-forwarded-for when actually running on Vercel; on
+  // Cloudflare Workers this header is not stripped and would be attacker-controlled.
+  if (process.env.VERCEL === "1") {
+    const vercel = platformHop(request.headers.get("x-vercel-forwarded-for"));
+    if (vercel) return vercel;
+  }
 
   const forwarded = platformHop(request.headers.get("x-forwarded-for"));
   if (forwarded) return forwarded;

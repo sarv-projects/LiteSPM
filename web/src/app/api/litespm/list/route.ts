@@ -5,7 +5,7 @@ import { searchCatalog, type SortKey } from "@/server/litespm/search";
 
 export const dynamic = "force-dynamic";
 
-const SORTS: SortKey[] = ["relevance", "rank", "name", "kind", "publisher"];
+const SORTS: SortKey[] = ["relevance", "stars", "rank", "name", "kind", "publisher"];
 
 /** Query strings are untrusted; bound every free-text field before it reaches the engine. */
 function field(params: URLSearchParams, name: string, max = 120): string | undefined {
@@ -23,6 +23,19 @@ function field(params: URLSearchParams, name: string, max = 120): string | undef
 export async function GET(request: NextRequest) {
   const limit = rateLimit(`list:${clientIp(request)}`, 240, 60_000);
   if (!limit.allowed) return tooManyRequests(limit);
+
+  // Check Cloudflare Workers Edge Cache (caches.default) before hitting D1
+  // so repeated queries never burn D1 daily row-read quota.
+  const cfCaches = (globalThis as unknown as { caches?: { default?: Cache } }).caches?.default;
+  const cacheKey = new Request(request.url, { method: "GET" });
+  if (cfCaches) {
+    try {
+      const cached = await cfCaches.match(cacheKey);
+      if (cached) return cached;
+    } catch {
+      // Edge cache unavailable in local dev; continue to D1.
+    }
+  }
 
   try {
     const params = request.nextUrl.searchParams;
@@ -47,9 +60,17 @@ export async function GET(request: NextRequest) {
       // is a few seconds on a cold function, the full catalog tens of seconds.
       compact: true,
     });
-    return NextResponse.json(response, {
+    const res = NextResponse.json(response, {
       headers: { "Cache-Control": "public, max-age=30, s-maxage=300, stale-while-revalidate=3600" },
     });
+    if (cfCaches) {
+      try {
+        await cfCaches.put(cacheKey, res.clone());
+      } catch {
+        // Ignore cache write errors.
+      }
+    }
+    return res;
   } catch (error) {
     console.error("litespm list failed", error);
     const msg = error instanceof Error ? error.message : String(error);

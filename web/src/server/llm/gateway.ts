@@ -76,9 +76,9 @@ const FIXED_PROVIDERS: Array<{
     name: "nvidia",
     envPrefix: "NVIDIA_API_KEY",
     baseUrl: "https://integrate.api.nvidia.com/v1",
-    // The old llama-3.3 default is 404 on most free NIM keys; this Nemotron
-    // model answered in ~0.5 s in an Oct 2026 sweep of the free tier.
-    defaultModel: "nvidia/nemotron-3-super-120b-a12b",
+    // Verified fastest (389ms TTFT, think=0) + tool-capable on NIM (Dec 2026).
+    // NVIDIA rate-limits per key (40 RPM), so keep 1 best model per key.
+    defaultModel: "poolside/laguna-xs-2.1",
     style: "openai",
     priority: 10,
   },
@@ -266,19 +266,36 @@ function buildPool(): LlmCredential[] {
     });
   }
 
-  if (!orderEnv) return pool.sort((a, b) => a.priority - b.priority);
+  // Interleave buckets round-robin across providers so consecutive requests
+  // alternate across providers & keys (and failover jumps to another provider
+  // immediately instead of burning through remaining slots on a rate-limited one).
+  const interleave = (buckets: LlmCredential[][]): LlmCredential[] => {
+    const out: LlmCredential[] = [];
+    const maxLen = buckets.reduce((m, b) => Math.max(m, b.length), 0);
+    for (let i = 0; i < maxLen; i += 1) {
+      for (const bucket of buckets) {
+        if (i < bucket.length) out.push(bucket[i]);
+      }
+    }
+    return out;
+  };
+
+  if (!orderEnv) {
+    const sorted = pool.sort((a, b) => a.priority - b.priority);
+    const providerOrder = [...new Set(sorted.map((c) => c.provider))];
+    return interleave(providerOrder.map((name) => sorted.filter((c) => c.provider === name)));
+  }
 
   // Explicit order is fail-closed: only listed providers are eligible. A typo
   // or an unavailable provider must produce an empty pool, never a silent
   // fallback to an adapter that may not be configured on this deployment.
   // To add a provider later, name it here (e.g. "groq,nvidia") — then its keys
-  // automatically join the same round-robin pool.
+  // automatically join the interleaved round-robin pool.
   const order = orderEnv.split(",").map((s) => s.trim()).filter(Boolean);
-  const ordered: LlmCredential[] = [];
-  for (const name of order) {
-    ordered.push(...pool.filter((c) => c.provider === name));
-  }
-  return ordered;
+  const buckets = order
+    .map((name) => pool.filter((c) => c.provider === name))
+    .filter((b) => b.length > 0);
+  return interleave(buckets);
 }
 
 function getPool(): LlmCredential[] {
@@ -317,10 +334,24 @@ function healthMap(): Map<string, CredentialHealth> {
   return (globalForLlm.__litespmLlmHealth ??= new Map());
 }
 
+function nextCursor(): number {
+  if (globalForLlm.__litespmLlmCursor === undefined) {
+    // Seed randomly on cold serverless isolates (e.g. Cloudflare Workers) so
+    // fresh instances don't all hammer slot 0.
+    globalForLlm.__litespmLlmCursor = Math.floor(Math.random() * 10_000);
+  }
+  globalForLlm.__litespmLlmCursor += 1;
+  return globalForLlm.__litespmLlmCursor;
+}
+
 function healthKey(c: LlmCredential): string {
-  // Per model: Groq (and others) rate-limit per key AND per model, so a 429 on one
-  // model must not sideline the same key's other models, and a rejected model
-  // name must not cool the key for the working model.
+  // NVIDIA NIM rate-limits per key (40 RPM across all models), so a 429/auth
+  // failure on an NVIDIA key cools that key as a whole. Groq (and others)
+  // rate-limit per key AND per model, so one throttled model does not sideline
+  // the same key's other models.
+  if (c.provider === "nvidia") {
+    return `${c.provider}#${c.keyIndex ?? 0}`;
+  }
   return `${c.provider}#${c.keyIndex ?? 0}#${c.model}`;
 }
 
@@ -420,7 +451,7 @@ export async function chatComplete(request: LlmChatRequest): Promise<LlmChatResu
   const attempts: LlmAttempt[] = [];
 
   // Round-robin cursor so consecutive healthy requests spread across keys.
-  const cursor = (globalForLlm.__litespmLlmCursor = (globalForLlm.__litespmLlmCursor ?? 0) + 1);
+  const cursor = nextCursor();
   const start = cursor % pool.length;
 
   let earliestCooldown = Number.POSITIVE_INFINITY;
@@ -508,7 +539,7 @@ export async function chatCompleteStream(
 
   const started = Date.now();
   const attempts: LlmAttempt[] = [];
-  const cursor = (globalForLlm.__litespmLlmCursor = (globalForLlm.__litespmLlmCursor ?? 0) + 1);
+  const cursor = nextCursor();
   const start = cursor % pool.length;
 
   let earliestCooldown = Number.POSITIVE_INFINITY;
@@ -676,7 +707,7 @@ export async function chatCompleteWithTools(request: LlmChatRequest): Promise<Ll
 
   const started = Date.now();
   const attempts: LlmAttempt[] = [];
-  const cursor = (globalForLlm.__litespmLlmCursor = (globalForLlm.__litespmLlmCursor ?? 0) + 1);
+  const cursor = nextCursor();
   const start = cursor % pool.length;
   let earliestCooldown = Number.POSITIVE_INFINITY;
 

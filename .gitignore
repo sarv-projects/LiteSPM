@@ -93,3 +93,35 @@ tmp-agent-sandbox-*/
 /web-local.log
 # Generated at build/dev time from canonical LiteSPM documentation.
 web/src/server/litespm/generated/assistant-knowledge.json
+
+/.audit-next-rsc-extract.html
+
+# OpenNext / Cloudflare build outputs (never commit to GitHub)
+web/.open-next/
+web/.wrangler/
+web/tmp-d1/
+
+# Additional local agent harness state
+.agents/
+.freebuff/
+.superpowers/
+.slim/
+
+# Internal audits, working plans, and session handoffs (local-only, not for GitHub)
+IMPLEMENTATION-PLAN.md
+REMEDIATION-PLAN.md
+AUDIT.md
+HANDOFF.md
+CURRENT_RUN.md
+TODO.md
+TEST.md
+STATUS.md
+CODEBASE-READTHROUGH.md
+audits/
+docs/audit/
+docs/audits/
+docs/superpowers/
+docs/DOCS-REVIEW-*.md
+docs/WEBSITE-AUDIT-*.md
+docs/PRODUCTION-INFRA-REMEDIATION-*.md
+web/AUDIT-WEBSITE-*.md

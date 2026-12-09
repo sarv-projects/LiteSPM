@@ -333,6 +333,31 @@ func frozenVersionFor(dir, listingID, requestedVersion string) (string, error) {
 
 // runLock is the CLI entry point for `litespm lock` and its modes.
 func runLock(ctx context.Context, args []string) {
+	// Support `litespm lock export --format cyclonedx|spdx` as an alias for `--sbom`.
+	if len(args) > 0 && args[0] == "export" {
+		normalizeSBOM := func(v string) string {
+			switch strings.ToLower(strings.TrimSpace(v)) {
+			case "cyclonedx":
+				return "cyclonedx-json"
+			case "spdx":
+				return "spdx-json"
+			default:
+				return v
+			}
+		}
+		var mapped []string
+		for i := 1; i < len(args); i++ {
+			if args[i] == "--format" && i+1 < len(args) {
+				mapped = append(mapped, "--sbom", normalizeSBOM(args[i+1]))
+				i++
+			} else if strings.HasPrefix(args[i], "--format=") {
+				mapped = append(mapped, "--sbom", normalizeSBOM(strings.TrimPrefix(args[i], "--format=")))
+			} else {
+				mapped = append(mapped, args[i])
+			}
+		}
+		args = mapped
+	}
 	flags, err := parseLockFlags(args)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Lock error: %v\n\n", err)

@@ -414,8 +414,14 @@ func (a *GenericAdapter) RenderManualSetup(binaryPath string) string {
 	case ShapeLocalArray:
 		argv := append([]string{bin}, bridgeArgs(a.Target.ID)...)
 		snippet = fmt.Sprintf("{\n  \"type\": \"local\",\n  \"command\": [\"%s\"]\n}", strings.Join(argv, "\", \""))
+	case ShapeLocalTypedString:
+		snippet = fmt.Sprintf("{\n  \"type\": \"local\",\n  \"command\": %q,\n  \"args\": [\"bridge\", \"stdio\", \"--host\", %q]\n}", bin, a.Target.ID)
 	case ShapeStdioTyped:
 		snippet = fmt.Sprintf("{\n  \"type\": \"stdio\",\n  \"command\": %q,\n  \"args\": [\"bridge\", \"stdio\", \"--host\", %q]\n}", bin, a.Target.ID)
+	case ShapeTransportString:
+		snippet = fmt.Sprintf("{\n  \"transport\": \"stdio\",\n  \"command\": %q,\n  \"args\": [\"bridge\", \"stdio\", \"--host\", %q]\n}", bin, a.Target.ID)
+	case ShapeCommandString:
+		snippet = fmt.Sprintf("%q", quoteCommandArg(bin)+" "+strings.Join(bridgeArgs(a.Target.ID), " "))
 	default:
 		snippet = fmt.Sprintf("{\n  \"command\": %q,\n  \"args\": [\"bridge\", \"stdio\", \"--host\", %q]\n}", bin, a.Target.ID)
 	}
@@ -481,7 +487,9 @@ func stripJSONComments(s string) string {
 						i++
 						break
 					}
-					if s[i] != '\n' {
+					if s[i] == '\n' {
+						b.WriteByte('\n')
+					} else {
 						b.WriteByte(' ')
 					}
 					i++

@@ -23,7 +23,7 @@ import { isCloudflareWorkersRuntime, readPrecomputedJson, searchCatalogD1 } from
 import DEFAULT_FACETS from "../../lib/litespm/default-facets.json";
 import type { Listing } from "./types";
 
-export type SortKey = "relevance" | "rank" | "name" | "kind" | "publisher";
+export type SortKey = "relevance" | "stars" | "rank" | "name" | "kind" | "publisher";
 
 export interface CatalogQuery {
   q?: string;
@@ -686,21 +686,23 @@ function computeSearch(
     };
   }
 
-  const sort = query.sort ?? (groups.length > 0 ? "relevance" : "rank");
-  const byRank = (a: Scored, b: Scored): number =>
+  const sort = query.sort ?? (groups.length > 0 ? "relevance" : "stars");
+  const byStars = (a: Scored, b: Scored): number =>
+    (b.row.stars ?? 0) - (a.row.stars ?? 0) ||
     (b.row.rankScore ?? 0) - (a.row.rankScore ?? 0) ||
     nameTiebreakBucket(a.row.name) - nameTiebreakBucket(b.row.name) ||
     a.row.name.localeCompare(b.row.name);
   let sorted = result.pool;
   switch (sort) {
     case "relevance":
-      // Ties on text relevance fall to the quality score, not the alphabet.
-      sorted.sort((a, b) => b.rel - a.rel || byRank(a, b));
+      // Ties on text relevance fall to GitHub stars, then quality score.
+      sorted.sort((a, b) => b.rel - a.rel || byStars(a, b));
       // Installable rows lead; discovery-only rows follow in the same order.
       sorted = installableFirst(sorted, (s) => isInstallable(s.row));
       break;
+    case "stars":
     case "rank":
-      sorted.sort(byRank);
+      sorted.sort(byStars);
       sorted = installableFirst(sorted, (s) => isInstallable(s.row));
       break;
     case "publisher":

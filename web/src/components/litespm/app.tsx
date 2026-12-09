@@ -16,7 +16,7 @@ import type {
   InsightsResponse,
   PackageDetailData,
 } from "@/lib/litespm/types";
-import { Header, AnnouncementBar } from "./header";
+import { Header } from "./header";
 import { Footer } from "./footer";
 import { HomeView } from "./views/home";
 
@@ -249,14 +249,13 @@ export function LiteSPMApp({
         Skip to content
       </a>
       <div className="flex min-h-screen flex-col">
-        <AnnouncementBar />
         <Header />
         <motion.main
           id="main-content"
           ref={mainRef}
           tabIndex={-1}
           key={routeKey(route)}
-          initial={{ opacity: 0 }}
+          initial={false}
           animate={{ opacity: 1 }}
           transition={{ duration: 0.15 }}
           className="flex-1 outline-none"
@@ -299,19 +298,6 @@ export function LiteSPMApp({
         <Footer />
         {paletteOpen && <CommandPalette />}
         {assistantOpen && <Assistant />}
-        {!assistantOpen && (
-          <button
-            type="button"
-            onClick={() => useApp.getState().setAssistant(true)}
-            aria-label="Open Ask AI assistant"
-            className="fixed bottom-4 right-4 z-40 inline-flex items-center gap-2 rounded-full border border-brand/40 bg-card/95 px-4 py-2.5 text-[13px] font-semibold text-foreground shadow-[0_10px_30px_-8px_rgba(16,185,129,0.45)] backdrop-blur-md transition-all hover:-translate-y-0.5 hover:border-brand hover:shadow-[0_14px_34px_-8px_rgba(16,185,129,0.55)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand sm:bottom-5 sm:right-5"
-          >
-            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-brand/15 text-brand">
-              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-            </span>
-            <span>Ask AI</span>
-          </button>
-        )}
         <CompareTray />
         <p className="sr-only" role="status" aria-live="polite">
           {announcement}

@@ -13,6 +13,7 @@ import (
 
 	"github.com/sarv-projects/litespm/internal/domain"
 	"github.com/sarv-projects/litespm/internal/secrets"
+	"github.com/sarv-projects/litespm/internal/egress"
 	"github.com/sarv-projects/litespm/internal/state"
 )
 
@@ -30,26 +31,16 @@ type AuthBroker struct {
 const maxTokenResponseBytes = 1 << 20
 
 // NewAuthHTTPClient returns the hardened HTTP client for OAuth token traffic
-// (D9): a bounded timeout, a redirect policy that refuses downgrades and
-// loops, and no credentialed cross-origin hops. Callers must still bound
-// response reads with LimitReader.
+// (D9): SSRF-guarded via internal/egress, a bounded timeout, and a same-origin
+// redirect policy that refuses downgrades, loops, and cross-origin hops that
+// could forward client_secret/code_verifier/refresh_token.
 func NewAuthHTTPClient() *http.Client {
-	return &http.Client{
-		Timeout: 30 * time.Second,
-		CheckRedirect: func(req *http.Request, via []*http.Request) error {
-			if len(via) >= 3 {
-				return fmt.Errorf("oauth redirect refused: too many redirects")
-			}
-			// Refuse https -> http downgrades (credential would travel clear).
-			if len(via) > 0 {
-				prev := via[len(via)-1].URL.Scheme
-				if prev == "https" && req.URL.Scheme != "https" {
-					return fmt.Errorf("oauth redirect refused: https downgrade to %q", req.URL.Scheme)
-				}
-			}
-			return nil
-		},
-	}
+	return egress.NewClient(egress.Policy{
+		AllowLoopbackHTTP:   true,
+		SameOriginRedirects: true,
+		MaxRedirects:        3,
+		Timeout:             30 * time.Second,
+	})
 }
 
 // requireHTTPSTokenURL enforces https-only token endpoints (D9), exempting

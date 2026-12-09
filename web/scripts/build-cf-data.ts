@@ -2,6 +2,8 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 import { getDataset } from "../src/server/litespm/dataset";
+import { getCatalogCounts } from "../src/server/litespm/counts";
+import { getFeaturedShelf } from "../src/server/litespm/package-detail";
 import { catalogStats, searchCatalog } from "../src/server/litespm/search";
 import { getBundles } from "../src/server/litespm/bundles";
 import { getInsights } from "../src/server/litespm/insights";
@@ -22,8 +24,10 @@ console.log("Loading dataset...");
 const dataset = await getDataset();
 
 console.log("Generating precomputed JSONs...");
-const [stats, bundles, insights, agentRows, agentSummary, defaultFacets] = await Promise.all([
+const [stats, counts, featured, bundles, insights, agentRows, agentSummary, defaultFacets] = await Promise.all([
   catalogStats(),
+  getCatalogCounts(),
+  getFeaturedShelf(),
   getBundles(),
   getInsights(),
   buildAgentRows(),
@@ -44,6 +48,8 @@ for (const row of agentRows) {
 }
 
 writeFileSync(path.join(outDir, "stats.json"), JSON.stringify(stats));
+writeFileSync(path.join(outDir, "counts.json"), JSON.stringify(counts));
+writeFileSync(path.join(outDir, "featured.json"), JSON.stringify(featured));
 writeFileSync(path.join(outDir, "bundles.json"), JSON.stringify(bundles));
 writeFileSync(path.join(outDir, "insights.json"), JSON.stringify(insights));
 writeFileSync(path.join(outDir, "agents.json"), JSON.stringify({ agents: agentRows, stats: agentSummary }));
@@ -86,6 +92,7 @@ CREATE TABLE "CatalogListing" (
   "transport" TEXT,
   "installability" TEXT,
   "installable" INTEGER NOT NULL,
+  "stars" INTEGER NOT NULL DEFAULT 0,
   "rankScore" REAL NOT NULL,
   "dk" TEXT NOT NULL,
   "hostsCsv" TEXT NOT NULL,
@@ -94,10 +101,19 @@ CREATE TABLE "CatalogListing" (
 );
 CREATE INDEX "idx_catalog_linkKey" ON "CatalogListing"("linkKey");
 CREATE INDEX "idx_catalog_slug" ON "CatalogListing"("slug");
+CREATE INDEX "idx_catalog_lower_slug" ON "CatalogListing"(lower("slug"));
+CREATE INDEX "idx_catalog_lower_name" ON "CatalogListing"(lower("name"));
+CREATE INDEX "idx_catalog_category" ON "CatalogListing"("category");
+CREATE INDEX "idx_catalog_source" ON "CatalogListing"("source");
+CREATE INDEX "idx_catalog_publisher" ON "CatalogListing"("publisherName");
+CREATE INDEX "idx_catalog_transport" ON "CatalogListing"("transport");
+CREATE INDEX "idx_catalog_installability" ON "CatalogListing"("installability");
 CREATE INDEX "idx_catalog_dk" ON "CatalogListing"("dk");
 CREATE INDEX "idx_catalog_inst_rank" ON "CatalogListing"("installable", "rankScore" DESC);
 CREATE INDEX "idx_catalog_kind_inst_rank" ON "CatalogListing"("kind", "installable", "rankScore" DESC);
 CREATE INDEX "idx_catalog_goal_inst_rank" ON "CatalogListing"("goal", "installable", "rankScore" DESC);
+CREATE INDEX "idx_catalog_inst_stars" ON "CatalogListing"("installable", "stars" DESC, "rankScore" DESC);
+CREATE INDEX "idx_catalog_kind_inst_stars" ON "CatalogListing"("kind", "installable", "stars" DESC, "rankScore" DESC);
 CREATE VIRTUAL TABLE "CatalogFts" USING fts5(
   id UNINDEXED,
   name,
@@ -190,7 +206,7 @@ for (let i = 0; i < dataset.rows.length; i += BATCH_SIZE) {
     ].join(" ").slice(0, 300);
 
     listingValues.push(
-      `(${sqlStr(row.id)},${sqlStr(row.linkKey ?? row.slug)},${sqlStr(row.slug)},${sqlStr(row.name)},${sqlStr(row.kind)},${sqlStr(row.category ?? "")},${sqlStr(goal)},${sqlStr(row.publisher?.name ?? "")},${row.publisher?.verified ? 1 : 0},${sqlStr(row.source ?? "")},${sqlStr(row.transport)},${sqlStr(row.installability)},${av.installable ? 1 : 0},${Number(row.rankScore ?? 0)},${sqlStr(dk)},${sqlStr("," + hostIds.join(",") + ",")},${sqlStr(JSON.stringify(hit))},${sqlStr(JSON.stringify(compactRow))})`,
+      `(${sqlStr(row.id)},${sqlStr(row.linkKey ?? row.slug)},${sqlStr(row.slug)},${sqlStr(row.name)},${sqlStr(row.kind)},${sqlStr(row.category ?? "")},${sqlStr(goal)},${sqlStr(row.publisher?.name ?? "")},${row.publisher?.verified ? 1 : 0},${sqlStr(row.source ?? "")},${sqlStr(row.transport)},${sqlStr(row.installability)},${av.installable ? 1 : 0},${Number(row.stars ?? 0)},${Number(row.rankScore ?? 0)},${sqlStr(dk)},${sqlStr("," + hostIds.join(",") + ",")},${sqlStr(JSON.stringify(hit))},${sqlStr(JSON.stringify(compactRow))})`,
     );
 
     ftsValues.push(
@@ -199,7 +215,7 @@ for (let i = 0; i < dataset.rows.length; i += BATCH_SIZE) {
   }
 
   lines.push(
-    `INSERT INTO "CatalogListing" ("id","linkKey","slug","name","kind","category","goal","publisherName","publisherVerified","source","transport","installability","installable","rankScore","dk","hostsCsv","hitJson","rowJson") VALUES ${listingValues.join(",")};`,
+    `INSERT INTO "CatalogListing" ("id","linkKey","slug","name","kind","category","goal","publisherName","publisherVerified","source","transport","installability","installable","stars","rankScore","dk","hostsCsv","hitJson","rowJson") VALUES ${listingValues.join(",")};`,
   );
   lines.push(
     `INSERT INTO "CatalogFts" ("id","name","slug","publisher","category","summary","meta") VALUES ${ftsValues.join(",")};`,

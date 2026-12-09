@@ -1141,6 +1141,7 @@ export function Assistant() {
         }
       };
 
+      let scheduledCoolingRetry = false;
       try {
         const response = await fetch("/api/litespm/assistant", {
           method: "POST",
@@ -1155,9 +1156,10 @@ export function Assistant() {
         if (!response.ok) {
           const data = (await response.json().catch(() => null)) as { error?: string } | null;
           const retryAfter = Number(response.headers.get("Retry-After") ?? 0);
-          if (retryAfter > 0 && coolingRetryRef.current < 2) {
+          if (retryAfter > 0 && retryAfter <= 15 && coolingRetryRef.current < 2) {
+            scheduledCoolingRetry = true;
             coolingRetryRef.current += 1;
-            setStatusText("Keys are cooling — retrying shortly…");
+            setStatusText(`Rate limited — retrying in ${retryAfter}s…`);
             coolingTimerRef.current = setTimeout(() => {
               coolingTimerRef.current = null;
               void send(question, { retry: true, coolingAttempt: coolingRetryRef.current });
@@ -1235,9 +1237,11 @@ export function Assistant() {
         }
       } finally {
         clearTimeout(timeoutId);
-        setBusy(false);
-        setWaitingFirstToken(false);
-        setStatusText(null);
+        if (!scheduledCoolingRetry) {
+          setBusy(false);
+          setWaitingFirstToken(false);
+          setStatusText(null);
+        }
         abortRef.current = null;
       }
     },

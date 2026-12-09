@@ -6,7 +6,7 @@ import { fileURLToPath } from "url";
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
-const eslintConfig = [{ ignores: [".open-next/**", ".next/**"] }, ...nextCoreWebVitals, ...nextTypescript, {
+const eslintConfig = [{ ignores: [".open-next/**", ".next/**", ".wrangler/**"] }, ...nextCoreWebVitals, ...nextTypescript, {
   rules: {
     // TypeScript rules
     "@typescript-eslint/no-explicit-any": "off",

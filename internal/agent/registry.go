@@ -9,6 +9,8 @@ import (
 	"os"
 	"strings"
 	"time"
+
+	"github.com/sarv-projects/litespm/internal/egress"
 )
 
 // RegistryURL is the canonical ACP registry index endpoint.
@@ -33,7 +35,10 @@ func LoadRegistryFile(path string) (*Registry, error) {
 // local mirrors can run). The response body is bounded by maxBytes.
 func FetchRegistry(ctx context.Context, client *http.Client, rawURL string, maxBytes int64) (*Registry, error) {
 	if client == nil {
-		client = &http.Client{Timeout: 30 * time.Second}
+		client = egress.NewClient(egress.Policy{
+			AllowLoopbackHTTP: true,
+			Timeout:           30 * time.Second,
+		})
 	}
 	if maxBytes <= 0 {
 		maxBytes = DefaultMaxRegistryBytes

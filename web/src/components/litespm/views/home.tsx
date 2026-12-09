@@ -1,11 +1,14 @@
 "use client";
 
 import * as React from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowRight,
+  ArrowUpRight,
   BadgeCheck,
   Bookmark,
   Cable,
+  Check,
   CheckCircle2,
   ChevronDown,
   ChevronRight,
@@ -13,11 +16,13 @@ import {
   Eye,
   Flame,
   History,
+  Minus,
   Package,
   RotateCcw,
   Search,
   ShieldCheck,
   Sparkles,
+  Star,
   Terminal,
   Trophy,
   Undo2,
@@ -26,7 +31,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useApp, exploreHash } from "@/lib/litespm/router";
-import { formatFull, formatDate, displayPackageName, formatVersion } from "@/lib/litespm/format";
+import { formatCompact, formatFull, formatDate, displayPackageName, formatVersion } from "@/lib/litespm/format";
 import { useRecentlyViewed } from "@/lib/litespm/hooks";
 
 function TermHint({ term, hint }: { term: string; hint: string }) {
@@ -54,8 +59,42 @@ import { InstallBar } from "../install-bar";
 import { NavLink } from "../nav-link";
 import { TerminalHero } from "../terminal";
 import { KindBadge, SectionHeading } from "../primitives";
-import { RankBadge, RankExplainer } from "../rank-badge";
 import { PopularBundles } from "./bundles";
+
+const HERO_TASK_CHIPS = [
+  { label: "GitHub", q: "github" },
+  { label: "Read PDFs", q: "pdf" },
+  { label: "Browser & Web", q: "browser" },
+  { label: "Databases", q: "postgres" },
+  { label: "UI Design", q: "frontend design" },
+] as const;
+
+function normalizeTopKey(hit: CatalogHit): string {
+  const cleaned = displayPackageName(hit.name)
+    .toLowerCase()
+    .replace(/[@/_.-]+/g, " ")
+    .replace(/\b(mcp\s+server|mcp|server|skill|plugin|official)\b/g, " ")
+    .replace(/[^a-z0-9]+/g, "")
+    .trim();
+  return cleaned || hit.id;
+}
+
+function dedupeTopHits(items: CatalogHit[], limit = 8, maxPerPublisher = 1): CatalogHit[] {
+  const seen = new Set<string>();
+  const pubCount = new Map<string, number>();
+  const out: CatalogHit[] = [];
+  for (const item of items) {
+    const key = normalizeTopKey(item);
+    if (seen.has(key)) continue;
+    const pub = (item.publisher?.name || item.publisher?.url || "").trim().toLowerCase();
+    if (pub && maxPerPublisher > 0 && (pubCount.get(pub) ?? 0) >= maxPerPublisher) continue;
+    seen.add(key);
+    if (pub) pubCount.set(pub, (pubCount.get(pub) ?? 0) + 1);
+    out.push(item);
+    if (out.length >= limit) break;
+  }
+  return out;
+}
 
 const GOAL_LABELS: Record<string, string> = {
   coding: "Coding & Development",
@@ -127,15 +166,26 @@ const EXPLORE_TABS: Array<{ id: ExploreTab; label: string; icon: React.ElementTy
   { id: "trending", label: "Trending", icon: Flame },
 ];
 
-// Every name here is an MCP host in web/data/hosts.json.
-const MARQUEE_AGENTS = [
-  "Claude Code", "Cursor", "GitHub Copilot", "OpenAI Codex", "Gemini CLI", "Cline", "OpenCode",
-  "Zed", "VS Code", "Antigravity", "Pi", "Grok Build", "Kiro CLI", "Amp", "Roo Code", "Kilo Code",
-  "Junie", "Augment", "Qwen Code", "Crush", "Droid", "Tabnine CLI", "Devin", "OpenHands",
-];
+type ShowcaseTab = "connect" | "preview" | "undo";
 
-const MARQUEE_ROW_1 = MARQUEE_AGENTS.slice(0, 12);
-const MARQUEE_ROW_2 = MARQUEE_AGENTS.slice(12);
+const TOP_AGENTS: Array<{ name: string; id: string; tag: string }> = [
+  { name: "Claude Code", id: "claude-code", tag: "CLI" },
+  { name: "Cursor", id: "cursor", tag: "IDE" },
+  { name: "GitHub Copilot", id: "github-copilot", tag: "IDE" },
+  { name: "OpenAI Codex", id: "codex", tag: "CLI" },
+  { name: "Gemini CLI", id: "gemini-cli", tag: "CLI" },
+  { name: "VS Code", id: "vscode", tag: "IDE" },
+  { name: "Windsurf", id: "windsurf", tag: "IDE" },
+  { name: "Zed", id: "zed", tag: "IDE" },
+  { name: "Cline", id: "cline", tag: "Extension" },
+  { name: "OpenCode", id: "opencode", tag: "CLI" },
+  { name: "Roo Code", id: "roo-code", tag: "Extension" },
+  { name: "Kilo Code", id: "kilo-code", tag: "Extension" },
+  { name: "Amp", id: "amp", tag: "CLI" },
+  { name: "Grok Build", id: "grok-build", tag: "CLI" },
+  { name: "Kiro CLI", id: "kiro-cli", tag: "CLI" },
+  { name: "Devin", id: "devin", tag: "Agent" },
+];
 
 /** Inward-pinching bracket micro-interaction inspired by architectural CLI docs. */
 function BracketLabel({ children }: { children: React.ReactNode }) {
@@ -171,14 +221,15 @@ export function HomeView() {
   const [statsError, setStatsError] = React.useState(false);
   const [featuredError, setFeaturedError] = React.useState(false);
   const [listsError, setListsError] = React.useState(false);
-  const [marqueePaused, setMarqueePaused] = React.useState(false);
+  const [showcaseTab, setShowcaseTab] = React.useState<ShowcaseTab>("connect");
   const [openAccordions, setOpenAccordions] = React.useState<Record<string, boolean>>({});
   const [exploreTab, setExploreTab] = React.useState<ExploreTab>("ranked");
-  const [demoStep, setDemoStep] = React.useState(0);
   const selectedAgent = useApp((s) => s.selectedAgent);
   const setAgentPickerOpen = useApp((s) => s.setAgentPickerOpen);
-  type InstallMode = "npm" | "curl" | "powershell" | "npx";
-  const [installMode, setInstallMode] = React.useState<InstallMode>("curl");
+  type InstallMode = "npm" | "curl" | "powershell";
+  const [installMode, setInstallMode] = React.useState<InstallMode>("npm");
+  const [heroQuery, setHeroQuery] = React.useState("");
+  const setPalette = useApp((s) => s.setPalette);
   const { entries: recent } = useRecentlyViewed();
 
   // Pointer spotlight: write CSS variables straight to the element (one rAF
@@ -246,18 +297,18 @@ export function HomeView() {
       .catch(() => {});
 
     Promise.all([
-      fetch("/api/litespm/list?sort=rank&kind=mcp&installable=1&pageSize=8&facets=0", opts).then((r) => {
+      fetch("/api/litespm/list?sort=stars&kind=mcp&installable=1&pageSize=32&facets=0", opts).then((r) => {
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
         return r.json() as Promise<CatalogListResponse>;
       }),
-      fetch("/api/litespm/list?sort=rank&kind=skill&installable=1&pageSize=8&facets=0", opts).then((r) => {
+      fetch("/api/litespm/list?sort=stars&kind=skill&installable=1&pageSize=60&facets=0", opts).then((r) => {
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
         return r.json() as Promise<CatalogListResponse>;
       }),
     ])
       .then(([mcpData, skillData]) => {
-        setTopMcp(mcpData.items ?? []);
-        setTopSkills(skillData.items ?? []);
+        setTopMcp(dedupeTopHits(mcpData.items ?? [], 6, 1));
+        setTopSkills(dedupeTopHits(skillData.items ?? [], 6, 1));
       })
       .catch((err) => {
         if (timedOut || err?.name !== "AbortError") setListsError(true);
@@ -310,172 +361,162 @@ export function HomeView() {
           <div className="hero-spotlight absolute inset-0" />
         </div>
 
-        <div className="relative mx-auto grid max-w-6xl items-center gap-12 px-4 py-16 sm:px-6 sm:py-20 lg:grid-cols-[1.05fr_0.95fr] lg:py-24">
+        <div className="relative mx-auto grid max-w-6xl items-center gap-10 px-4 py-14 sm:px-6 sm:py-16 lg:grid-cols-[1.06fr_0.94fr] lg:gap-12 lg:py-20">
           <div className="min-w-0">
-            <p
-              className="rise-block inline-flex items-center gap-2 rounded-full border border-brand/30 bg-brand-soft px-3 py-1 text-[11.5px] font-semibold uppercase tracking-[0.14em] text-brand"
-              style={{ "--d": "0ms" } as React.CSSProperties}
-            >
+            <p className="inline-flex items-center gap-2 rounded-full border border-brand/30 bg-brand-soft px-3 py-1 text-[11.5px] font-semibold uppercase tracking-[0.12em] text-brand">
               <span className="relative flex h-1.5 w-1.5" aria-hidden="true">
                 <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-brand" />
               </span>
               {cliVersion ? `${formatVersion(cliVersion)} on npm` : "v0.6.0 on npm"} ·{" "}
-              {`50 MCP hosts (${stats?.hosts ?? facts.hosts} in main)`}
+              {`${stats?.hosts ?? facts.hosts} AI agents`}
             </p>
 
-            <h1 className="mt-5 text-[clamp(2.4rem,5.5vw,4.4rem)] font-semibold leading-[1.0] tracking-[-0.045em]">
-              {HERO_WORDS.map((word, i) => (
-                <React.Fragment key={word + i}>
-                  <span className="rise-word" style={{ "--i": i } as React.CSSProperties}>
-                    {word}
-                  </span>{" "}
-                </React.Fragment>
-              ))}
-              <br />
-              <span
-                className="rise-word pb-[0.08em] text-brand"
-                style={{ "--i": HERO_WORDS.length + 1 } as React.CSSProperties}
-              >
-                you already use.
-              </span>
+            <h1 className="mt-5 text-[clamp(2.35rem,5.2vw,4.15rem)] font-semibold leading-[1.02] tracking-[-0.04em] text-foreground">
+              One command to power{" "}
+              <span className="text-brand">every AI agent.</span>
             </h1>
 
-            <p
-              className="rise-block mt-6 max-w-[56ch] text-[15px] leading-relaxed text-muted-foreground sm:text-[16.5px]"
-              style={{ "--d": "520ms" } as React.CSSProperties}
-            >
-              Find MCP servers, skills, and plugins. Choose your agent, preview setup (JSON or{" "}
-              <TermHint term="TOML" hint="Human-readable config format used by Codex and Grok Build" /> diff), and check that it works. LiteSPM can restore a saved configuration when a backup exists and the current file passes the conflict check.
+            <p className="mt-4 max-w-[54ch] text-[15px] leading-relaxed text-muted-foreground sm:text-[16.5px]">
+              Find and install {counts ? `${formatCompact(counts.all)}+` : "68,000+"} MCP servers, skills, and plugins across Claude Code, Cursor, Codex, Gemini CLI, and {Math.max(1, (stats?.hosts ?? facts.hosts) - 4)}+ more — with preview diffs and instant undo.
             </p>
 
-            <div
-              className="rise-block mt-7 max-w-xl"
-              style={{ "--d": "620ms" } as React.CSSProperties}
+            {/* Primary Action 1: Prominent search bar + 5 plain-English task chips */}
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const q = heroQuery.trim();
+                navigate(
+                  exploreHash(
+                    { ...(q ? { q } : {}), installable: "1", ...(selectedAgent ? { host: selectedAgent } : {}) },
+                    "all",
+                  ),
+                );
+              }}
+              className="mt-6 max-w-xl"
+              role="search"
+              aria-label="Search MCP servers, skills, and plugins"
             >
-              <div className="mb-2 flex flex-wrap items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
+              <div className="group relative flex items-center rounded-xl border border-border/80 bg-card shadow-sm transition-all focus-within:border-brand focus-within:ring-2 focus-within:ring-brand/20">
+                <Search className="pointer-events-none ml-3.5 h-4 w-4 shrink-0 text-muted-foreground group-focus-within:text-brand" aria-hidden="true" />
+                <input
+                  type="search"
+                  value={heroQuery}
+                  onChange={(e) => setHeroQuery(e.target.value)}
+                  placeholder="Search 68,000+ MCP servers, skills & plugins..."
+                  aria-label="Search 68,000+ MCP servers, skills & plugins"
+                  className="h-12 w-full min-w-0 bg-transparent px-3 text-[14px] text-foreground placeholder:text-muted-foreground/80 focus:outline-none"
+                />
                 <button
                   type="button"
-                  aria-pressed={installMode === "npm"}
-                  onClick={() => setInstallMode("npm")}
-                  className={cn(
-                    "rounded-md px-2 py-0.5 transition-colors",
-                    installMode === "npm"
-                      ? "bg-brand text-brand-foreground font-semibold"
-                      : "bg-muted/50 text-muted-foreground hover:text-foreground",
-                  )}
+                  onClick={() => setPalette(true)}
+                  aria-label="Open quick search palette"
+                  title="Open quick search (⌘K)"
+                  className="mr-2 hidden shrink-0 items-center gap-1 rounded-md border border-border/70 bg-muted/60 px-2 py-1 font-mono text-[11px] font-medium text-muted-foreground transition-colors hover:border-brand/40 hover:text-foreground sm:inline-flex"
                 >
-                  npm
+                  ⌘K
                 </button>
+                <Button
+                  type="submit"
+                  size="sm"
+                  className="mr-1.5 h-9 shrink-0 rounded-lg bg-brand px-3.5 text-[13px] font-semibold text-brand-foreground hover:bg-brand/90"
+                >
+                  Search
+                </Button>
+              </div>
+              <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                <span className="mr-0.5 text-[11.5px] font-medium text-muted-foreground">Try:</span>
+                {HERO_TASK_CHIPS.map((chip) => (
+                  <NavLink
+                    key={chip.label}
+                    to={exploreHash(
+                      { q: chip.q, installable: "1", ...(selectedAgent ? { host: selectedAgent } : {}) },
+                      "all",
+                    )}
+                    className="inline-flex items-center rounded-full border border-border/70 bg-card/80 px-2.5 py-1 text-[12px] font-medium text-foreground/85 transition-colors hover:border-brand/45 hover:bg-brand-soft hover:text-brand"
+                  >
+                    {chip.label}
+                  </NavLink>
+                ))}
+              </div>
+            </form>
+
+            {/* Primary Action 2: Compact 1-line install pill with clean OS toggle */}
+            <div className="mt-5 max-w-xl">
+              <div className="mb-1.5 flex items-center justify-between gap-2">
+                <div className="inline-flex items-center gap-1 rounded-lg border border-border/60 bg-muted/40 p-0.5 text-[11.5px] font-medium">
+                  <button
+                    type="button"
+                    aria-pressed={installMode === "npm"}
+                    onClick={() => setInstallMode("npm")}
+                    className={cn(
+                      "rounded-md px-2.5 py-0.5 transition-colors",
+                      installMode === "npm"
+                        ? "bg-brand text-brand-foreground font-semibold shadow-xs"
+                        : "text-muted-foreground hover:text-foreground",
+                    )}
+                  >
+                    npm
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={installMode === "curl"}
+                    onClick={() => setInstallMode("curl")}
+                    className={cn(
+                      "rounded-md px-2.5 py-0.5 transition-colors",
+                      installMode === "curl"
+                        ? "bg-brand text-brand-foreground font-semibold shadow-xs"
+                        : "text-muted-foreground hover:text-foreground",
+                    )}
+                  >
+                    macOS / Linux
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={installMode === "powershell"}
+                    onClick={() => setInstallMode("powershell")}
+                    className={cn(
+                      "rounded-md px-2.5 py-0.5 transition-colors",
+                      installMode === "powershell"
+                        ? "bg-brand text-brand-foreground font-semibold shadow-xs"
+                        : "text-muted-foreground hover:text-foreground",
+                    )}
+                  >
+                    Windows
+                  </button>
+                </div>
                 <button
                   type="button"
-                  aria-pressed={installMode === "curl"}
-                  onClick={() => setInstallMode("curl")}
-                  className={cn(
-                    "rounded-md px-2 py-0.5 transition-colors",
-                    installMode === "curl"
-                      ? "bg-brand text-brand-foreground font-semibold"
-                      : "bg-muted/50 text-muted-foreground hover:text-foreground",
-                  )}
+                  onClick={() => setAgentPickerOpen(true)}
+                  className="inline-flex items-center gap-1 text-[12px] font-medium text-brand hover:underline"
                 >
-                  curl (macOS/Linux)
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={installMode === "powershell"}
-                  onClick={() => setInstallMode("powershell")}
-                  className={cn(
-                    "rounded-md px-2 py-0.5 transition-colors",
-                    installMode === "powershell"
-                      ? "bg-brand text-brand-foreground font-semibold"
-                      : "bg-muted/50 text-muted-foreground hover:text-foreground",
-                  )}
-                >
-                  PowerShell (Windows)
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={installMode === "npx"}
-                  onClick={() => setInstallMode("npx")}
-                  className={cn(
-                    "rounded-md px-2 py-0.5 transition-colors",
-                    installMode === "npx"
-                      ? "bg-brand text-brand-foreground font-semibold"
-                      : "bg-muted/50 text-muted-foreground hover:text-foreground",
-                  )}
-                >
-                  npx
+                  {selectedAgent ? `Agent: ${selectedAgent}` : "Pick your agent"}
+                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
               </div>
 
               {installMode === "npm" && (
-                <>
-                  <InstallBar command="npm install -g litespm" label="npm" />
-                  <p className="mt-2 text-[11.5px] text-muted-foreground">
-                    Recommended for Node developers (requires Node 22.22.2+ — or use <strong className="text-foreground">curl / PowerShell</strong> with zero Node). Run <code className="font-mono text-foreground/90">litespm</code> to connect your agents.
-                  </p>
-                </>
+                <InstallBar command="npm install -g litespm" label="npm" />
               )}
               {installMode === "curl" && (
-                <>
-                  <InstallBar command={`curl -fsSL ${process.env.NEXT_PUBLIC_SITE_ORIGIN || "https://litespm-web.sarveshbh-2022.workers.dev"}/install.sh | sh`} label="sh" />
-                  <p className="mt-2 text-[11.5px] text-muted-foreground">
-                    Standalone native binary for macOS and Linux (arm64 & amd64). <strong className="text-foreground">Zero Node required.</strong>
-                  </p>
-                </>
+                <InstallBar
+                  command={`curl -fsSL ${process.env.NEXT_PUBLIC_SITE_ORIGIN || "https://litespm-web.sarveshbh-2022.workers.dev"}/install.sh | sh`}
+                  label="sh"
+                />
               )}
               {installMode === "powershell" && (
-                <>
-                  <InstallBar command={`irm ${process.env.NEXT_PUBLIC_SITE_ORIGIN || "https://litespm-web.sarveshbh-2022.workers.dev"}/install.ps1 | iex`} label="pwsh" />
-                  <p className="mt-2 text-[11.5px] text-muted-foreground">
-                    Standalone native binary for Windows (amd64 & arm64). <strong className="text-foreground">Zero Node required.</strong>
-                  </p>
-                </>
+                <InstallBar
+                  command={`irm ${process.env.NEXT_PUBLIC_SITE_ORIGIN || "https://litespm-web.sarveshbh-2022.workers.dev"}/install.ps1 | iex`}
+                  label="pwsh"
+                />
               )}
-              {installMode === "npx" && (
-                <>
-                  <InstallBar command="npx litespm" label="npx" />
-                  <p className="mt-2 text-[11.5px] text-muted-foreground">
-                    Run once on demand without global install. Opens the interactive workflow on demand.
-                  </p>
-                </>
-              )}
+              <p className="mt-2 text-[12px] text-muted-foreground">
+                {installMode === "npm"
+                  ? "Or switch to macOS / Linux or Windows for a standalone native binary — zero Node required."
+                  : "Standalone native binary — zero Node required. Then run litespm to connect your agents."}
+              </p>
             </div>
 
-            <div
-              className="rise-block mt-6 flex flex-wrap items-center gap-3"
-              style={{ "--d": "720ms" } as React.CSSProperties}
-            >
-              <Button
-                type="button"
-                size="lg"
-                onClick={() => setAgentPickerOpen(true)}
-                className="group btn-shine h-11 rounded-xl bg-brand px-5 text-[14.5px] font-semibold text-brand-foreground shadow-[0_8px_30px_-8px_var(--brand)] transition-transform hover:bg-brand/90 active:scale-[0.98]"
-              >
-                {selectedAgent ? `Agent: ${selectedAgent}` : "Choose your agent"}{" "}
-                <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
-              </Button>
-              <Button
-                asChild
-                size="lg"
-                variant="outline"
-                className="group h-11 rounded-xl px-5 font-mono text-[12.5px] uppercase tracking-[0.06em] transition-transform active:scale-[0.98]"
-              >
-                <NavLink to={selectedAgent ? `/marketplace?agent=${encodeURIComponent(selectedAgent)}` : "/marketplace"}>
-                  <BracketLabel>Browse marketplace</BracketLabel>
-                </NavLink>
-              </Button>
-            </div>
-            <p className="mt-3 text-[12px] text-muted-foreground">
-              Tested flows: <strong className="text-foreground">Pi</strong> &amp; <strong className="text-foreground">OpenCode</strong> (popup), <strong className="text-foreground">Copilot CLI</strong> (experimental), <strong className="text-foreground">Claude Code</strong> &amp; <strong className="text-foreground">Gemini CLI</strong> (verified).{" "}
-              <NavLink to="/agents" className="text-brand hover:underline">
-                Full agent directory →
-              </NavLink>
-            </p>
-
-            <dl
-              className="rise-block mt-9 grid max-w-lg grid-cols-3 gap-3 border-t border-border/50 pt-6"
-              style={{ "--d": "820ms" } as React.CSSProperties}
-            >
+            <dl className="mt-7 grid max-w-lg grid-cols-3 gap-3 border-t border-border/50 pt-5">
               <NavLink
                 to={exploreHash({})}
                 className="flex flex-col transition-opacity hover:opacity-85"
@@ -532,7 +573,7 @@ export function HomeView() {
             )}
           </div>
 
-          <div className="rise-block relative min-w-0" style={{ "--d": "300ms" } as React.CSSProperties}>
+          <div className="relative min-w-0">
             <div className="relative">
               {/* Architectural corner registration marks */}
               <span aria-hidden="true" className="pointer-events-none absolute -left-2 -top-2 h-3 w-3 border-l border-t border-brand/45" />
@@ -540,311 +581,283 @@ export function HomeView() {
               <span aria-hidden="true" className="pointer-events-none absolute -bottom-2 -left-2 h-3 w-3 border-b border-l border-brand/45" />
               <span aria-hidden="true" className="pointer-events-none absolute -bottom-2 -right-2 h-3 w-3 border-b border-r border-brand/45" />
               <div className="glow-frame shadow-[0_30px_90px_-30px_rgba(16,185,129,0.35)]">
-                <div className="rounded-t-xl border-b border-border/60 bg-card/90 px-3 py-2">
-                  <div className="mb-1.5 flex items-center justify-between text-[11px] font-mono uppercase tracking-wider text-muted-foreground">
-                    <span>Interactive demo</span>
-                    <span>Step {demoStep + 1} / {INTERACTIVE_DEMO_STEPS.length}</span>
-                  </div>
-                  <div className="flex flex-wrap gap-1">
-                    {INTERACTIVE_DEMO_STEPS.map((s, idx) => (
-                      <button
-                        key={s.id}
-                        type="button"
-                        aria-pressed={demoStep === idx}
-                        onClick={() => setDemoStep(idx)}
-                        className={cn(
-                          "rounded-md px-2 py-1 text-[11px] font-medium transition-colors",
-                          demoStep === idx
-                            ? "bg-brand text-brand-foreground"
-                            : "bg-muted/60 text-muted-foreground hover:text-foreground",
-                        )}
-                      >
-                        {s.step}
-                      </button>
-                    ))}
-                  </div>
-                  <div className="mt-2 rounded-lg border border-border/60 bg-background/80 p-2.5 font-mono text-[11px]">
-                    <div className="text-brand">$ {INTERACTIVE_DEMO_STEPS[demoStep].command}</div>
-                    {INTERACTIVE_DEMO_STEPS[demoStep].output.map((line) => (
-                      <div key={line} className="mt-0.5 text-muted-foreground">{line}</div>
-                    ))}
-                  </div>
-                </div>
                 <TerminalHero framed hostsCount={stats?.hosts ?? facts.hosts} />
-                <p className="px-4 py-2 text-[11px] text-muted-foreground">Interactive 4-step walkthrough above + static terminal preview (click Replay to stream).</p>
               </div>
             </div>
           </div>
         </div>
       </section>
 
-      {/* ----------------------------- task cards ----------------------------- */}
-      <section className="border-b border-border/60 bg-background py-8" aria-label="Common tasks">
+      {/* -------- Band 2: Dark Charcoal Product Showcase (Koyeb-style contrast) -------- */}
+      <section
+        className="relative overflow-hidden border-b border-white/10 bg-[#090d0c] py-16 text-zinc-100 sm:py-20"
+        aria-labelledby="showcase-title"
+      >
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-emerald-400/40 to-transparent"
+        />
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
-          <p className="mb-3 font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-brand">
-            / Start with a task
-          </p>
-          <div className="grid gap-3 sm:grid-cols-3">
-            {[
-              { title: "Read PDFs", desc: "Extract text, analyze reports, and parse document tables.", q: "read pdf" },
-              { title: "Connect GitHub", desc: "Manage issues, pull requests, and repository code search.", q: "github" },
-              { title: "Build a frontend", desc: "UI components, Tailwind layouts, and browser verification.", q: "frontend design" },
-            ].map((task) => {
-              const target = exploreHash(
-                { q: task.q, installable: "1", ...(selectedAgent ? { host: selectedAgent } : {}) },
-                "all",
-              );
-              return (
-                <NavLink
-                  key={task.title}
-                  to={selectedAgent ? `${target}&agent=${encodeURIComponent(selectedAgent)}` : target}
-                  className="group rounded-xl border border-border/70 bg-card p-4 transition-colors hover:border-brand/45"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <h2 className="text-[14.5px] font-semibold group-hover:text-brand">{task.title}</h2>
-                    <ArrowRight className="h-4 w-4 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-brand" />
+          <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
+            <div className="max-w-[56ch]">
+              <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-emerald-400">
+                Built for flow, not config files
+              </p>
+              <h2
+                id="showcase-title"
+                className="mt-2 text-[clamp(1.85rem,3.6vw,2.65rem)] font-semibold leading-[1.08] tracking-[-0.035em] text-white"
+              >
+                No more breaking JSON files by hand.
+              </h2>
+            </div>
+
+            <div
+              role="tablist"
+              aria-label="Product workflow"
+              className="inline-flex flex-wrap gap-1 rounded-xl border border-white/10 bg-white/[0.04] p-1"
+            >
+              {(
+                [
+                  { id: "connect", label: "Connect once" },
+                  { id: "preview", label: "Preview before write" },
+                  { id: "undo", label: "Undo anytime" },
+                ] as const
+              ).map((tab) => {
+                const active = showcaseTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => setShowcaseTab(tab.id)}
+                    className={cn(
+                      "rounded-lg px-3.5 py-2 text-[13px] font-medium transition-colors",
+                      active
+                        ? "bg-emerald-500 text-zinc-950 font-semibold shadow-sm"
+                        : "text-zinc-400 hover:bg-white/[0.06] hover:text-zinc-100",
+                    )}
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={showcaseTab}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.18 }}
+              className="mt-10 grid items-center gap-8 lg:grid-cols-[0.95fr_1.05fr] lg:gap-12"
+            >
+              {/* Left: Plain-English explanation for vibe coders & devs */}
+              <div>
+                {showcaseTab === "connect" && (
+                  <>
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/25 bg-emerald-400/10 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-emerald-300">
+                      <Cable className="h-3.5 w-3.5" aria-hidden="true" />
+                      Auto-detected agents
+                    </span>
+                    <h3 className="mt-4 text-[24px] font-semibold leading-tight tracking-tight text-white">
+                      Install once. Every coding agent stays in sync.
+                    </h3>
+                    <p className="mt-3 text-[15px] leading-relaxed text-zinc-400">
+                      Every AI tool hides its settings in a different folder and format. LiteSPM finds Claude Code, Cursor, Codex, Gemini CLI, and {Math.max(1, (stats?.hosts ?? facts.hosts) - 4)}+ more automatically — so you never hunt for config paths again.
+                    </p>
+                    <ul className="mt-5 space-y-2.5 text-[13.5px] text-zinc-300">
+                      <li className="flex items-center gap-2.5">
+                        <Check className="h-4 w-4 shrink-0 text-emerald-400" aria-hidden="true" />
+                        Writes native JSON, JSONC, or TOML for each agent
+                      </li>
+                      <li className="flex items-center gap-2.5">
+                        <Check className="h-4 w-4 shrink-0 text-emerald-400" aria-hidden="true" />
+                        Port your entire tool stack from one agent to another
+                      </li>
+                      <li className="flex items-center gap-2.5">
+                        <Check className="h-4 w-4 shrink-0 text-emerald-400" aria-hidden="true" />
+                        100% local on your machine — no account or cloud proxy
+                      </li>
+                    </ul>
+                  </>
+                )}
+
+                {showcaseTab === "preview" && (
+                  <>
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/25 bg-emerald-400/10 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-emerald-300">
+                      <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                      Zero blind edits
+                    </span>
+                    <h3 className="mt-4 text-[24px] font-semibold leading-tight tracking-tight text-white">
+                      See every line before anything touches your files.
+                    </h3>
+                    <p className="mt-3 text-[15px] leading-relaxed text-zinc-400">
+                      Before adding an MCP server or skill, LiteSPM shows the exact diff, required API keys, and target config files. Your comments, formatting, and existing servers stay untouched.
+                    </p>
+                    <ul className="mt-5 space-y-2.5 text-[13.5px] text-zinc-300">
+                      <li className="flex items-center gap-2.5">
+                        <Check className="h-4 w-4 shrink-0 text-emerald-400" aria-hidden="true" />
+                        Side-by-side plan and diff preview on every install
+                      </li>
+                      <li className="flex items-center gap-2.5">
+                        <Check className="h-4 w-4 shrink-0 text-emerald-400" aria-hidden="true" />
+                        Preserves your comments and existing keys intact
+                      </li>
+                      <li className="flex items-center gap-2.5">
+                        <Check className="h-4 w-4 shrink-0 text-emerald-400" aria-hidden="true" />
+                        Secrets stay in your local keychain or env vars
+                      </li>
+                    </ul>
+                  </>
+                )}
+
+                {showcaseTab === "undo" && (
+                  <>
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/25 bg-emerald-400/10 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-emerald-300">
+                      <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                      Instant rollback
+                    </span>
+                    <h3 className="mt-4 text-[24px] font-semibold leading-tight tracking-tight text-white">
+                      Try new tools fearlessly. Roll back in one command.
+                    </h3>
+                    <p className="mt-3 text-[15px] leading-relaxed text-zinc-400">
+                      Every install automatically snapshots your previous config first. Don&apos;t like a server or broke a workflow? Remove just that entry or restore the exact file you had before.
+                    </p>
+                    <ul className="mt-5 space-y-2.5 text-[13.5px] text-zinc-300">
+                      <li className="flex items-center gap-2.5">
+                        <Check className="h-4 w-4 shrink-0 text-emerald-400" aria-hidden="true" />
+                        Automatic snapshot saved before every single change
+                      </li>
+                      <li className="flex items-center gap-2.5">
+                        <Check className="h-4 w-4 shrink-0 text-emerald-400" aria-hidden="true" />
+                        Clean uninstall removes only what LiteSPM added
+                      </li>
+                      <li className="flex items-center gap-2.5">
+                        <Check className="h-4 w-4 shrink-0 text-emerald-400" aria-hidden="true" />
+                        Detects later manual edits so nothing is overwritten by accident
+                      </li>
+                    </ul>
+                  </>
+                )}
+              </div>
+
+              {/* Right: Crisp visual UI / diff / backup preview card */}
+              <div className="rounded-2xl border border-white/10 bg-[#0f1513] p-5 shadow-[0_24px_70px_-24px_rgba(16,185,129,0.28)]">
+                {showcaseTab === "connect" && (
+                  <div>
+                    <div className="flex items-center justify-between border-b border-white/10 pb-3">
+                      <span className="font-mono text-[12px] font-medium text-zinc-300">
+                        litespm host detect
+                      </span>
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-emerald-400">
+                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                        4 agents ready
+                      </span>
+                    </div>
+                    <div className="mt-4 space-y-2.5">
+                      {[
+                        { agent: "Claude Code", path: "~/.claude.json", format: "JSON" },
+                        { agent: "Cursor", path: "~/.cursor/mcp.json", format: "JSON" },
+                        { agent: "OpenAI Codex", path: "~/.codex/config.toml", format: "TOML" },
+                        { agent: "Gemini CLI", path: "~/.gemini/settings.json", format: "JSON" },
+                      ].map((row) => (
+                        <div
+                          key={row.agent}
+                          className="flex items-center justify-between gap-3 rounded-xl border border-white/[0.07] bg-white/[0.025] px-3.5 py-2.5"
+                        >
+                          <div className="min-w-0">
+                            <p className="text-[13.5px] font-semibold text-white">{row.agent}</p>
+                            <p className="truncate font-mono text-[11.5px] text-zinc-400">{row.path}</p>
+                          </div>
+                          <div className="flex shrink-0 items-center gap-2">
+                            <span className="rounded border border-white/10 bg-white/5 px-1.5 py-0.5 font-mono text-[10px] text-zinc-400">
+                              {row.format}
+                            </span>
+                            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[11px] font-medium text-emerald-300">
+                              <Check className="h-3 w-3" aria-hidden="true" />
+                              Connected
+                            </span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
                   </div>
-                  <p className="mt-1 text-[12.5px] text-muted-foreground">{task.desc}</p>
-                </NavLink>
-              );
-            })}
-          </div>
-        </div>
-      </section>
+                )}
 
-      {/* ----------------------------- trust strip ----------------------------- */}
-      <section className="border-b border-border/60 bg-muted/20 py-3.5" aria-label="Security and safety guarantees">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 text-[12px] sm:px-6">
-          <NavLink
-            to="/docs/install-flow"
-            className="flex items-center gap-2 text-muted-foreground transition-colors hover:text-brand"
-          >
-            <Eye className="h-4 w-4 text-brand" />
-            <span className="font-medium text-foreground">Preview before write</span>
-            <span className="hidden text-muted-foreground/80 md:inline">— Review the proposed changes</span>
-          </NavLink>
-          <NavLink
-            to="/docs/security"
-            className="flex items-center gap-2 text-muted-foreground transition-colors hover:text-brand"
-          >
-            <ShieldCheck className="h-4 w-4 text-brand" />
-            <span className="font-medium text-foreground">Automatic CAS backup</span>
-            <span className="hidden text-muted-foreground/80 md:inline">— Pre-image digest verification</span>
-          </NavLink>
-          <NavLink
-            to="/docs/install-flow"
-            className="flex items-center gap-2 text-muted-foreground transition-colors hover:text-brand"
-          >
-            <RotateCcw className="h-4 w-4 text-brand" />
-            <span className="font-medium text-foreground">Backup restoration</span>
-            <span className="hidden text-muted-foreground/80 md:inline">— Review conflicts before restoring</span>
-          </NavLink>
-          <NavLink
-            to="/docs/security"
-            className="flex items-center gap-2 text-muted-foreground transition-colors hover:text-brand"
-          >
-            <BadgeCheck className="h-4 w-4 text-brand" />
-            <span className="font-medium text-foreground">SHA256SUMS releases</span>
-            <span className="hidden text-muted-foreground/80 md:inline">— Verified release checksums</span>
-          </NavLink>
-        </div>
-      </section>
+                {showcaseTab === "preview" && (
+                  <div>
+                    <div className="flex items-center justify-between border-b border-white/10 pb-3">
+                      <span className="font-mono text-[12px] text-zinc-300">
+                        ~/.claude.json <span className="text-zinc-500">· diff preview</span>
+                      </span>
+                      <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-emerald-400">
+                        +6 lines · 0 conflicts
+                      </span>
+                    </div>
+                    <pre className="mt-4 overflow-x-auto rounded-xl border border-white/[0.07] bg-[#070b0a] p-4 font-mono text-[12px] leading-relaxed">
+                      <code className="block text-zinc-500">{`  "mcpServers": {`}</code>
+                      <code className="block text-zinc-500">{`    "filesystem": { ... },`}</code>
+                      <code className="block rounded bg-emerald-500/15 px-1 text-emerald-300">{`+   "github": {`}</code>
+                      <code className="block rounded bg-emerald-500/15 px-1 text-emerald-300">{`+     "command": "npx",`}</code>
+                      <code className="block rounded bg-emerald-500/15 px-1 text-emerald-300">{`+     "args": ["-y", "@modelcontextprotocol/server-github"],`}</code>
+                      <code className="block rounded bg-emerald-500/15 px-1 text-emerald-300">{`+     "env": { "GITHUB_TOKEN": "\${GITHUB_TOKEN}" }`}</code>
+                      <code className="block rounded bg-emerald-500/15 px-1 text-emerald-300">{`+   }`}</code>
+                      <code className="block text-zinc-500">{`  }`}</code>
+                    </pre>
+                    <div className="mt-3 flex items-center justify-between text-[12px] text-zinc-400">
+                      <span>Backup will be saved before writing</span>
+                      <span className="font-mono text-emerald-400">Apply changes? [Y/n]</span>
+                    </div>
+                  </div>
+                )}
 
-      {/* ----------------------------- agents marquee ----------------------------- */}
-      <section className="border-b border-border/60 bg-card/40 py-6" aria-label="Supported agents">
-        <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 sm:px-6">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-              / Works with the agents you already use
-            </p>
-            <div className="flex shrink-0 items-center gap-3">
-              <button
-                type="button"
-                aria-pressed={marqueePaused}
-                onClick={() => setMarqueePaused((p) => !p)}
-                className="rounded-md border border-border/70 bg-card px-2 py-0.5 font-mono text-[10.5px] uppercase tracking-wider text-muted-foreground hover:border-brand/40 hover:text-foreground"
-              >
-                {marqueePaused ? "Resume" : "Pause"}
-              </button>
-              <button
-                type="button"
-                onClick={() => navigate("#/agents")}
-                className="group shrink-0 text-left font-mono text-[11.5px] font-semibold uppercase tracking-[0.06em] text-brand hover:underline"
-              >
-                <BracketLabel>All {stats?.hosts ?? facts.hosts} agents</BracketLabel>
-              </button>
-            </div>
-          </div>
-
-          <div className={cn("marquee space-y-2 overflow-hidden", marqueePaused && "marquee-paused")}>
-            <ul className="marquee-track gap-2.5">
-              {[0, 1].map((copy) =>
-                MARQUEE_ROW_1.map((name) => (
-                  <li
-                    key={`r1-${copy}-${name}`}
-                    aria-hidden={copy === 1 ? true : undefined}
-                    className={`${copy === 1 ? "marquee-dup " : ""}inline-flex shrink-0 items-center rounded-lg border border-border/70 bg-card px-2.5 py-1 text-xs text-foreground/90`}
-                  >
-                    <span className="mr-1.5 h-1.5 w-1.5 rounded-full bg-brand/80" />
-                    {name}
-                  </li>
-                )),
-              )}
-            </ul>
-            <ul className="marquee-track-reverse gap-2.5">
-              {[0, 1].map((copy) =>
-                MARQUEE_ROW_2.map((name) => (
-                  <li
-                    key={`r2-${copy}-${name}`}
-                    aria-hidden={copy === 1 ? true : undefined}
-                    className={`${copy === 1 ? "marquee-dup " : ""}inline-flex shrink-0 items-center rounded-lg border border-border/70 bg-card px-2.5 py-1 text-xs text-foreground/90`}
-                  >
-                    <span className="mr-1.5 h-1.5 w-1.5 rounded-full bg-brand/60" />
-                    {name}
-                  </li>
-                )),
-              )}
-            </ul>
-          </div>
-        </div>
-      </section>
-
-      {/* ----------------------------- why litespm ----------------------------- */}
-      <section className="border-b border-border/60 bg-surface/50 py-16 sm:py-20" aria-labelledby="why-title">
-        <div className="mx-auto max-w-6xl px-4 sm:px-6">
-          <div className="max-w-[70ch]">
-            <p className="flex items-center gap-2 font-mono text-[11.5px] font-semibold uppercase tracking-[0.16em] text-brand">
-              <Sparkles className="h-3.5 w-3.5" /> / Why LiteSPM
-            </p>
-            <h2 id="why-title" className="mt-2 text-[clamp(1.9rem,3.8vw,2.7rem)] font-semibold leading-tight tracking-[-0.035em]">
-              Every agent has its own config. <br className="hidden sm:inline" />
-              <span className="text-brand">One workflow across supported agents.</span>
-            </h2>
-            <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">
-              Every agent keeps its own configuration file in its own format, and every server ships its own setup steps. LiteSPM understands supported host formats, prepares the appropriate entry, keeps backups and tracks managed changes.
-            </p>
-          </div>
-
-          <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-            {/* Card 1: /marketplace inside chat */}
-            <div className="rounded-2xl border border-border/70 bg-card p-5 transition-all duration-200 hover:-translate-y-1 hover:border-brand/40 hover:shadow-[0_12px_28px_-10px_rgba(16,185,129,0.12)]">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-soft text-brand font-mono text-[13px] font-bold">
-                /m
+                {showcaseTab === "undo" && (
+                  <div>
+                    <div className="flex items-center justify-between border-b border-white/10 pb-3">
+                      <span className="font-mono text-[12px] text-zinc-300">
+                        litespm restore bak_9f4c2a
+                      </span>
+                      <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-emerald-400">
+                        Verified SHA-256
+                      </span>
+                    </div>
+                    <div className="mt-4 space-y-2.5">
+                      <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3.5">
+                        <div className="flex items-center justify-between">
+                          <span className="font-mono text-[12px] font-semibold text-emerald-300">
+                            bak_9f4c2a · Restored
+                          </span>
+                          <span className="font-mono text-[11px] text-emerald-300/80">Just now</span>
+                        </div>
+                        <p className="mt-1 text-[12.5px] text-zinc-300">
+                          Reverted <code className="font-mono text-white">~/.claude.json</code> and{" "}
+                          <code className="font-mono text-white">~/.codex/config.toml</code> byte-for-byte with comments intact.
+                        </p>
+                      </div>
+                      <div className="rounded-xl border border-white/[0.07] bg-white/[0.025] p-3.5">
+                        <div className="flex items-center justify-between">
+                          <span className="font-mono text-[12px] text-zinc-300">
+                            bak_8e1b04 · Before GitHub MCP
+                          </span>
+                          <span className="font-mono text-[11px] text-zinc-500">2h ago</span>
+                        </div>
+                        <p className="mt-1 text-[12px] text-zinc-400">
+                          2 files snapshotted · ready to restore anytime
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
-              <h3 className="mt-4 text-[16px] font-semibold tracking-tight">Cross-agent</h3>
-              <p className="mt-2 text-[13px] leading-relaxed text-muted-foreground">
-                <code className="rounded bg-muted/60 px-1.5 py-0.5 font-mono text-brand text-[12px]">litespm setup</code> connects supported agents. Selected hosts offer marketplace integrations; see the compatibility matrix. Or run <code className="rounded bg-muted/60 px-1.5 py-0.5 font-mono text-brand text-[12px]">litespm marketplace</code> in any terminal.
-              </p>
-            </div>
-
-            {/* Card 2: Install Once & Forget */}
-            <div className="rounded-2xl border border-border/70 bg-card p-5 transition-all duration-200 hover:-translate-y-1 hover:border-brand/40 hover:shadow-[0_12px_28px_-10px_rgba(16,185,129,0.12)]">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-soft text-brand">
-                <CheckCircle2 className="h-5 w-5" />
-              </div>
-              <h3 className="mt-4 text-[16px] font-semibold tracking-tight">Reviewable</h3>
-              <p className="mt-2 text-[13px] leading-relaxed text-muted-foreground">
-                <code className="rounded bg-muted/60 px-1.5 py-0.5 font-mono text-brand text-[12px]">npm install -g litespm</code>, then use the wizard to choose targets. Preview an installation plan with --dry-run before applying changes.
-              </p>
-            </div>
-
-            {/* Card 3: Auto-Backup & Undo */}
-            <div className="rounded-2xl border border-border/70 bg-card p-5 transition-all duration-200 hover:-translate-y-1 hover:border-brand/40 hover:shadow-[0_12px_28px_-10px_rgba(16,185,129,0.12)]">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-soft text-brand">
-                <ShieldCheck className="h-5 w-5" />
-              </div>
-              <h3 className="mt-4 text-[16px] font-semibold tracking-tight">Reversible</h3>
-              <p className="mt-2 text-[13px] leading-relaxed text-muted-foreground">
-                LiteSPM backs up your agent&apos;s configuration before writing any change. To roll back, <code className="rounded bg-muted/60 px-1 py-0.5 font-mono text-brand text-[11.5px]">litespm restore &lt;id&gt;</code> restores an eligible backup. Use install remove for managed removal; inspect conflict warnings.
-              </p>
-            </div>
-
-            {/* Card 4: Built for Everyone */}
-            <div className="rounded-2xl border border-border/70 bg-card p-5 transition-all duration-200 hover:-translate-y-1 hover:border-brand/40 hover:shadow-[0_12px_28px_-10px_rgba(16,185,129,0.12)]">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-soft text-brand">
-                <Terminal className="h-5 w-5" />
-              </div>
-              <h3 className="mt-4 text-[16px] font-semibold tracking-tight">Local-first</h3>
-              <p className="mt-2 text-[13px] leading-relaxed text-muted-foreground">
-                Manage capabilities on your machine. Run <code className="rounded bg-muted/60 px-1.5 py-0.5 font-mono text-brand text-[12px]">litespm</code> for the interactive wizard. Scripting it? Use flags such as <code className="font-mono text-[11.5px]">--agent</code> and <code className="font-mono text-[11.5px]">--scope</code>.
-              </p>
-            </div>
-          </div>
+            </motion.div>
+          </AnimatePresence>
         </div>
       </section>
 
-      <section className="border-b border-border/60 py-14" aria-labelledby="workflow-example-title">
-        <div className="mx-auto grid max-w-6xl items-center gap-8 px-4 sm:px-6 lg:grid-cols-2">
-          <div>
-            <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-brand">/ Practical example</p>
-            <h2 id="workflow-example-title" className="mt-2 text-3xl font-semibold tracking-tight">One package. Two agents. One plan.</h2>
-            <p className="mt-3 text-sm leading-relaxed text-muted-foreground">Use Claude Code and Codex? Choose both compatible hosts, preview the GitHub MCP server install, review its credentials and approve the changes. Remove managed entries when you no longer need them.</p>
-            <div className="mt-5"><InstallBar label="Preview" command="litespm install mcp:builtin:mcp-registry:io.github.github-github-mcp-server --agent claude-code --agent codex --dry-run" /></div>
-            <p className="mt-3 text-xs text-muted-foreground">Requires connected hosts and a synced catalog. Authentication is publisher-specific.</p>
-          </div>
-          <figure className="overflow-hidden rounded-2xl border border-border/70 bg-card">
-            <picture>
-              <source media="(prefers-reduced-motion: reduce)" srcSet="/demo/litespm-workflow.png" />
-              <img src="/demo/litespm-workflow.gif" alt="Illustrated workflow: discover a package, choose hosts, preview changes, approve and remove managed entries." width={960} height={480} loading="lazy" className="h-auto w-full" />
-            </picture>
-            <figcaption className="p-3 text-xs text-muted-foreground">Illustrated workflow; not a live terminal recording.</figcaption>
-          </figure>
-        </div>
-      </section>
-
-      {/* ------------------------ in-agent marketplace ------------------------ */}
-      <section className="border-b border-border/60 bg-surface/40 py-14" aria-labelledby="inagent-title">
-        <div className="mx-auto grid max-w-6xl gap-8 px-4 sm:px-6 lg:grid-cols-[1fr_1.1fr] lg:items-center">
-          <div>
-            <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-brand">
-              / Without leaving your agent
-            </p>
-            <h2 id="inagent-title" className="mt-1.5 text-[clamp(1.6rem,3vw,2.2rem)] font-semibold leading-tight tracking-[-0.03em]">
-              The marketplace, one command away
-            </h2>
-            <p className="mt-3 max-w-[56ch] text-[14px] leading-relaxed text-muted-foreground">
-              <code className="rounded bg-muted/60 px-1.5 py-0.5 font-mono text-[12px] text-brand">litespm setup</code>{" "}
-              connects a supported agent and adds an in-agent command where implemented. Where the agent can
-              draw a view you get an interactive popup that spends no model turn; some other integrations provide
-              a prompt command and the agent&apos;s own model drives LiteSPM. It never approves an
-              install for you.
-            </p>
-            <div className="mt-5 flex flex-wrap gap-2">
-              <Button asChild variant="outline" className="group rounded-xl font-mono text-[12px] uppercase tracking-[0.06em]">
-                <NavLink to="/docs/in-agent-marketplace">
-                  <BracketLabel>How it works</BracketLabel>
-                </NavLink>
-              </Button>
-              <Button asChild variant="ghost" className="group rounded-xl text-brand hover:text-brand">
-                <NavLink to="/docs/agent-compatibility">
-                  Agent compatibility <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
-                </NavLink>
-              </Button>
-            </div>
-            <p className="mt-3 text-[11.5px] text-muted-foreground">
-              Ships in v0.6.1 (currently in the repository; npm serves v{facts.npmVersion}).
-            </p>
-          </div>
-          <ul className="grid gap-2 sm:grid-cols-2" aria-label="Agents with an interactive popup">
-            {IN_AGENT.filter((e) => e.kind === "popup").map((e) => (
-              <li key={e.agent} className="rounded-xl border border-border/70 bg-card p-3.5">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[13.5px] font-semibold">{e.agent}</span>
-                  <span className="rounded-full border border-brand/30 bg-brand-soft px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-brand">
-                    Popup
-                  </span>
-                </div>
-                <p className="mt-1.5 font-mono text-[11.5px] text-foreground/90">{e.invoke}</p>
-              </li>
-            ))}
-            <li className="rounded-xl border border-dashed border-border/70 bg-card/50 p-3.5 text-[12.5px] text-muted-foreground">
-              + prompt commands for Gemini CLI, Qwen Code, Kiro CLI, Cursor, Codex, Cline and more.
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      {/* --------------------------- explore (tabs) --------------------------- */}
+      {/* --------------------------- Band 3: Live Catalog Preview --------------------------- */}
       <section className="mx-auto w-full max-w-6xl px-4 py-14 sm:px-6" aria-labelledby="explore-title">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
@@ -853,8 +866,7 @@ export function HomeView() {
               Explore the catalog
             </h2>
             <p className="mt-1 max-w-[64ch] text-[13px] text-muted-foreground">
-              Pick a view: a transparent score, a task, a curated bundle, or what people open on
-              this deployment or labeled upstream metrics. Explore each listing to see its installation options.
+              Browse top verified MCP servers and skills, filter by task, pick a starter bundle, or see what developers are installing right now.
             </p>
           </div>
           <Button variant="outline" className="group rounded-xl font-mono text-[12px] uppercase tracking-[0.06em]" onClick={() => navigate(exploreHash({ installable: "1" }))}>
@@ -883,16 +895,29 @@ export function HomeView() {
             <div>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="flex items-center gap-2 text-[12px] text-muted-foreground">
-                  <Trophy className="h-3.5 w-3.5 text-brand" /> Ranked by the LiteSPM score
-                  <RankExplainer />
+                  <Trophy className="h-3.5 w-3.5 text-brand" /> Popular installable MCP servers and agent skills
                 </p>
                 <button type="button" onClick={() => navigate(exploreHash({ sort: "rank", installable: "1" }))} className="inline-flex items-center gap-1 text-[12.5px] font-medium text-brand hover:underline">
-                  Full ranking <ArrowRight className="h-3.5 w-3.5" />
+                  Browse full catalog <ArrowRight className="h-3.5 w-3.5" />
                 </button>
               </div>
-              <div className="mt-4 grid gap-6 lg:grid-cols-2">
-                <TopRail title="Top MCP servers" href={exploreHash({ sort: "rank", kind: "mcp", installable: "1" })} items={topMcp} error={listsError} onRetry={loadHomeData} />
-                <TopRail title="Top agent skills" href={exploreHash({ sort: "rank", kind: "skill", installable: "1" })} items={topSkills} error={listsError} onRetry={loadHomeData} />
+              <div className="mt-5 space-y-10">
+                <TopRail
+                  title="Top MCP Servers"
+                  viewAllLabel="Browse all MCP servers"
+                  href={exploreHash({ sort: "stars", kind: "mcp", installable: "1" })}
+                  items={topMcp}
+                  error={listsError}
+                  onRetry={loadHomeData}
+                />
+                <TopRail
+                  title="Top Agent Skills"
+                  viewAllLabel="Browse all skills"
+                  href={exploreHash({ sort: "stars", kind: "skill", installable: "1" })}
+                  items={topSkills}
+                  error={listsError}
+                  onRetry={loadHomeData}
+                />
               </div>
             </div>
           )}
@@ -1024,231 +1049,170 @@ export function HomeView() {
         </div>
       </section>
 
-      {/* ------------------------------ steps ------------------------------ */}
-      <section className="mx-auto w-full max-w-6xl px-4 py-14 sm:px-6" aria-labelledby="how-title">
-        <SectionHeading
-          eyebrow="How it works"
-          title={<span id="how-title">Plan. Preview. Approve. Undo.</span>}
-          description="Inspect a plan, approve agent-originated installs, and keep a record of managed configuration changes."
-        />
-        <div className="mt-8 grid gap-4 md:grid-cols-3">
-          {steps.map((step, i) => (
-            <div
-              key={step.title}
-              className="group rounded-2xl border border-border/70 bg-card p-5 transition-colors hover:border-brand/40"
-            >
-              <div className="flex items-center justify-between">
-                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-soft text-brand">
-                  <step.icon className="h-5 w-5" />
-                </span>
-                <span className="font-mono text-[11px] font-semibold text-muted-foreground">
-                  0{i + 1}
-                </span>
-              </div>
-              <h3 className="mt-4 text-[16px] font-semibold tracking-tight">{step.title}</h3>
-              <p className="mt-1.5 text-[13px] leading-relaxed text-muted-foreground">{step.body}</p>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* -------- why litespm: hosts, safety, faq in one accordion -------- */}
-      <section className="border-t border-border/60 bg-card/25 py-14 sm:py-16" aria-labelledby="why-more-title">
-        <div className="mx-auto max-w-4xl px-4 sm:px-6">
-          <p className="text-center text-[11px] font-semibold uppercase tracking-[0.14em] text-brand">Why LiteSPM</p>
-          <h2 id="why-more-title" className="mt-2 text-center text-[clamp(1.6rem,3vw,2.1rem)] font-semibold tracking-[-0.03em]">
-            More to know
-          </h2>
-          <div className="mt-8 space-y-3">
-            <details
-              className="group rounded-2xl border border-border/70 bg-card p-5 transition-all hover:border-brand/35"
-              onToggle={(e) => {
-                const isOpen = e.currentTarget.open;
-                setOpenAccordions((prev) => ({ ...prev, hosts: isOpen }));
-              }}
-            >
-              <summary
-                aria-expanded={Boolean(openAccordions.hosts)}
-                className="flex cursor-pointer items-center justify-between gap-4 font-semibold text-[14.5px] [&::-webkit-details-marker]:hidden"
-              >
-                <span>{stats?.hosts ?? facts.hosts} hosts. One command.</span>
-                <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
-              </summary>
-              <div className="faq-answer">
-                <div className="pt-3">
-                  <p className="text-[13px] leading-relaxed text-muted-foreground">Supported host adapters share a management workflow. Pick yours to see the exact config file LiteSPM writes.</p>
-                  <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                    {[
-                      { name: "Cursor", id: "cursor" },
-                      { name: "GitHub Copilot", id: "github-copilot" },
-                      { name: "Cline", id: "cline" },
-                      { name: "Claude Code", id: "claude-code" },
-                      { name: "OpenAI Codex", id: "codex" },
-                      { name: "Gemini CLI", id: "gemini-cli" },
-                    ].map((agent) => (
-                      <button
-                        key={agent.id}
-                        type="button"
-                        aria-label={`Configure ${agent.name} with command host setup ${agent.id}`}
-                        onClick={() => navigate(`#/agent/${agent.id}`)}
-                        className="flex items-center justify-between rounded-xl border border-border/70 px-3.5 py-2.5 text-left text-[13px] font-medium transition-colors hover:border-brand/40"
-                      >
-                        {agent.name}
-                        <code className="font-mono text-[10.5px] text-brand/80">host setup {agent.id}</code>
-                      </button>
-                    ))}
-                  </div>
-                  <button
-                    type="button"
-                    aria-label={`Browse all ${stats?.hosts ?? facts.hosts} supported agent hosts`}
-                    onClick={() => navigate("#/agents")}
-                    className="mt-4 inline-flex items-center gap-1 text-[12.5px] font-medium text-brand hover:underline"
-                  >
-                    Browse all {stats?.hosts ?? facts.hosts} agents <ArrowRight className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              </div>
-            </details>
-
-            <details
-              className="group rounded-2xl border border-border/70 bg-card p-5 transition-all hover:border-brand/35"
-              onToggle={(e) => {
-                const isOpen = e.currentTarget.open;
-                setOpenAccordions((prev) => ({ ...prev, keys: isOpen }));
-              }}
-            >
-              <summary
-                aria-expanded={Boolean(openAccordions.keys)}
-                className="flex cursor-pointer items-center justify-between gap-4 font-semibold text-[14.5px] [&::-webkit-details-marker]:hidden"
-              >
-                <span>Your machine, your keys.</span>
-                <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
-              </summary>
-              <div className="faq-answer">
-                <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                  {[
-                    { icon: ShieldCheck, title: "No account, no proxy", body: "Tokens stay in the OS vault or as environment references. The CLI keeps managed credentials local; network services have separate data flows." },
-                    { icon: RotateCcw, title: "Byte-exact restore", body: "Restore an eligible recorded backup; review conflicts and later edits before proceeding." },
-                    { icon: Bookmark, title: "Ledger ownership", body: "install remove strips only the nodes LiteSPM wrote. Your edits stay." },
-                    { icon: BadgeCheck, title: "Stated provenance", body: "Installable means the listing has supported install metadata, not an independent security audit." },
-                  ].map((item) => (
-                    <div key={item.title} className="rounded-xl border border-border/60 p-3.5">
-                      <item.icon className="h-4 w-4 text-brand" />
-                      <p className="mt-2 text-[13px] font-semibold">{item.title}</p>
-                      <p className="mt-1 text-[12.5px] leading-relaxed text-muted-foreground">{item.body}</p>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </details>
-
-            <details
-              className="group rounded-2xl border border-border/70 bg-card p-5 transition-all hover:border-brand/35"
-              onToggle={(e) => {
-                const isOpen = e.currentTarget.open;
-                setOpenAccordions((prev) => ({ ...prev, faq: isOpen }));
-              }}
-            >
-              <summary
-                aria-expanded={Boolean(openAccordions.faq)}
-                className="flex cursor-pointer items-center justify-between gap-4 font-semibold text-[14.5px] [&::-webkit-details-marker]:hidden"
-              >
-                <span>Common questions</span>
-                <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
-              </summary>
-              <div className="faq-answer">
-                <div className="mt-3 space-y-3">
-                  {[
-                    { q: "What do MCP servers and agent skills add?", a: "MCP servers connect external tools and APIs (like GitHub, databases, or browsers) to your agent; skills add portable SKILL.md workflows and prompt instructions." },
-                    { q: "Which AI apps work with LiteSPM?", a: `${facts.hosts} MCP host adapters (${facts.remoteHosts} remote-capable) and ${facts.skillTargets} skill targets, including Claude Code, Cursor, OpenAI Codex, OpenCode, Cline, Gemini CLI, and Pi.` },
-                    { q: "When is a terminal or account needed?", a: "LiteSPM itself requires no account. Local CLI setup runs in a terminal (npm, curl, or PowerShell), and individual third-party MCP servers may require their own API token (e.g. GITHUB_TOKEN)." },
-                    { q: "What files change and how do installs protect my config?", a: "LiteSPM edits only the selected host's documented config file via byte-offset JSON/JSONC or TOML splicing, preserving comments and saving a SHA-256 backup beforehand. Use --dry-run to inspect first." },
-                    { q: "How do I verify activation, remove, or restore?", a: "Restart or reload your agent and run its tool check (e.g. /mcp). Remove tracked entries with litespm install remove <installId>. LiteSPM can restore a saved configuration when a backup exists and the current file passes the conflict check." },
-                  ].map((item) => (
-                    <div key={item.q} className="rounded-xl border border-border/60 px-3.5 py-3">
-                      <p className="text-[13px] font-semibold">{item.q}</p>
-                      <p className="mt-1 text-[12.5px] leading-relaxed text-muted-foreground">{item.a}</p>
-                    </div>
-                  ))}
-                  <button
-                    type="button"
-                    aria-label="View all documentation and troubleshooting guides"
-                    onClick={() => navigate("#/docs/troubleshooting")}
-                    className="inline-flex items-center gap-1 text-[12.5px] font-medium text-brand hover:underline"
-                  >
-                    All docs and troubleshooting <ArrowRight className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              </div>
-            </details>
-          </div>
-        </div>
-      </section>
-
-      {/* ---------------------------- comparison table -------------------------- */}
-      <section className="border-t border-border/60 bg-muted/10" aria-labelledby="compare-title">
-        <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
-          <div className="max-w-[64ch]">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-brand">How LiteSPM compares</p>
-            <h2 id="compare-title" className="mt-1 text-[24px] font-semibold tracking-tight sm:text-[28px]">
-              Built for config safety, not just discovery.
+      {/* ----------------------- Band 4: Visual Comparison Matrix ----------------------- */}
+      <section className="border-t border-border/60 bg-muted/15 py-16" aria-labelledby="compare-title">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6">
+          <div className="max-w-[60ch]">
+            <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-brand">
+              / Why switch
+            </p>
+            <h2 id="compare-title" className="mt-1.5 text-[clamp(1.65rem,3vw,2.25rem)] font-semibold tracking-tight">
+              Everything you need. Zero config headaches.
             </h2>
           </div>
-          <div className="mt-6 overflow-x-auto rounded-2xl border border-border/70 bg-card">
-            <table className="w-full min-w-[640px] border-collapse text-left text-[13px]">
+
+          <div className="mt-8 overflow-x-auto rounded-2xl border border-border/70 bg-card shadow-sm">
+            <table className="w-full min-w-[640px] border-collapse text-left text-[13.5px]">
               <thead>
-                <tr className="border-b border-border/70 bg-muted/30 text-[11.5px] font-semibold uppercase tracking-wider text-muted-foreground">
-                  <th className="px-4 py-3">Capability</th>
-                  <th className="px-4 py-3 text-brand">LiteSPM</th>
-                  <th className="px-4 py-3">Manual JSON / TOML</th>
-                  <th className="px-4 py-3">npx skills</th>
-                  <th className="px-4 py-3">Docker MCP</th>
+                <tr className="border-b border-border/70 bg-muted/35 text-[11.5px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  <th className="px-5 py-3.5">What you actually want</th>
+                  <th className="bg-brand-soft/60 px-5 py-3.5 text-center text-brand">LiteSPM</th>
+                  <th className="px-5 py-3.5 text-center">Manual copy-paste</th>
+                  <th className="px-5 py-3.5 text-center">npx skills</th>
+                  <th className="px-5 py-3.5 text-center">MCP Directories</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/50">
-                {[
-                  ["MCP servers + Skills + Plugins", "Unified (52 hosts / 81 skill targets)", "Manual per-host edits", "Skills only", "MCP containers only"],
-                  ["Pre-write diff & approval gate", "Always previews diff before write", "None", "Minimal prompt", "Container runtime"],
-                  ["Byte-exact SHA-256 rollback", "litespm restore <id> (preserves comments)", "Manual undo", "No config rollback", "N/A"],
-                  ["Agent-to-agent config porting", "litespm copy --from A --to B (strips secrets)", "Copy-paste & reformat", "No MCP config port", "N/A"],
-                  ["Reproducible lockfile & SBOM", "litespm lock --check & CycloneDX/SPDX", "None", "Partial lock", "Image digests only"],
+                {(
                   [
-                    "Zero-runtime overhead",
-                    <span key="zero-rt">
-                      Native CLI + <TermHint term="stdio" hint="Local process pipe — no Docker container or background daemon required" /> bridge (no Docker)
-                    </span>,
-                    "Zero overhead",
-                    "Node.js required",
-                    "Requires Docker Desktop",
-                  ],
-                ].map(([cap, litespmCol, manualCol, npxCol, dockerCol], idx) => (
-                  <tr key={typeof cap === "string" ? cap : idx} className="hover:bg-muted/20">
-                    <td className="px-4 py-3 font-medium text-foreground">{cap}</td>
-                    <td className="px-4 py-3 font-medium text-brand">{litespmCol}</td>
-                    <td className="px-4 py-3 text-muted-foreground">{manualCol}</td>
-                    <td className="px-4 py-3 text-muted-foreground">{npxCol}</td>
-                    <td className="px-4 py-3 text-muted-foreground">{dockerCol}</td>
-                  </tr>
-                ))}
+                    {
+                      feature: "MCP servers + Skills + Plugins in one place",
+                      litespm: "check",
+                      manual: "none",
+                      npx: "Skills only",
+                      dirs: "Discovery only",
+                    },
+                    {
+                      feature: "Works across 50+ AI agents automatically",
+                      litespm: "check",
+                      manual: "none",
+                      npx: "Skills only",
+                      dirs: "none",
+                    },
+                    {
+                      feature: "Preview exact changes before touching files",
+                      litespm: "check",
+                      manual: "none",
+                      npx: "none",
+                      dirs: "none",
+                    },
+                    {
+                      feature: "Automatic backup & 1-command undo",
+                      litespm: "check",
+                      manual: "none",
+                      npx: "none",
+                      dirs: "none",
+                    },
+                    {
+                      feature: "Free, open-source, runs locally (no account)",
+                      litespm: "check",
+                      manual: "check",
+                      npx: "check",
+                      dirs: "Account / SaaS",
+                    },
+                  ] as const
+                ).map((row) => {
+                  const renderCell = (val: string, highlight = false) => {
+                    if (val === "check") {
+                      return (
+                        <span
+                          className={cn(
+                            "inline-flex h-6 w-6 items-center justify-center rounded-full",
+                            highlight
+                              ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
+                              : "bg-muted text-foreground/80",
+                          )}
+                          aria-label="Yes"
+                        >
+                          <Check className="h-3.5 w-3.5 stroke-[2.5]" aria-hidden="true" />
+                        </span>
+                      );
+                    }
+                    if (val === "none") {
+                      return (
+                        <span className="inline-flex items-center justify-center text-muted-foreground/45" aria-label="No">
+                          <Minus className="h-4 w-4" aria-hidden="true" />
+                        </span>
+                      );
+                    }
+                    return (
+                      <span className="inline-flex items-center rounded-full border border-border/70 bg-muted/40 px-2.5 py-0.5 text-[11.5px] font-medium text-muted-foreground">
+                        {val}
+                      </span>
+                    );
+                  };
+
+                  return (
+                    <tr key={row.feature} className="transition-colors hover:bg-muted/20">
+                      <td className="px-5 py-3.5 font-medium text-foreground">{row.feature}</td>
+                      <td className="bg-brand-soft/30 px-5 py-3.5 text-center">
+                        {renderCell(row.litespm, true)}
+                      </td>
+                      <td className="px-5 py-3.5 text-center">{renderCell(row.manual)}</td>
+                      <td className="px-5 py-3.5 text-center">{renderCell(row.npx)}</td>
+                      <td className="px-5 py-3.5 text-center">{renderCell(row.dirs)}</td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
         </div>
       </section>
 
+      {/* --------------------- Band 5: Supported Agents Strip --------------------- */}
+      <section className="border-t border-border/60 py-16" aria-labelledby="agents-strip-title">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-brand">
+                / Universal compatibility
+              </p>
+              <h2 id="agents-strip-title" className="mt-1.5 text-[clamp(1.6rem,3vw,2.15rem)] font-semibold tracking-tight">
+                Works with the AI agents you already use.
+              </h2>
+            </div>
+            <button
+              type="button"
+              onClick={() => navigate("#/agents")}
+              className="inline-flex items-center gap-1.5 text-[13.5px] font-semibold text-brand hover:underline"
+            >
+              View all {stats?.hosts ?? facts.hosts} agents <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+
+          <div className="mt-7 grid grid-cols-2 gap-2.5 sm:grid-cols-4 lg:grid-cols-4">
+            {TOP_AGENTS.map((agent) => (
+              <button
+                key={agent.id}
+                type="button"
+                onClick={() => navigate(`#/agent/${agent.id}`)}
+                className="group flex items-center justify-between gap-2 rounded-xl border border-border/70 bg-card px-4 py-3 text-left transition-all hover:border-brand/45 hover:bg-brand-soft/30"
+              >
+                <span className="truncate text-[13.5px] font-medium text-foreground/90 group-hover:text-brand">
+                  {agent.name}
+                </span>
+                <span className="shrink-0 rounded-md bg-muted/60 px-1.5 py-0.5 font-mono text-[10px] font-medium text-muted-foreground">
+                  {agent.tag}
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+      </section>
+
       {/* ------------------------------ bottom CTA ------------------------------ */}
-      <section className="border-t border-border/60">
+      <section className="border-t border-border/60 bg-muted/15">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-6 px-4 py-12 sm:px-6">
           <div>
-            <p className="text-[11.5px] font-semibold uppercase tracking-[0.14em] text-brand">
-              Ready when you are
+            <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-brand">
+              / Ready in 10 seconds
             </p>
             <h2 className="mt-1.5 text-[24px] font-semibold tracking-tight sm:text-[27px]">
-              Point your agent at the whole catalog.
+              Give every AI agent superpowers.
             </h2>
-            <p className="mt-1.5 max-w-[54ch] text-[13.5px] text-muted-foreground">
-              Install LiteSPM once and <span className="font-mono text-[12.5px]">/litespm-marketplace</span>{" "}
-              inside a connected agent reaches the same catalog through the bridge.
+            <p className="mt-1.5 max-w-[52ch] text-[13.5px] text-muted-foreground">
+              Install the CLI once, pick your tools from {counts ? `${formatCompact(counts.all)}+` : "68,000+"} verified listings, and roll back anytime.
             </p>
           </div>
           <div className="flex flex-col gap-3">
@@ -1276,15 +1240,17 @@ export function HomeView() {
   );
 }
 
-/** One ranked rail — competitor-style ranked list, but with real per-listing scores. */
+/** 3-column MCP Market-style card grid sorted by real GitHub stars. */
 function TopRail({
   title,
+  viewAllLabel = "Browse all",
   href,
   items,
   error,
   onRetry,
 }: {
   title: string;
+  viewAllLabel?: string;
   href: string;
   items: CatalogHit[];
   error?: boolean;
@@ -1296,8 +1262,8 @@ function TopRail({
     if (error) {
       return (
         <div className="flex flex-col items-start justify-between gap-3 rounded-2xl border border-border/60 bg-card p-6">
-          <h3 className="text-[14.5px] font-semibold tracking-tight">{title}</h3>
-          <p className="text-[13px] text-muted-foreground">Could not load this ranking.</p>
+          <h3 className="text-[18px] font-semibold tracking-tight">{title}</h3>
+          <p className="text-[13px] text-muted-foreground">Could not load this list.</p>
           {onRetry && (
             <button type="button" onClick={onRetry} className="text-[12.5px] font-medium text-brand hover:underline">
               Try again
@@ -1307,11 +1273,14 @@ function TopRail({
       );
     }
     return (
-      <div className="rounded-2xl border border-border/60 p-6">
-        <div className="h-5 w-40 animate-pulse rounded bg-muted/40" />
-        <div className="mt-4 space-y-2.5">
+      <div>
+        <div className="mb-4 flex items-center justify-between">
+          <div className="h-6 w-48 animate-pulse rounded bg-muted/40" />
+          <div className="h-8 w-40 animate-pulse rounded-full bg-muted/30" />
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {Array.from({ length: 6 }).map((_, i) => (
-            <div key={i} className="h-10 animate-pulse rounded-lg bg-muted/30" />
+            <div key={i} className="h-36 animate-pulse rounded-2xl border border-border/60 bg-muted/25" />
           ))}
         </div>
       </div>
@@ -1319,41 +1288,100 @@ function TopRail({
   }
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-border/70 bg-card shadow-sm">
-      <div className="flex items-center justify-between gap-2 border-b border-border/60 px-4 py-3">
-        <h3 className="text-[14.5px] font-semibold tracking-tight">{title}</h3>
+    <div>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <h3 className="text-[20px] font-semibold tracking-tight text-foreground sm:text-[22px]">{title}</h3>
         <button
           type="button"
           onClick={() => navigate(href)}
-          className="inline-flex items-center gap-1 text-[12px] font-medium text-brand hover:underline"
+          className="inline-flex items-center gap-1.5 rounded-full border border-border/80 bg-card px-4 py-1.5 text-[12.5px] font-medium text-foreground/85 transition-colors hover:border-brand/50 hover:bg-brand-soft/40 hover:text-brand"
         >
-          View top 100 <ChevronRight className="h-3.5 w-3.5" />
+          {viewAllLabel} <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
         </button>
       </div>
-      <ol className="divide-y divide-border/52">
-        {items.map((hit, i) => (
-          <li key={hit.id}>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {items.map((hit) => {
+          const name = displayPackageName(hit.name);
+          const initial = (name.replace(/^[^a-zA-Z0-9]+/, "").charAt(0) || "L").toUpperCase();
+          const categoryLabel = hit.goal ? (GOAL_LABELS[hit.goal] ?? hit.category) : hit.category;
+          const shortCategory = (categoryLabel.split("&")[0]?.trim() || hit.category || "Tools").toUpperCase();
+          return (
             <button
+              key={hit.id}
               type="button"
               onClick={() => navigate(`#/package/${encodeURIComponent(hit.linkKey)}`)}
-              className="group flex w-full items-center gap-3 px-4 py-2.5 text-left transition-colors hover:bg-brand-soft/40"
+              className="group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-border/75 bg-card p-5 pt-6 text-left shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-all duration-150 hover:-translate-y-0.5 hover:border-brand/45 hover:shadow-[0_12px_28px_-14px_rgba(16,185,129,0.28)]"
             >
-              <span className="w-6 shrink-0 text-center font-mono text-[12px] font-semibold text-muted-foreground">
-                {String(i + 1).padStart(2, "0")}
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-[13.5px] font-semibold tracking-tight group-hover:text-brand">
-                  {displayPackageName(hit.name)}
-                </span>
-                <span className="block truncate text-[11px] text-muted-foreground">
-                  {hit.publisher.name} · {hit.goal ? (GOAL_LABELS[hit.goal] ?? hit.category) : hit.category}
-                </span>
-              </span>
-              <RankBadge score={hit.rankScore} size="sm" className="shrink-0" />
+              {/* Subtle double-dotted top edge inspired by MCP Market */}
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-3 top-2 h-[5px] border-y border-dotted border-border/75"
+              />
+
+              <div>
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <span
+                      aria-hidden="true"
+                      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-foreground/90 font-mono text-[12px] font-bold text-background"
+                    >
+                      {initial}
+                    </span>
+                    <span className="truncate text-[15px] font-semibold tracking-tight text-foreground group-hover:text-brand">
+                      {name}
+                    </span>
+                    {hit.publisher.verified && (
+                      <BadgeCheck
+                        className="h-4 w-4 shrink-0 text-brand"
+                        aria-label={`Verified publisher: ${hit.publisher.name}`}
+                      />
+                    )}
+                  </div>
+                  <ArrowUpRight
+                    className="h-4 w-4 shrink-0 text-muted-foreground/60 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-brand"
+                    aria-hidden="true"
+                  />
+                </div>
+
+                <p className="mt-2.5 line-clamp-2 text-[13px] leading-relaxed text-muted-foreground">
+                  {hit.summary || `${hit.publisher.name} · ${categoryLabel}`}
+                </p>
+              </div>
+
+              <div className="mt-4 flex items-center justify-between gap-2 pt-1">
+                <div className="flex min-w-0 items-center gap-1.5">
+                  <span className="truncate rounded-full border border-border/80 bg-muted/30 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">
+                    {shortCategory}
+                  </span>
+                  {hit.installable && (
+                    <span
+                      className="inline-flex shrink-0 items-center gap-1 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-400"
+                      title="Installable with one command"
+                    >
+                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
+                      Installable
+                    </span>
+                  )}
+                </div>
+
+                {hit.stars != null && hit.stars > 0 ? (
+                  <span
+                    className="inline-flex shrink-0 items-center gap-1 font-mono text-[12px] font-medium text-foreground/80"
+                    title={`${formatFull(hit.stars)} GitHub stars`}
+                  >
+                    <Star className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+                    {formatCompact(hit.stars)}
+                  </span>
+                ) : (
+                  <span className="shrink-0 truncate text-[11px] text-muted-foreground">
+                    {hit.publisher.name}
+                  </span>
+                )}
+              </div>
             </button>
-          </li>
-        ))}
-      </ol>
+          );
+        })}
+      </div>
     </div>
   );
 }

@@ -3,7 +3,7 @@
  * catch-all page) import this to render the right view on the first byte.
  */
 
-export type SortKey = "relevance" | "rank" | "name" | "kind" | "publisher";
+export type SortKey = "relevance" | "stars" | "rank" | "name" | "kind" | "publisher";
 
 export interface ExploreQuery {
   q?: string;

@@ -20,7 +20,6 @@ import (
 	"archive/zip"
 	"compress/gzip"
 	"context"
-	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -30,6 +29,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/sarv-projects/litespm/internal/egress"
 )
 
 const (
@@ -46,21 +47,13 @@ const (
 )
 
 // downloadHTTPClient performs direct downloads. It is a package variable so
-// tests can point it at a TLS test server. The redirect policy keeps the
-// https-only rule across hops: a plaintext redirect is the one way a download
-// would leave it.
-var downloadHTTPClient = &http.Client{
-	Timeout: 30 * time.Second,
-	CheckRedirect: func(req *http.Request, via []*http.Request) error {
-		if len(via) >= 10 {
-			return errors.New("stopped after 10 redirects")
-		}
-		if req.URL.Scheme != "https" {
-			return fmt.Errorf("refusing redirect to non-https URL %s", req.URL)
-		}
-		return nil
-	},
-}
+// tests can point it at a TLS test server. It is SSRF-guarded via
+// internal/egress (https-only, no private/link-local/metadata/CGNAT IPs,
+// proxy disabled, redirect hops re-checked).
+var downloadHTTPClient = egress.NewClient(egress.Policy{
+	MaxRedirects: 10,
+	Timeout:      30 * time.Second,
+})
 
 type downloadLimits struct {
 	downloadMaxBytes int64

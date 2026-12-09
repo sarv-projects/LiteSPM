@@ -687,10 +687,10 @@ export function CatalogBrowser({ query, tab }: { query: ExploreQuery; tab: Marke
               </div>
               <div className="mt-5 flex flex-wrap items-center justify-center gap-1.5">
                 {[
-                  { label: "Developer & Code", goal: "developer" },
-                  { label: "Browser & Web", goal: "browser" },
-                  { label: "Data & DBs", goal: "database" },
-                  { label: "Documents", goal: "documents" },
+                  { label: "Coding & Dev", goal: "coding" },
+                  { label: "Web & Design", goal: "web" },
+                  { label: "Data & Analytics", goal: "data" },
+                  { label: "Research & Docs", goal: "research" },
                   { label: "Security", goal: "security" },
                 ].map((g) => (
                   <button

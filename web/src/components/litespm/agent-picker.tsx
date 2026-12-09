@@ -71,13 +71,14 @@ export function AgentPickerModal() {
     if (!open || cachedAgents) return;
     fetch("/api/litespm/agents")
       .then((r) => (r.ok ? r.json() : null))
-      .then((data: { hosts?: Array<{ id: string; name: string; remoteCapable?: boolean; configPath?: string }> } | null) => {
-        if (!data?.hosts?.length) return;
-        const merged: AgentOption[] = data.hosts.map((h) => ({
-          id: h.id,
+      .then((data: { agents?: Array<{ slug?: string; id?: string; name: string; remoteMcp?: boolean; remoteCapable?: boolean; configPath?: string }>; hosts?: Array<{ id: string; name: string; remoteCapable?: boolean; configPath?: string }> } | null) => {
+        const list = data?.agents?.length ? data.agents : data?.hosts;
+        if (!list?.length) return;
+        const merged: AgentOption[] = list.map((h) => ({
+          id: ("id" in h && h.id) ? h.id : (("slug" in h && h.slug) ? h.slug : h.name.toLowerCase().replace(/\s+/g, "-")),
           name: h.name,
-          kind: "both",
-          remoteCapable: h.remoteCapable,
+          kind: "both" as const,
+          remoteCapable: ("remoteMcp" in h ? h.remoteMcp : undefined) ?? h.remoteCapable,
           configPath: h.configPath,
         }));
         cachedAgents = merged;

@@ -331,22 +331,31 @@ export async function retrieveAssistant(question: string): Promise<AssistantRetr
   const kinds: Array<ListingKind | undefined> = [intent.kind];
   const jobs: Array<Promise<CatalogHit[]>> = [];
 
-  for (const [queryIndex, q] of queries.entries()) {
-    if (queryIndex === 0) {
-      for (const kind of kinds) {
-        // Text-relevance pass, then a quality-ordered pass over the same family
-        // so a flagship that misses one query word still enters the pool.
-        jobs.push(searchKind(q, kind, intent, { sort: "relevance", pageSize: kind ? 8 : 12 }));
-        // (Not match:"any": that scan costs 1-2 s. The single-term rank pass below does the same job in ~100 ms.)
-        jobs.push(searchKind(q, kind, intent, { sort: "rank", pageSize: 12 }));
-      }
+  // Cap concurrent D1 catalog fan-out to at most 2 targeted queries per prompt
+  // so Ask AI does not amplify D1 row-read quota consumption by 3–6x.
+  const primaryQuery = queries[0];
+  if (primaryQuery) {
+    const kind = kinds[0];
+    jobs.push(searchKind(primaryQuery, kind, intent, { sort: "relevance", pageSize: kind ? 10 : 14 }));
+    if (intent.goal) {
+      jobs.push(
+        searchCatalog({
+          goal: intent.goal,
+          kind: intent.kind,
+          host: intent.host,
+          installable: "1",
+          pageSize: 12,
+          sort: "rank",
+          facets: false,
+          compact: true,
+        }).then((r) => r.items),
+      );
+    } else if (queries[1]) {
+      jobs.push(searchKind(queries[1], kind, intent, { sort: "rank", pageSize: 12 }));
     } else {
-      jobs.push(searchKind(q, intent.kind, intent, { sort: "rank", pageSize: 12 }));
+      jobs.push(searchKind(primaryQuery, kind, intent, { sort: "rank", pageSize: 12 }));
     }
-  }
-  // Goal-filtered top-ranked sweep when a clear goal is detected (e.g. "coding", "data")
-  // or when keyword extraction leaves no specific product term.
-  if (intent.goal) {
+  } else if (intent.goal) {
     jobs.push(
       searchCatalog({
         goal: intent.goal,

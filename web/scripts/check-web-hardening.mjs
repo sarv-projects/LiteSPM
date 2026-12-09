@@ -227,15 +227,29 @@ expect(
   (v) => v === "10.0.0.1" && v !== "spoofed",
 );
 expect(
-  "the platform-set header is preferred over XFF",
-  clientIp(requestWith({ "x-forwarded-for": "9.9.9.9, 8.8.8.8", "x-vercel-forwarded-for": "198.51.100.7" })),
+  "the Cloudflare platform header is preferred over XFF",
+  clientIp(requestWith({ "x-forwarded-for": "9.9.9.9, 8.8.8.8", "cf-connecting-ip": "198.51.100.7" })),
   (v) => v === "198.51.100.7",
 );
 expect(
-  "the platform header also resolves its rightmost hop",
-  clientIp(requestWith({ "x-vercel-forwarded-for": "10.0.0.9, 198.51.100.7" })),
+  "the Cloudflare platform header also resolves its rightmost hop",
+  clientIp(requestWith({ "cf-connecting-ip": "10.0.0.9, 198.51.100.7" })),
   (v) => v === "198.51.100.7",
 );
+expect(
+  "x-vercel-forwarded-for is ignored off Vercel so callers cannot spoof it on Cloudflare",
+  clientIp(requestWith({ "x-forwarded-for": "9.9.9.9, 8.8.8.8", "x-vercel-forwarded-for": "198.51.100.7" })),
+  (v) => v === "8.8.8.8",
+);
+const prevVercel = process.env.VERCEL;
+process.env.VERCEL = "1";
+expect(
+  "x-vercel-forwarded-for is preferred over XFF when running on Vercel",
+  clientIp(requestWith({ "x-forwarded-for": "9.9.9.9, 8.8.8.8", "x-vercel-forwarded-for": "198.51.100.7" })),
+  (v) => v === "198.51.100.7",
+);
+if (prevVercel === undefined) delete process.env.VERCEL;
+else process.env.VERCEL = prevVercel;
 expect(
   "x-real-ip is the last resort",
   clientIp(requestWith({ "x-real-ip": "192.0.2.5" })),

@@ -9,6 +9,7 @@
  * cached into, or invented for, the catalog.
  */
 
+import { findListingD1, isCloudflareWorkersRuntime } from "./d1-catalog";
 import { getDataset } from "./dataset";
 import { resolveOriginalSource } from "./source-resolver";
 import type { Listing } from "./types";
@@ -361,8 +362,11 @@ export async function getSourceDocs(key: string): Promise<SourceDocsResponse> {
     } catch {
       decoded = key.trim();
     }
-    const dataset = await getDataset();
-    const row = dataset.byKey.get(decoded) ?? dataset.byId.get(decoded);
+    let row: Listing | undefined = (await findListingD1(decoded)) ?? undefined;
+    if (!row && !isCloudflareWorkersRuntime()) {
+      const dataset = await getDataset();
+      row = dataset.byKey.get(decoded) ?? dataset.byId.get(decoded);
+    }
     if (!row) return { found: false, reason: "No catalog listing resolves to this key.", fetchedAt };
 
     const cached = cacheGet(row.id);

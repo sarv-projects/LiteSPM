@@ -262,36 +262,51 @@ function buildWhere(
   };
 }
 
+function escapeLike(value: string): string {
+  return value.replace(/[\\%_]/g, "\\$&");
+}
+
 function orderBySql(
   sort: CatalogQuery["sort"],
   hasFts: boolean,
   allowTestSpam = false,
   exactSlug: string | null = null,
   readPdfIntent = false,
-): string {
+): { sql: string; params: unknown[] } {
   const spamPenalty = allowTestSpam
     ? ""
     : `CASE WHEN (lower(c."name") LIKE '%\\_test\\_mcp%' ESCAPE '\\' OR lower(c."name") LIKE '%my\\_test%' ESCAPE '\\' OR lower(c."name") LIKE '%-test\\_m%' ESCAPE '\\' OR lower(c."id") LIKE '%badroobot%') THEN 1 ELSE 0 END ASC, `;
-  const safeSlug = exactSlug ? exactSlug.replace(/'/g, "") : "";
-  const exactBoost = safeSlug
-    ? `CASE WHEN lower(c."name") = '${safeSlug}' OR lower(c."slug") = '${safeSlug}' THEN 0 WHEN lower(c."id") LIKE '%:${safeSlug}-%' OR lower(c."id") LIKE '%-${safeSlug}-mcp-server' OR lower(c."id") LIKE '%:${safeSlug}' THEN 1 ELSE 2 END ASC, `
-    : "";
+  const orderParams: unknown[] = [];
+  let exactBoost = "";
+  if (exactSlug) {
+    const escaped = escapeLike(exactSlug);
+    exactBoost = `CASE WHEN lower(c."name") = ? OR lower(c."slug") = ? THEN 0 WHEN lower(c."id") LIKE ? ESCAPE '\\' OR lower(c."id") LIKE ? ESCAPE '\\' OR lower(c."id") LIKE ? ESCAPE '\\' THEN 1 ELSE 2 END ASC, `;
+    orderParams.push(
+      exactSlug,
+      exactSlug,
+      `%:${escaped}-%`,
+      `%-${escaped}-mcp-server`,
+      `%:${escaped}`,
+    );
+  }
   const pdfReadBoost = readPdfIntent
     ? `CASE WHEN (lower(c."name") || ' ' || lower(c."hitJson")) LIKE '%extract%' OR (lower(c."name") || ' ' || lower(c."hitJson")) LIKE '%ocr%' OR (lower(c."name") || ' ' || lower(c."hitJson")) LIKE '%read%' THEN 0 WHEN (lower(c."name") || ' ' || lower(c."hitJson")) LIKE '%html%' OR (lower(c."name") || ' ' || lower(c."hitJson")) LIKE '%generat%' THEN 2 ELSE 1 END ASC, `
     : "";
   switch (sort) {
     case "name":
-      return `ORDER BY c."name" COLLATE NOCASE ASC`;
+      return { sql: `ORDER BY c."name" COLLATE NOCASE ASC`, params: [] };
     case "kind":
-      return `ORDER BY CASE c."kind" WHEN 'mcp' THEN 0 WHEN 'skill' THEN 1 ELSE 2 END ASC, c."name" COLLATE NOCASE ASC`;
+      return { sql: `ORDER BY CASE c."kind" WHEN 'mcp' THEN 0 WHEN 'skill' THEN 1 ELSE 2 END ASC, c."name" COLLATE NOCASE ASC`, params: [] };
     case "publisher":
-      return `ORDER BY c."publisherName" COLLATE NOCASE ASC, c."name" COLLATE NOCASE ASC`;
+      return { sql: `ORDER BY c."publisherName" COLLATE NOCASE ASC, c."name" COLLATE NOCASE ASC`, params: [] };
+    case "stars":
+      return { sql: `ORDER BY c."installable" DESC, ${spamPenalty}${exactBoost}${pdfReadBoost}c."stars" DESC, c."rankScore" DESC, c."name" COLLATE NOCASE ASC`, params: orderParams };
     case "rank":
-      return `ORDER BY c."installable" DESC, ${spamPenalty}${exactBoost}${pdfReadBoost}c."rankScore" DESC, c."name" COLLATE NOCASE ASC`;
+      return { sql: `ORDER BY c."installable" DESC, ${spamPenalty}${exactBoost}${pdfReadBoost}c."stars" DESC, c."rankScore" DESC, c."name" COLLATE NOCASE ASC`, params: orderParams };
     default:
       return hasFts
-        ? `ORDER BY c."installable" DESC, ${spamPenalty}${exactBoost}${pdfReadBoost}bm25(CatalogFts, 4.0, 2.5, 2.0, 1.2, 1.5, 1.0) ASC, c."rankScore" DESC`
-        : `ORDER BY c."installable" DESC, ${spamPenalty}${exactBoost}${pdfReadBoost}c."rankScore" DESC, c."name" COLLATE NOCASE ASC`;
+        ? { sql: `ORDER BY c."installable" DESC, ${spamPenalty}${exactBoost}${pdfReadBoost}bm25(CatalogFts, 4.0, 2.5, 2.0, 1.2, 1.5, 1.0) ASC, c."stars" DESC, c."rankScore" DESC`, params: orderParams }
+        : { sql: `ORDER BY c."installable" DESC, ${spamPenalty}${exactBoost}${pdfReadBoost}c."stars" DESC, c."rankScore" DESC, c."name" COLLATE NOCASE ASC`, params: orderParams };
   }
 }
 
@@ -411,11 +426,20 @@ async function executeD1Search(db: D1Binding, cKey: string, query: CatalogQuery)
   });
 
   let ctx = makeFromWhere(ftsQuery);
-  let countRow = await db
-    .prepare(`SELECT COUNT(DISTINCT c."dk") AS cnt ${ctx.fromSql} ${ctx.fullWhere}`)
-    .bind(...ctx.fullParams)
-    .first<{ cnt: number }>();
-  let total = countRow?.cnt ?? 0;
+  let total = 0;
+  if (!ftsQuery && !whereSql) {
+    const preCounts = await readPrecomputedJson<{ distinctTools?: number; uniqueListings?: number }>("counts.json");
+    if (preCounts && typeof preCounts.distinctTools === "number") {
+      total = preCounts.distinctTools;
+    }
+  }
+  if (total === 0) {
+    const countRow = await db
+      .prepare(`SELECT COUNT(DISTINCT c."dk") AS cnt ${ctx.fromSql} ${ctx.fullWhere}`)
+      .bind(...ctx.fullParams)
+      .first<{ cnt: number }>();
+    total = countRow?.cnt ?? 0;
+  }
 
   if (total === 0 && ftsFallbackQuery && ftsFallbackQuery !== ftsQuery) {
     const fallbackCtx = makeFromWhere(ftsFallbackQuery);
@@ -548,9 +572,10 @@ async function executeD1Search(db: D1Binding, cKey: string, query: CatalogQuery)
   const allowTestSpam = Boolean(query.q && /\b(test|hello)\b/i.test(query.q));
   const exactSlug = query.q && /^[a-z0-9._-]+$/i.test(query.q.trim()) ? query.q.trim().toLowerCase() : null;
   const readPdfIntent = Boolean(query.q && /\bread\b.*\bpdfs?\b|\bpdfs?\b.*\bread\b/i.test(query.q));
+  const order = orderBySql(query.sort, Boolean(activeFts), allowTestSpam, exactSlug, readPdfIntent);
   const rowsRes = await db
-    .prepare(`SELECT c."hitJson" ${fromSql} ${fullWhere} ${orderBySql(query.sort, Boolean(activeFts), allowTestSpam, exactSlug, readPdfIntent)} LIMIT ? OFFSET ?`)
-    .bind(...fullParams, pageSize, offset)
+    .prepare(`SELECT c."hitJson" ${fromSql} ${fullWhere} ${order.sql} LIMIT ? OFFSET ?`)
+    .bind(...fullParams, ...order.params, pageSize, offset)
     .all<{ hitJson: string }>();
 
   const items = rowsRes.results.map((r) => JSON.parse(r.hitJson) as CatalogHit);

@@ -569,30 +569,30 @@ func (e *Engine) checkCapabilityGrant(ctx context.Context, input PolicyInput) (P
 				}, false
 			}
 
-			// Check 2: Local CAS Code Drift Invalidation
-			if input.CASTreeDigest != "" && casDigest.Valid && casDigest.String != input.CASTreeDigest {
+			// Check 2: Local CAS Code Drift Invalidation (fail closed if grant pins a digest)
+			if casDigest.Valid && casDigest.String != "" && casDigest.String != input.CASTreeDigest {
 				return PolicyDecision{
 					Decision:    DecisionDeny,
 					ReasonCodes: []string{"LPSM-PROVIDER-CODE-DRIFT"},
-					Detail:      fmt.Sprintf("Underlying CAS code modified for capability %s: prior grant invalidated", input.CapabilityID),
+					Detail:      fmt.Sprintf("Underlying CAS code modified or unverified for capability %s: prior grant invalidated", input.CapabilityID),
 				}, false
 			}
 
-			// Check 3: Remote Endpoint Origin Drift Invalidation
-			if input.EndpointOrigin != "" && endpointOrigin.Valid && endpointOrigin.String != input.EndpointOrigin {
+			// Check 3: Remote Endpoint Origin Drift Invalidation (fail closed if grant pins an origin)
+			if endpointOrigin.Valid && endpointOrigin.String != "" && endpointOrigin.String != input.EndpointOrigin {
 				return PolicyDecision{
 					Decision:    DecisionDeny,
 					ReasonCodes: []string{"LPSM-PROVIDER-ENDPOINT-DRIFT"},
-					Detail:      fmt.Sprintf("Remote endpoint origin changed to %s: prior grant invalidated", input.EndpointOrigin),
+					Detail:      fmt.Sprintf("Remote endpoint origin changed or unverified (%s) for capability %s: prior grant invalidated", input.EndpointOrigin, input.CapabilityID),
 				}, false
 			}
 
-			// Check 4: Remote Server Version Drift Invalidation
-			if input.ServerVersionDigest != "" && serverVer.Valid && serverVer.String != input.ServerVersionDigest {
+			// Check 4: Remote Server Version Drift Invalidation (fail closed if grant pins a version digest)
+			if serverVer.Valid && serverVer.String != "" && serverVer.String != input.ServerVersionDigest {
 				return PolicyDecision{
 					Decision:    DecisionDeny,
 					ReasonCodes: []string{"LPSM-PROVIDER-CODE-DRIFT"},
-					Detail:      fmt.Sprintf("Remote server version changed for capability %s: prior grant invalidated", input.CapabilityID),
+					Detail:      fmt.Sprintf("Remote server version changed or unverified for capability %s: prior grant invalidated", input.CapabilityID),
 				}, false
 			}
 		}

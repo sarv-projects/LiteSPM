@@ -80,7 +80,15 @@ const globalForInsights = globalThis as unknown as {
 
 export async function getInsights(): Promise<InsightsResponse> {
   const precomputed = await readPrecomputedJson<InsightsResponse>("insights.json");
-  if (precomputed) return precomputed;
+  if (precomputed) {
+    return {
+      ...precomputed,
+      release: {
+        ...precomputed.release,
+        itemCount: precomputed.totals?.unique ?? precomputed.release.itemCount,
+      },
+    };
+  }
   globalForInsights.__litespmInsights ??= computeInsights();
   return globalForInsights.__litespmInsights;
 }

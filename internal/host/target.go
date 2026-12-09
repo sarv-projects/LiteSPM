@@ -277,8 +277,12 @@ func (t BridgeTarget) jsonEntryValue(binaryPath string) any {
 	case ShapeLocalArray:
 		argv := append([]string{bin}, bridgeArgs(t.ID)...)
 		return map[string]any{"type": "local", "command": argv}
+	case ShapeLocalTypedString:
+		return map[string]any{"type": "local", "command": bin, "args": bridgeArgs(t.ID)}
 	case ShapeStdioTyped:
 		return map[string]any{"type": "stdio", "command": bin, "args": bridgeArgs(t.ID)}
+	case ShapeTransportString:
+		return map[string]any{"transport": "stdio", "command": bin, "args": bridgeArgs(t.ID)}
 	case ShapeCommandString:
 		return quoteCommandArg(bin) + " " + strings.Join(bridgeArgs(t.ID), " ")
 	default:

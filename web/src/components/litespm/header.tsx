@@ -17,9 +17,7 @@ const NAV: Array<{ label: string; hash: string; match: Route["view"][] }> = [
   { label: "Marketplace", hash: "/marketplace", match: ["marketplace", "package"] },
   { label: "Bundles", hash: "/bundles", match: ["bundles"] },
   { label: "Agents", hash: "/agents", match: ["agents", "agent"] },
-  { label: "Insights", hash: "/insights", match: ["insights"] },
   { label: "Docs", hash: "/docs", match: ["docs"] },
-  { label: "Publish", hash: "/publish", match: ["publish"] },
 ];
 
 export function AnnouncementBar() {
@@ -38,10 +36,10 @@ export function AnnouncementBar() {
           <span className="text-border">·</span>
           <span className="truncate">{formatCompact(total)} Capabilities</span>
           <span className="hidden sm:inline text-border">·</span>
-          <span className="hidden sm:inline">{hosts} Catalog Hosts</span>
+          <span className="hidden sm:inline">{hosts} Supported Agents</span>
           <span className="hidden md:inline text-border">·</span>
           <span className="hidden md:inline font-semibold text-foreground/80">
-            {versionLabel} (50 MCP hosts · {hosts} in main)
+            {versionLabel}
           </span>
         </div>
 
@@ -87,7 +85,15 @@ export function Header() {
   const setAssistant = useApp((s) => s.setAssistant);
   const navigate = useApp((s) => s.navigate);
   const [mobileOpen, setMobileOpen] = React.useState(false);
+  const [scrolled, setScrolled] = React.useState(false);
   const mobileNavRef = React.useRef<HTMLElement>(null);
+
+  React.useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 18);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   React.useEffect(() => setMobileOpen(false), [route]);
 
@@ -119,6 +125,11 @@ export function Header() {
 
   React.useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setPalette(true);
+        return;
+      }
       if (e.key === "Escape" && mobileOpen) {
         e.preventDefault();
         setMobileOpen(false);
@@ -140,8 +151,20 @@ export function Header() {
   }, [setPalette, mobileOpen]);
 
   return (
-    <header className="sticky top-0 z-40 border-b border-border/60 bg-background/85 backdrop-blur-md">
-      <div className="mx-auto flex h-14 max-w-6xl items-center gap-3 px-4 sm:px-6">
+    <header
+      className={cn(
+        "sticky top-0 z-40 transition-all duration-200",
+        scrolled
+          ? "border-b border-border/60 bg-background/85 backdrop-blur-md shadow-[0_1px_12px_-4px_rgba(0,0,0,0.08)]"
+          : "bg-transparent pt-2.5 pb-1",
+      )}
+    >
+      <div
+        className={cn(
+          "mx-auto flex h-14 max-w-6xl items-center gap-3 px-4 transition-all duration-200 sm:px-6",
+          !scrolled && "rounded-2xl border border-border/70 bg-card/90 shadow-[0_4px_24px_-12px_rgba(0,0,0,0.12)] backdrop-blur-md",
+        )}
+      >
         <NavLink to="/" className="shrink-0 rounded-md">
           <Logo />
         </NavLink>
@@ -195,7 +218,19 @@ export function Header() {
             <Search className="h-4 w-4" />
           </button>
 
-          <AgentPickerButton className="hidden md:inline-flex" />
+          <AgentPickerButton className="hidden xl:inline-flex" />
+
+          <button
+            id="assistant-launcher"
+            type="button"
+            onClick={() => setAssistant(true)}
+            aria-label="Open Ask AI assistant"
+            title="Ask AI about packages and hosts"
+            className="hidden h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-brand/35 bg-brand-soft px-2.5 text-[12.5px] font-semibold text-brand transition-colors hover:bg-brand/15 md:inline-flex"
+          >
+            <Sparkles className="h-3.5 w-3.5 shrink-0" />
+            <span>Ask AI</span>
+          </button>
 
           <div className="shrink-0">
             <ThemeToggle />

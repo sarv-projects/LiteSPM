@@ -12,7 +12,6 @@ import type { CatalogHit } from "@/lib/litespm/types";
 import { shellArg } from "@/lib/litespm/shell";
 import { NavLink } from "./nav-link";
 import { AvailabilityBadge, KindBadge } from "./primitives";
-import { RankBadge } from "./rank-badge";
 
 export const PACKAGE_DETAIL_PREFETCH_CACHE = new Map<string, unknown>();
 
@@ -55,24 +54,28 @@ export function PackageCard({
 
   return (
     <motion.article
-      initial={{ opacity: 0, y: 8 }}
+      initial={false}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.25, delay: Math.min(index * 0.02, 0.25) }}
       onMouseEnter={() => prefetchPackage(hit.linkKey)}
       className={cn(
-        "group relative flex flex-col min-w-0 max-w-full overflow-hidden rounded-xl border border-border/70 bg-card p-4 transition-all hover:border-brand/40 hover:shadow-[0_2px_18px_-8px_rgba(16,185,129,0.25)]",
-        compact && "p-3.5",
+        "group relative flex flex-col min-w-0 max-w-full overflow-hidden rounded-2xl border border-border/75 bg-card p-4 pt-5 transition-all hover:-translate-y-0.5 hover:border-brand/45 hover:shadow-[0_10px_28px_-14px_rgba(16,185,129,0.28)]",
+        compact && "p-3.5 pt-4",
       )}
     >
-      <div className="flex flex-wrap sm:flex-nowrap items-start justify-between gap-2">
-        <div className="flex min-w-0 max-w-[calc(100%-125px)] sm:max-w-[calc(100%-145px)] items-center gap-2">
+      {/* Subtle double-dotted top accent */}
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-3 top-1.5 h-[5px] border-y border-dotted border-border/70"
+      />
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex min-w-0 flex-1 items-center gap-2">
           <KindBadge kind={hit.kind} />
           {hit.publisher.verified && (
             <span
               title="Verified publisher"
-              className="inline-flex min-w-0 items-center gap-1 text-[10.5px] font-medium text-muted-foreground"
+              className="inline-flex min-w-0 items-center gap-1 rounded-full border border-brand/25 bg-brand-soft px-1.5 py-0.5 text-[10px] font-semibold text-brand"
             >
-              <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-brand" />
+              <ShieldCheck className="h-3 w-3 shrink-0" />
               <span className="truncate">{hit.publisher.name}</span>
             </span>
           )}
@@ -82,13 +85,26 @@ export function PackageCard({
             </span>
           )}
         </div>
-        <div className="relative z-10 flex flex-wrap items-center gap-1 sm:shrink-0 ml-auto">
+        <div className="relative z-10 flex shrink-0 items-center gap-1">
           {typeof hit.stars === "number" && hit.stars > 0 && (
             <span
               title={`${formatFull(hit.stars)} GitHub stars`}
               className="inline-flex items-center gap-0.5 font-mono text-[10.5px] text-muted-foreground"
             >
               <Star className="h-3 w-3 text-brand/80" /> {formatCompact(hit.stars)}
+            </span>
+          )}
+          {hit.installable ? (
+            <span
+              title="Installable via LiteSPM CLI"
+              className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-medium text-emerald-600 dark:text-emerald-400"
+            >
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+              Installable
+            </span>
+          ) : (
+            <span className="inline-flex items-center rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+              Manual
             </span>
           )}
           {hit.repoUrl && (
@@ -98,12 +114,11 @@ export function PackageCard({
               rel="noopener noreferrer"
               onClick={(e) => e.stopPropagation()}
               title={`View source on GitHub: ${hit.repoUrl}`}
-              className="rounded-md p-1.5 text-muted-foreground/60 transition-colors hover:text-brand"
+              className="rounded-md p-1 text-muted-foreground/60 transition-colors hover:text-brand"
             >
               <Github className="h-3.5 w-3.5" />
             </a>
           )}
-          <RankBadge score={hit.rankScore} size="sm" />
           <button
             type="button"
             aria-label={inCompare ? `Remove ${hit.name} from compare` : `Add ${hit.name} to compare`}
@@ -188,8 +203,8 @@ export function PackageCard({
       {hit.installable && (
         <button
           type="button"
-          title="Copy the install command"
-          aria-label={`litespm install ${shortId(hit)} (${hit.name})`}
+          title={`Copy: litespm install ${shellArg(hit.linkKey)}`}
+          aria-label={`litespm install ${hit.linkKey} (${hit.name})`}
           onClick={() => {
             const cmd = selectedAgent
               ? `litespm install ${shellArg(shortId(hit))} --agent ${shellArg(selectedAgent)}`
@@ -228,10 +243,9 @@ export function PackageCard({
   );
 }
 
-/** Keep card commands short: namespaced ids get their slug back. */
+/** Use disambiguated linkKey so colliding slugs never copy an ambiguous id. */
 function shortId(hit: CatalogHit): string {
-  if (hit.id.length <= 40) return hit.id;
-  return hit.slug.length <= 32 ? hit.slug : hit.id;
+  return hit.linkKey || hit.id;
 }
 
 export function formatHitCount(n: number): string {

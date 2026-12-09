@@ -6,7 +6,7 @@
  */
 
 import { getDataset } from "./dataset";
-import { findListingD1, findRelatedD1, findTwinsD1, isCloudflareWorkersRuntime } from "./d1-catalog";
+import { findListingD1, findRelatedD1, findTwinsD1, isCloudflareWorkersRuntime, readPrecomputedJson } from "./d1-catalog";
 import { availabilityOf } from "./availability";
 import { hostsNamedBy, resolveHostId, hostIdentity } from "./identity";
 import { tryPrompts } from "./try-prompts";
@@ -298,6 +298,10 @@ export async function getPackageDetail(key: string): Promise<PackageDetailRespon
 
 /** Home page curated shelf, resolved against the catalog at request time. */
 export async function getFeaturedShelf() {
+  const precomputed = await readPrecomputedJson<{ groups: unknown[]; entries: unknown[] }>("featured.json");
+  if (precomputed && Array.isArray(precomputed.groups) && Array.isArray(precomputed.entries)) {
+    return precomputed;
+  }
   const dataset = await getDataset();
   const shelf = dataset.featured;
 

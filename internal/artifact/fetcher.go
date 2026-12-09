@@ -34,6 +34,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -41,6 +42,7 @@ import (
 	"time"
 
 	"github.com/sarv-projects/litespm/internal/domain"
+	"github.com/sarv-projects/litespm/internal/egress"
 )
 
 // ResolvedArtifact is a validated, ready-to-fetch artifact target.
@@ -317,18 +319,14 @@ func (o FetcherOptions) checkHost(ctx context.Context, hostname string) error {
 	return nil
 }
 
-// dialContext resolves, policy-checks and dials the concrete IP. Dialing the
-// literal that was checked closes the DNS-rebinding window.
+// dialContext resolves once, policy-checks EVERY returned address (fail-closed
+// on mixed public/private answers), and dials the checked concrete IP directly
+// to close the DNS-rebinding TOCTOU window.
 func (o FetcherOptions) dialContext(ctx context.Context, network, addr string) (net.Conn, error) {
 	host, port, err := net.SplitHostPort(addr)
 	if err != nil {
 		return nil, err
 	}
-	if err := o.checkHost(ctx, host); err != nil {
-		return nil, err
-	}
-	// Dial the first permitted literal address.
-	var lastErr error
 	resolver := o.Resolver
 	if resolver == nil {
 		resolver = net.DefaultResolver
@@ -339,18 +337,23 @@ func (o FetcherOptions) dialContext(ctx context.Context, network, addr string) (
 	} else {
 		addrs, lookupErr := resolver.LookupIPAddr(ctx, host)
 		if lookupErr != nil {
-			return nil, fmt.Errorf("resolve %s: %w", host, lookupErr)
+			return nil, domain.ErrEgressBlocked(host, fmt.Sprintf("DNS resolution failed: %v", lookupErr))
+		}
+		if len(addrs) == 0 {
+			return nil, domain.ErrEgressBlocked(host, "DNS returned no addresses")
 		}
 		for _, a := range addrs {
 			ips = append(ips, a.IP)
 		}
 	}
-	dialer := &net.Dialer{Timeout: 20 * time.Second}
 	for _, ip := range ips {
 		if err := o.checkIP(host, ip); err != nil {
-			lastErr = err
-			continue
+			return nil, err
 		}
+	}
+	dialer := &net.Dialer{Timeout: 20 * time.Second}
+	var lastErr error
+	for _, ip := range ips {
 		conn, dialErr := dialer.DialContext(ctx, network, net.JoinHostPort(ip.String(), port))
 		if dialErr == nil {
 			return conn, nil
@@ -363,27 +366,31 @@ func (o FetcherOptions) dialContext(ctx context.Context, network, addr string) (
 	return nil, lastErr
 }
 
-// checkIP applies the SSRF policy to one resolved address.
+// checkIP applies the shared internal/egress SSRF policy to one resolved
+// address (blocking CGNAT 100.64.0.0/10, link-local/metadata, multicast,
+// special-use ranges, and keeping AllowLoopback strictly separate from
+// AllowPrivate).
 func (o FetcherOptions) checkIP(host string, ip net.IP) error {
 	label := func(reason string) error { return domain.ErrEgressBlocked(host, reason) }
 	if ip == nil {
 		return label("unparseable address")
 	}
-	if ip.IsUnspecified() {
-		return label("unspecified address")
+	addr, ok := netip.AddrFromSlice(ip)
+	if !ok {
+		return label("unparseable address")
 	}
-	if ip.IsLoopback() && !o.AllowLoopback {
-		return label("loopback address")
+	addr = addr.Unmap()
+	if addr.IsLoopback() {
+		if !o.AllowLoopback {
+			return label("loopback address")
+		}
+		return nil
 	}
-	if ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() {
-		// 169.254.0.0/16 (cloud metadata) and fe80::/10.
-		return label("link-local address")
-	}
-	if ip.IsInterfaceLocalMulticast() || ip.IsMulticast() {
-		return label("multicast address")
-	}
-	if ip.IsPrivate() && !o.AllowPrivate && !o.AllowLoopback {
-		return label("private address")
+	if !egress.IsAllowedAddr(addr, egress.Policy{
+		AllowLoopbackHTTP: o.AllowLoopback,
+		AllowPrivate:      o.AllowPrivate,
+	}) {
+		return label(fmt.Sprintf("disallowed address %s", addr))
 	}
 	return nil
 }

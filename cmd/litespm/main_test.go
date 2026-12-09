@@ -1065,9 +1065,28 @@ func TestHostApplySetup_RealBehavior(t *testing.T) {
 	h := newHarness(t)
 	ctx := context.Background()
 
+	const approvalID = "appr_host_setup_test"
+	if err := h.db.RecordApproval(ctx, approvalID, "capability-grant", "opencode", approvalActorHumanCLI, "cli-tty", "user", nil); err != nil {
+		t.Fatalf("RecordApproval failed: %v", err)
+	}
+
+	t.Run("missing approvalId is refused fail-closed", func(t *testing.T) {
+		var raw json.RawMessage
+		err := h.client.Call(ctx, "host.apply_setup", map[string]any{"hostId": "opencode"}, &raw)
+		if code := rpcCode(t, err); code != ipc.CodeInvalidParams {
+			t.Errorf("code=%d, want %d (err=%v)", code, ipc.CodeInvalidParams, err)
+		}
+		if err == nil || !strings.Contains(err.Error(), "LPSM-POLICY-APPROVAL-REQUIRED") {
+			t.Errorf("error %q must require human approval", err)
+		}
+	})
+
 	t.Run("unknown host is invalid params", func(t *testing.T) {
 		var raw json.RawMessage
-		err := h.client.Call(ctx, "host.apply_setup", map[string]any{"hostId": "no-such-host"}, &raw)
+		err := h.client.Call(ctx, "host.apply_setup", map[string]any{
+			"hostId":     "no-such-host",
+			"approvalId": approvalID,
+		}, &raw)
 		if code := rpcCode(t, err); code != ipc.CodeInvalidParams {
 			t.Errorf("code=%d, want %d (err=%v)", code, ipc.CodeInvalidParams, err)
 		}
@@ -1116,7 +1135,8 @@ func TestHostApplySetup_RealBehavior(t *testing.T) {
 		// caller-named path is refused (see the sibling subtest). A path that is
 		// not this executable must never reach an agent host config.
 		if err := h.client.Call(ctx, "host.apply_setup", map[string]any{
-			"hostId": "opencode",
+			"hostId":     "opencode",
+			"approvalId": approvalID,
 		}, &resp); err != nil {
 			t.Fatalf("host.apply_setup failed: %v", err)
 		}
@@ -1156,6 +1176,7 @@ func TestHostApplySetup_RealBehavior(t *testing.T) {
 		err := h.client.Call(ctx, "host.apply_setup", map[string]any{
 			"hostId":     "opencode",
 			"binaryPath": decoy,
+			"approvalId": approvalID,
 		}, &raw)
 		if code := rpcCode(t, err); code != ipc.CodeInvalidParams {
 			t.Errorf("code=%d, want %d (err=%v)", code, ipc.CodeInvalidParams, err)

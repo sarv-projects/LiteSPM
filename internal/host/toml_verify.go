@@ -131,20 +131,28 @@ func tomlBridgeRegistered(content, table string) bool {
 // user's config by a blank line.
 func spliceTOMLBridgeBlock(content, header, block string) string {
 	var prefix, suffix []string
-	inBlock := false
+	const (
+		stateBefore = iota
+		stateInBlock
+		stateAfter
+	)
+	state := stateBefore
 	for _, line := range strings.Split(content, "\n") {
-		if !inBlock && tomlHeaderMatches(line, header) {
-			inBlock = true
-			continue
-		}
-		if inBlock {
+		switch state {
+		case stateBefore:
+			if tomlHeaderMatches(line, header) {
+				state = stateInBlock
+				continue
+			}
+			prefix = append(prefix, line)
+		case stateInBlock:
 			if tomlHeaderOf(line) != "" { // the next table closes the replaced body
-				inBlock = false
+				state = stateAfter
 				suffix = append(suffix, line)
 			}
-			continue
+		case stateAfter:
+			suffix = append(suffix, line)
 		}
-		prefix = append(prefix, line)
 	}
 	for len(prefix) > 0 && strings.TrimSpace(prefix[len(prefix)-1]) == "" {
 		prefix = prefix[:len(prefix)-1]

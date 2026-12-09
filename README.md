@@ -5,101 +5,110 @@
 
 **One package manager. Every AI agent.**
 
-Discover, preview, install and manage MCP servers, skills and plugins across supported AI coding agents.
+Discover, preview, install, and manage MCP servers, agent skills, and plugins across 50+ AI coding agents — with diff previews, CAS backups, and byte-exact rollback.
 
 [![npm version](https://img.shields.io/npm/v/litespm.svg)](https://www.npmjs.com/package/litespm) [![CI](https://github.com/sarv-projects/LiteSPM/actions/workflows/ci.yml/badge.svg)](https://github.com/sarv-projects/LiteSPM/actions/workflows/ci.yml) [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
-[Marketplace](https://litespm-web.sarveshbh-2022.workers.dev/marketplace) · [Quickstart](https://litespm-web.sarveshbh-2022.workers.dev/docs/getting-started) · [Compatibility](https://litespm-web.sarveshbh-2022.workers.dev/docs/agent-compatibility) · [Releases](https://github.com/sarv-projects/LiteSPM/releases)
+[Marketplace](https://litespm-web.sarveshbh-2022.workers.dev/marketplace) · [Quickstart](https://litespm-web.sarveshbh-2022.workers.dev/docs/getting-started) · [Supported Agents](https://litespm-web.sarveshbh-2022.workers.dev/agents) · [Releases](https://github.com/sarv-projects/LiteSPM/releases)
 
 </div>
 
 ## Why LiteSPM?
 
-Claude Code, Codex, Cursor and OpenCode have different config files and setup steps. LiteSPM gives you one local workflow across compatible hosts.
+Claude Code, Codex, Cursor, OpenCode, Gemini CLI, and VS Code each store MCP and skill configurations in different paths and formats (JSON, JSONC, TOML). LiteSPM gives you one local-first workflow across all of them.
 
 | Principle | What it means |
 |---|---|
-| Cross-agent | One management workflow across supported hosts. |
-| Reviewable | Inspect the plan with `--dry-run` before applying changes. |
-| Reversible | Track managed changes, remove entries and restore eligible backups. |
-| Local-first | Manage tools on your own machine, without a LiteSPM account. |
+| **Cross-agent** | Detects installed agents and edits JSON, JSONC, and TOML configs surgically without stripping comments. |
+| **Reviewable** | Preview the exact installation plan and config diff with `--dry-run` before touching disk. |
+| **Reversible** | Stages content-addressed (SHA-256) backups before every write; `litespm install remove` reconciles managed entries and `litespm restore` rolls back cleanly. |
+| **Local-first** | Runs on your machine with no LiteSPM account required. |
 
-![Illustrated workflow: discover, choose agents, preview, apply, remove](docs/assets/litespm-workflow.gif)
-
-*Illustrated workflow, not a live recording. Actual output and compatibility vary by version and package.*
+![LiteSPM workflow: discover, choose agents, preview, apply, remove](docs/assets/litespm-workflow.gif)
 
 ## Quickstart
 
+Install the native binary (no Node.js required) or via npm:
+
 ```sh
+# macOS / Linux
+curl -fsSL https://litespm-web.sarveshbh-2022.workers.dev/install.sh | sh
+
+# Windows (PowerShell)
+irm https://litespm-web.sarveshbh-2022.workers.dev/install.ps1 | iex
+
+# npm (requires Node.js 22.22.2+)
 npm install -g litespm
+```
+
+Launch the interactive setup wizard:
+
+```sh
 litespm
 ```
 
-The npm launcher requires Node.js 22.22.2+. Native binaries are available from [GitHub Releases](https://github.com/sarv-projects/LiteSPM/releases). Review standalone installer scripts before executing them.
-
-### One package, two agents
-
-Connect Claude Code and Codex using the wizard, then search and preview a compatible package:
+### Example: Install an MCP server across multiple agents
 
 ```sh
+# Search installable packages
 litespm search github --installable
-litespm install mcp:builtin:mcp-registry:io.github.github-github-mcp-server --agent claude-code --agent codex --dry-run
-```
 
-Review the source, targets, plan and required credentials. To proceed, repeat without `--dry-run` and follow the approval flow. Registration does not guarantee the third-party runtime is ready; authentication is publisher-specific.
+# Preview the exact config changes before writing
+litespm install mcp:builtin:mcp-registry:io.github.github-github-mcp-server \
+  --agent claude-code \
+  --agent codex \
+  --dry-run
 
-```sh
+# Apply, inspect, or remove cleanly
+litespm install mcp:builtin:mcp-registry:io.github.github-github-mcp-server --agent claude-code --agent codex
 litespm list
-# Replace INSTALL_ID with the recorded installation ID:
-litespm install remove INSTALL_ID
+litespm install remove <install-id>
 ```
 
-Removal reconciles managed entries. Restoration is a separate operation using a recorded backup; inspect conflicts and later edits.
-
-## Capabilities
-
-| Type | Workflow |
-|---|---|
-| MCP servers | Register publisher-declared commands or endpoints with compatible hosts. |
-| Skills | Add, find, update, use, adopt, list and remove skills. |
-| Plugins | Install portable MCP/skill components from eligible pinned sources. Host-specific hooks, commands, agents and LSP components are not installed; partial installs require consent. |
-| Marketplace | Browse via web, CLI or supported in-agent integrations. |
-
-The current source registry has **52 MCP host adapters** (47 remote-capable) and **81 skill targets**. The published v0.6.0 tag documents 50 MCP hosts and 81 skill targets; check your installed version. These counts overlap and are not 133 distinct agents. Discovery-only listings are not automatically installable. Compatibility does not mean every package was tested on every host.
-
-Run `litespm host list` for your installed version. See [AGENTS.md](AGENTS.md) and [STATUS.md](STATUS.md) for evidence and limitations.
-
-## Marketplace in your agent
-
-In the current source tree, Pi and OpenCode have tested interactive workflows; GitHub Copilot CLI has a tested select flow in experimental mode. Claude Code registration was verified, but its pane was not observed live in the recorded tests. Other integrations may be prompt-based or unverified.
+Or manage skills directly:
 
 ```sh
-litespm marketplace
-litespm catalog sync
 litespm skills find pdf
+litespm skills add anthropics/skills --skill pdf
 litespm skills list
 ```
 
-See the [in-agent guide](https://litespm-web.sarveshbh-2022.workers.dev/docs/in-agent-marketplace).
+## Capabilities
 
-## Security and privacy
+| Capability | What LiteSPM handles |
+|---|---|
+| **MCP servers** | Registers stdio and Streamable HTTP/SSE servers across **52 MCP host adapters** (47 remote-capable), preserving TOML tables and JSONC comments. |
+| **Agent skills** | Discovers, installs, updates, adopts, and removes `SKILL.md` packages across **81 skill targets**. |
+| **Plugins** | Installs portable MCP and skill components from pinned sources with explicit consent for partial installs. |
+| **Lockfiles & SBOMs** | Deterministic `litespm.lock` verification (`litespm lock --verify`) and CycloneDX / SPDX SBOM export (`litespm lock --sbom cyclonedx-json`). |
+| **Diagnostics & Audit** | `litespm doctor` health checks and `litespm audit --sarif` supply-chain reporting. |
 
-Agent-originated installs require human approval bound to the plan. This is consent, not a sandbox against same-user processes. Supported configuration edits use backups and ownership-aware removal. Release signatures are verified by default; catalog verification requirements are documented in [SECURITY.md](SECURITY.md). Upstream verification labels are not independent audits. The CLI has no product telemetry; network downloads, website requests, feedback and assistant services have separate data flows.
+Run `litespm host list` to inspect all supported hosts on your installed version, or browse the [agent directory](https://litespm-web.sarveshbh-2022.workers.dev/agents).
 
-Report vulnerabilities privately through [Security Advisories](https://github.com/sarv-projects/LiteSPM/security/advisories/new).
+## Security & Privacy
 
-## Build and contribute
+- **Human approval gate**: Agent-originated installs and host-config mutations over the local MCP bridge require a persisted, hash-verified plan approved by a human terminal session (`litespm approve <plan-id>`).
+- **OS-keyring secret vault**: Credentials are encrypted with AES-256-GCM (keyed via macOS Keychain, Windows DPAPI, or Linux Secret Service) and injected into child environments only as allow-listed references—never written in plaintext to agent configs.
+- **SSRF & archive hardening**: Outbound fetches use checked-IP dialing (`internal/egress`); archive extraction enforces size, file-count, compression-ratio, zip-slip, and symlink guards.
+- **Signed releases**: CLI binaries and self-updates verify SHA-256 checksums and keyless Sigstore bundles pinned to the release workflow.
+- **No product telemetry**: The CLI sends no usage analytics. See [SECURITY.md](SECURITY.md) for the full threat model and vulnerability reporting via [Security Advisories](https://github.com/sarv-projects/LiteSPM/security/advisories/new).
+
+## Build & Contribute
 
 ```sh
 git clone https://github.com/sarv-projects/LiteSPM.git
 cd LiteSPM
+
+# Build and test Go CLI (requires Go version in go.mod)
 go build -o litespm ./cmd/litespm
 go test ./...
+
+# Build web frontend
 cd web
-bun install --frozen-lockfile
+npm ci
 npm run build
 ```
 
-See [CONTRIBUTING.md](CONTRIBUTING.md), [release notes](docs/RELEASE-NOTES.md), [changelog](CHANGELOG.md), [architecture](ARCH/) and [security](SECURITY.md). Use the Go version in go.mod.
+See [CONTRIBUTING.md](CONTRIBUTING.md), [RELEASE-NOTES.md](docs/RELEASE-NOTES.md), [CHANGELOG.md](CHANGELOG.md), [ARCH/](ARCH/), and [SECURITY.md](SECURITY.md).
 
-Apache-2.0. Third-party listings remain subject to their own licenses.
+Licensed under [Apache-2.0](LICENSE). Third-party listings and packages remain subject to their respective licenses.

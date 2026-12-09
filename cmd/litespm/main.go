@@ -4520,14 +4520,34 @@ func registerCoreHandlers(server *ipc.Server, db *state.DB, catClient *catalog.C
 		return verifs, nil
 	})
 
-	// 17. host.apply_setup configures a host
+	// 17. host.apply_setup configures a host (fail-closed: requires a human-CLI
+	// approval recorded in the state DB so an agent over IPC cannot silently
+	// mutate another agent's host configuration).
 	server.RegisterHandler("host.apply_setup", func(ctx context.Context, params json.RawMessage) (any, *ipc.RPCError) {
 		var req struct {
 			HostID     string `json:"hostId"`
 			BinaryPath string `json:"binaryPath"`
+			ApprovalID string `json:"approvalId"`
 		}
 		if err := json.Unmarshal(params, &req); err != nil {
 			return nil, &ipc.RPCError{Code: ipc.CodeInvalidParams, Message: "invalid params"}
+		}
+		approvalID := strings.TrimSpace(req.ApprovalID)
+		if approvalID == "" {
+			recordAudit(ctx, db, "agent", "host.apply_setup", req.HostID, "deny", "", "", "refused", "missing human approvalId")
+			return nil, &ipc.RPCError{
+				Code:    ipc.CodeInvalidParams,
+				Message: "LPSM-POLICY-APPROVAL-REQUIRED: host.apply_setup over IPC requires a human-approved approvalId; run `litespm host setup <host>` in a terminal",
+			}
+		}
+		appr, aerr := db.GetApproval(ctx, approvalID)
+		if aerr != nil || appr == nil || appr.Actor != approvalActorHumanCLI || appr.Status != "active" ||
+			(appr.ExpiresAt != nil && !time.Now().UTC().Before(appr.ExpiresAt.UTC())) {
+			recordAudit(ctx, db, "agent", "host.apply_setup", req.HostID, "deny", approvalID, "", "refused", "invalid or expired human approval")
+			return nil, &ipc.RPCError{
+				Code:    ipc.CodeInvalidParams,
+				Message: "LPSM-POLICY-APPROVAL-REQUIRED: approval is missing, expired, or not recorded by a human terminal session",
+			}
 		}
 		adapter, err := host.GetAdapter(req.HostID)
 		if err != nil {
@@ -4552,6 +4572,7 @@ func registerCoreHandlers(server *ipc.Server, db *state.DB, catClient *catalog.C
 			return nil, &ipc.RPCError{Code: ipc.CodeInternalError, Message: err.Error()}
 		}
 		_, _ = host.InstallMarketplaceCommand(ctx, req.HostID, host.MarketplaceCommandOptions{Binary: binPath})
+		recordAudit(ctx, db, "agent", "host.apply_setup", req.HostID, "allow", approvalID, "", "ok", "")
 		return res, nil
 	})
 

@@ -36,8 +36,7 @@ const PAGES = [
   { label: "Insights dashboard", hash: "/insights", icon: BarChart3, hint: "Catalog analytics" },
   { label: "Compare packages", hash: "/compare", icon: GitCompareArrows, hint: "Side by side" },
   { label: "Docs — getting started", hash: "/docs/getting-started", icon: BookOpen, hint: "Quickstart" },
-  { label: "Docs — in-agent marketplace", hash: "/docs/in-agent-marketplace", icon: BookOpen, hint: "/marketplace inside your agent" },
-  { label: "Docs — agent compatibility", hash: "/docs/agent-compatibility", icon: BookOpen, hint: "Which agents get a popup" },
+  { label: "Docs — agent compatibility", hash: "/docs/agent-compatibility", icon: BookOpen, hint: "Supported hosts & config formats" },
   { label: "Publish a listing", hash: "/publish", icon: FilePlus2, hint: "Get listed" },
 ];
 
