@@ -185,7 +185,7 @@ export function CompareView({ keys }: { keys: string[] }) {
               },
               {
                 label: "PostgreSQL vs SQLite",
-                keys: ["mcp:postgres-local", "mcp:sqlite-explorer"],
+                keys: ["mcp:builtin:mcp-registry:io.github.ofershap-postgres", "mcp:builtin:mcp-registry:io.github.ofershap-sqlite"],
               },
               {
                 label: "Claude API vs Security Skills",

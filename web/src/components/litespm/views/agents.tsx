@@ -508,23 +508,22 @@ export function AgentCard({ agent }: { agent: AgentRow }) {
 
   return (
     <article
-      className="group flex h-full min-w-0 cursor-pointer flex-col rounded-xl border border-border/70 bg-card p-4 transition-all hover:border-brand/40 hover:shadow-[0_2px_16px_-6px_rgba(0,0,0,0.12)]"
-      onClick={open}
-      role="link"
-      tabIndex={0}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          open();
-        }
-      }}
+      className="group flex h-full min-w-0 flex-col rounded-xl border border-border/70 bg-card p-4 transition-all hover:border-brand/40 hover:shadow-[0_2px_16px_-6px_rgba(0,0,0,0.12)]"
       aria-labelledby={`agent-name-${agent.slug}`}
     >
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
           <BrandMark id={agent.hostId ?? agent.slug} name={agent.name} />
           <div className="min-w-0">
-            <h3 id={`agent-name-${agent.slug}`} className="truncate text-[15.5px] font-semibold tracking-tight">{agent.name}</h3>
+            <h3 id={`agent-name-${agent.slug}`} className="truncate text-[15.5px] font-semibold tracking-tight">
+              <button
+                type="button"
+                onClick={open}
+                className="max-w-full truncate text-left transition-colors hover:text-brand focus-visible:outline-2 focus-visible:outline-brand rounded-xs"
+              >
+                {agent.name}
+              </button>
+            </h3>
             <p className="mt-0.5 truncate text-[11.5px] text-muted-foreground">
               {agent.profileType ?? "Agent profile"}
             </p>
@@ -662,9 +661,13 @@ export function AgentCard({ agent }: { agent: AgentRow }) {
         <span className="truncate font-mono text-[10px] uppercase tracking-[0.08em] text-muted-foreground/85">
           {domain ?? agent.slug}
         </span>
-        <span className="ml-2 inline-flex shrink-0 items-center gap-1 text-[12px] font-medium text-muted-foreground transition-colors group-hover:text-brand">
-          Open setup guide <ArrowRight className="h-3 w-3" />
-        </span>
+        <button
+          type="button"
+          onClick={open}
+          className="ml-2 inline-flex shrink-0 items-center gap-1 rounded-xs text-[12px] font-medium text-muted-foreground transition-colors hover:text-brand focus-visible:outline-2 focus-visible:outline-brand"
+        >
+          Open setup guide <ArrowRight className="h-3 w-3" aria-hidden="true" />
+        </button>
       </div>
     </article>
   );

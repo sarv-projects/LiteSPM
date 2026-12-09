@@ -1140,9 +1140,10 @@ function Methodology() {
         The maximums add up to exactly 100. A junk penalty of 40 to 45 points applies to records
         that are parse artifacts rather than tools (names that start with a symbol, HTTP-header
         fragments, a bare &quot;@word&quot;). Ties are broken by name, with artifact names last.
-        Fields the catalog does not publish earn nothing: in this release no row carries a GitHub
-        star count and none carries a README, so those components are zero for every listing
-        rather than estimated.
+        GitHub star counts shown on cards are hydrated from linked public GitHub repositories in
+        the web catalog snapshot (contributing up to 15 log-scaled points when present); listings
+        without a linked GitHub repository or README earn zero for those components rather than
+        an estimate.
       </P>
 
       <h2 className="pt-2 text-[17px] font-semibold">Installability levels</h2>

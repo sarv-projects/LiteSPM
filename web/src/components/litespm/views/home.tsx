@@ -368,7 +368,9 @@ export function HomeView() {
                 <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-brand" />
               </span>
               {cliVersion ? `${formatVersion(cliVersion)} on npm` : "v0.6.0 on npm"} ·{" "}
-              {`${stats?.hosts ?? facts.hosts} AI agents`}
+              {(!cliVersion || cliVersion === "0.6.0")
+                ? `50 MCP hosts (${stats?.hosts ?? facts.hosts} on main)`
+                : `${stats?.hosts ?? facts.hosts} AI agents`}
             </p>
 
             <h1 className="mt-5 text-[clamp(2.35rem,5.2vw,4.15rem)] font-semibold leading-[1.02] tracking-[-0.04em] text-foreground">
@@ -377,7 +379,7 @@ export function HomeView() {
             </h1>
 
             <p className="mt-4 max-w-[54ch] text-[15px] leading-relaxed text-muted-foreground sm:text-[16.5px]">
-              Find and install {counts ? `${formatCompact(counts.all)}+` : "68,000+"} MCP servers, skills, and plugins across Claude Code, Cursor, Codex, Gemini CLI, and {Math.max(1, (stats?.hosts ?? facts.hosts) - 4)}+ more — with preview diffs and instant undo.
+              Find and install from {counts ? `${formatFull(counts.all)} indexed` : "68,933 indexed"} ({stats ? `${formatFull(stats.installable)}` : "55,113"} installable) MCP servers, skills, and plugins across Claude Code, Cursor, Codex, Gemini CLI, and 46+ more — with dry-run preview diffs and backed-up rollback.
             </p>
 
             {/* Primary Action 1: Prominent search bar + 5 plain-English task chips */}
@@ -410,10 +412,10 @@ export function HomeView() {
                   type="button"
                   onClick={() => setPalette(true)}
                   aria-label="Open quick search palette"
-                  title="Open quick search (⌘K)"
+                  title="Open quick search (Ctrl+K / ⌘K)"
                   className="mr-2 hidden shrink-0 items-center gap-1 rounded-md border border-border/70 bg-muted/60 px-2 py-1 font-mono text-[11px] font-medium text-muted-foreground transition-colors hover:border-brand/40 hover:text-foreground sm:inline-flex"
                 >
-                  ⌘K
+                  Ctrl K
                 </button>
                 <Button
                   type="submit"
@@ -546,7 +548,7 @@ export function HomeView() {
               <NavLink
                 to={exploreHash({ installable: "1" })}
                 className="flex flex-col transition-opacity hover:opacity-85"
-                title={`${stats ? formatFull(stats.installable) : "…"} listings LiteSPM can install`}
+                title={`${stats ? formatFull(stats.installable) : "55,113"} listings LiteSPM can install`}
               >
                 <dt className="order-2 mt-0.5 text-[11.5px] font-medium text-brand">
                   Installable →
@@ -558,7 +560,7 @@ export function HomeView() {
                   ) : statsError ? (
                     <span className="text-muted-foreground">—</span>
                   ) : (
-                    "…"
+                    "55,113"
                   )}
                 </dd>
               </NavLink>

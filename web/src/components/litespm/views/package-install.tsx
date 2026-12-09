@@ -211,7 +211,20 @@ export function InstallSection({
               })}
           </div>
 
-          <InstallBar command={installCommand!} />
+          <div className="space-y-2.5">
+            <div>
+              <p className="mb-1 text-[11px] font-medium text-muted-foreground">
+                1. Preview diff &amp; backup path (dry run, makes no changes):
+              </p>
+              <InstallBar command={`${installCommand!} --dry-run`} />
+            </div>
+            <div>
+              <p className="mb-1 text-[11px] font-medium text-foreground">
+                2. Install into <span className="font-mono">{host}</span>:
+              </p>
+              <InstallBar command={installCommand!} />
+            </div>
+          </div>
           <p className="mt-2.5 text-[12px] leading-relaxed text-muted-foreground">
             Writes <span className="font-mono text-[11px]">{host}</span>&apos;s own config —
             previewed, backed up, and recorded in the ledger. Works with {data.installTargets.length}{" "}

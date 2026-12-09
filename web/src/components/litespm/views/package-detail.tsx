@@ -416,10 +416,10 @@ function PackageDetailBody({ data }: { data: PackageDetailData }) {
                 <p className="text-[10.5px] font-sans font-medium text-muted-foreground">Add official LiteSPM badge to README:</p>
                 <div className="flex items-center justify-between gap-1 overflow-hidden">
                   <code className="truncate text-foreground/90 font-mono text-[10px]">
-                    {`[![LiteSPM](https://img.shields.io/badge/install-litespm-10b981?logo=terminal)](https://lite-spm-nine.vercel.app/package/${encodeURIComponent(data.linkKey)})`}
+                    {`[![LiteSPM](https://img.shields.io/badge/install-litespm-10b981?logo=terminal)](${process.env.NEXT_PUBLIC_SITE_ORIGIN || "https://litespm-web.sarveshbh-2022.workers.dev"}/package/${encodeURIComponent(data.linkKey)})`}
                   </code>
                   <CopyButton
-                    value={`[![LiteSPM](https://img.shields.io/badge/install-litespm-10b981?logo=terminal)](https://lite-spm-nine.vercel.app/package/${encodeURIComponent(data.linkKey)})`}
+                    value={`[![LiteSPM](https://img.shields.io/badge/install-litespm-10b981?logo=terminal)](${process.env.NEXT_PUBLIC_SITE_ORIGIN || "https://litespm-web.sarveshbh-2022.workers.dev"}/package/${encodeURIComponent(data.linkKey)})`}
                     label="Copy"
                   />
                 </div>

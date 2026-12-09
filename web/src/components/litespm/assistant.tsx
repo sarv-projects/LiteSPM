@@ -1548,8 +1548,25 @@ export function Assistant() {
     </div>
   );
 
+  const launcher = !open ? (
+    <button
+      type="button"
+      onClick={() => setAssistant(true)}
+      aria-label="Open liteAI assistant"
+      title="Ask liteAI about LiteSPM packages, agents, and docs"
+      className={cn(
+        "fixed right-5 z-50 inline-flex items-center gap-2 rounded-full border border-brand/40 bg-brand px-4 py-2.5 text-[13px] font-semibold text-brand-foreground shadow-[0_12px_32px_-8px_rgba(16,185,129,0.55)] transition-all hover:scale-[1.03] hover:bg-brand/95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand",
+        compareActive ? "bottom-20" : "bottom-5",
+      )}
+    >
+      <Sparkles className="h-4 w-4" aria-hidden="true" />
+      <span>Ask AI</span>
+    </button>
+  ) : null;
+
   return createPortal(
     <>
+      {launcher}
       {panel}
     </>,
     document.body,
