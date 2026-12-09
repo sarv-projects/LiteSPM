@@ -1,4 +1,4 @@
-﻿<#
+<#
 .SYNOPSIS
     LiteSPM Standalone Binary Installer for Windows (PowerShell)
 .DESCRIPTION
@@ -18,6 +18,7 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+$ProgressPreference = "SilentlyContinue"
 
 # Ensure TLS 1.2+ is enabled for secure downloads
 try {
@@ -52,17 +53,17 @@ function Write-Step {
 
 function Write-Success {
     param([string]$Message)
-    Write-Host "$green$bold✔$reset $Message"
+    Write-Host "$green$bold[OK]$reset $Message"
 }
 
 function Write-Warn {
     param([string]$Message)
-    Write-Host "$yellow$bold!$reset $Message"
+    Write-Host "$yellow$bold[!]$reset $Message"
 }
 
 function Write-Err {
     param([string]$Message)
-    Write-Host "$red$bold✗$reset $Message"
+    Write-Host "$red$bold[X]$reset $Message"
 }
 
 # Banner
@@ -72,7 +73,7 @@ Write-Host "$emerald$bold | |   (_) |_ ___/ ___||  _ \|  \/  |$reset"
 Write-Host "$emerald$bold | |   | | __/ _ \___ \| |_) | |\/| |$reset"
 Write-Host "$emerald$bold | |___| | ||  __/___) |  __/| |  | |$reset"
 Write-Host "$emerald$bold |_____|_|\__\___|____/|_|   |_|  |_|$reset"
-Write-Host "$dim  The Package Manager for AI Agents — Windows Standalone Installer$reset"
+Write-Host "$dim  The Package Manager for AI Agents - Windows Standalone Installer$reset"
 Write-Host ""
 
 # 1. Architecture Detection (check WOW64 PROCESSOR_ARCHITEW6432 first)
@@ -150,7 +151,12 @@ if ($env:LITESPM_LOCAL_BINARY -or $env:LITESPM_SKIP_CHECKSUM -eq "1") {
     $verified = $true
 } else {
     try {
-        $checksums = (Invoke-WebRequest -Uri $checksumUrl -UseBasicParsing -TimeoutSec 15).Content
+        $rawChecksums = (Invoke-WebRequest -Uri $checksumUrl -UseBasicParsing -TimeoutSec 15).Content
+        if ($rawChecksums -is [byte[]]) {
+            $checksums = [System.Text.Encoding]::UTF8.GetString($rawChecksums)
+        } else {
+            $checksums = [string]$rawChecksums
+        }
     } catch {
         Write-Err "Failed to download $checksumUrl`: $_. Set LITESPM_SKIP_CHECKSUM=1 to bypass."
         Remove-Item $tempFile -Force -ErrorAction SilentlyContinue

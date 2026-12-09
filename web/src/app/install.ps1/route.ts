@@ -8,7 +8,7 @@ export async function GET() {
     const bytes = await readLocalOrAssetBytes("install.ps1", [
       path.join(process.cwd(), "public", "install.ps1"),
     ]);
-    if (bytes) content = bytes.toString("utf8");
+    if (bytes) content = bytes.toString("utf8").replace(/^\uFEFF/, "");
   } catch {
     /* retain explicit 500 response */
   }
