@@ -236,12 +236,13 @@ func uiElapsed(d time.Duration) string {
 // an arrow-key confirm on a terminal, the one-line [y/N] prompt otherwise.
 // Declining, cancelling and an ended input all mean "no".
 func askApply(out io.Writer, question string) bool {
-	if terminalUIAvailable(os.Stdin, out) {
+	in := interactiveStdin()
+	if terminalUIAvailable(in, out) {
 		fmt.Fprintln(out, "")
-		ok, _ := uiConfirm(os.Stdin, out, question, "", "Apply", "Cancel", false)
+		ok, _ := uiConfirm(in, out, question, "", "Apply", "Cancel", false)
 		return ok
 	}
 	fmt.Fprintf(out, "\n%s [y/N] ", question)
-	line, _ := bufio.NewReader(os.Stdin).ReadString('\n')
+	line, _ := bufio.NewReader(in).ReadString('\n')
 	return isAffirmative(line)
 }

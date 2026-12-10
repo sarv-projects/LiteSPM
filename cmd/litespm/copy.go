@@ -326,7 +326,8 @@ func runCopyTo(out io.Writer, args []string) int {
 		return 0
 	}
 
-	interactive := isTerminal(os.Stdin) && isTerminal(os.Stdout)
+	in := interactiveStdin()
+	interactive := isTerminal(in) && isTerminal(os.Stdout)
 
 	// ---- conflict gate. Only the default `ask` strategy reaches this point
 	// with unresolved conflicts; every other strategy was applied while the
@@ -336,7 +337,7 @@ func runCopyTo(out io.Writer, args []string) int {
 		switch {
 		case interactive:
 			fmt.Fprintf(out, "\n%d conflict(s) need a decision:\n", len(unresolved))
-			reader := bufio.NewReader(os.Stdin)
+			reader := bufio.NewReader(in)
 			for _, c := range unresolved {
 				decision, aborted := askConflictDecision(reader, out, c)
 				if aborted {
@@ -394,8 +395,9 @@ func runCopyTo(out io.Writer, args []string) int {
 // An unrecognised answer re-asks; "a" (or EOF) reports an abort so the run
 // stops with nothing written.
 func askConflictDecision(in *bufio.Reader, out io.Writer, c porting.Conflict) (string, bool) {
-	if terminalUIAvailable(os.Stdin, out) {
-		id, ok, err := uiSelectOne(os.Stdin, out, fmt.Sprintf("%s %s", c.Kind, c.ID), c.Detail,
+	ttyIn := interactiveStdin()
+	if terminalUIAvailable(ttyIn, out) {
+		id, ok, err := uiSelectOne(ttyIn, out, fmt.Sprintf("%s %s", c.Kind, c.ID), c.Detail,
 			[]choiceOption{
 				{ID: porting.StrategyKeepTarget, Label: "Keep the target", Hint: "leave the existing entry"},
 				{ID: porting.StrategyUseSource, Label: "Use the source", Hint: "replace the existing entry"},

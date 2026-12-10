@@ -350,7 +350,8 @@ func runApprove(args []string) {
 		os.Exit(2)
 	}
 	planID := args[0]
-	if !isTerminal(os.Stdin) || !isTerminal(os.Stdout) {
+	in := interactiveStdin()
+	if !isTerminal(in) || !isTerminal(os.Stdout) {
 		fmt.Fprintln(os.Stderr, "litespm approve requires an interactive terminal: approvals are given by a person, not a script.")
 		os.Exit(1)
 	}
@@ -390,7 +391,7 @@ func runApprove(args []string) {
 	fmt.Printf("Plan %s\n", plan.PlanID)
 	writeApprovalPrompt(os.Stdout, plan)
 	fmt.Print("Type 'yes' to approve this install: ")
-	line, _ := bufio.NewReader(os.Stdin).ReadString('\n')
+	line, _ := bufio.NewReader(in).ReadString('\n')
 	if strings.ToLower(strings.TrimSpace(line)) != "yes" {
 		fmt.Println("Not approved.")
 		os.Exit(1)

@@ -83,7 +83,7 @@ function paramsFor(query: ExploreQuery): URLSearchParams {
   if (query.installability) params.set("installability", query.installability);
   if (query.transport) params.set("transport", query.transport);
   if (query.host) params.set("host", query.host);
-  if (query.installable) params.set("installable", query.installable);
+  params.set("installable", query.installable ?? "1");
   return params;
 }
 

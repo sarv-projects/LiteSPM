@@ -29,7 +29,7 @@ const { readJsonBody, RequestBodyTooLargeError } = bodyContext.__test;
 
 const request = (chunks, headers = {}) => new Request("https://test.invalid", {
   method: "POST",
-  headers,
+  headers: { "content-type": "application/json", ...headers },
   body: new ReadableStream({
     start(controller) {
       for (const chunk of chunks) controller.enqueue(new TextEncoder().encode(chunk));

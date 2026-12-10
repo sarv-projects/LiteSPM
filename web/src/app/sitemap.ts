@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
 import { availabilityOf } from "@/server/litespm/availability";
+import { getD1, isCloudflareWorkersRuntime, readPrecomputedJson } from "@/server/litespm/d1-catalog";
 import { getDataset } from "@/server/litespm/dataset";
 
 const SITE_ORIGIN = process.env.NEXT_PUBLIC_SITE_ORIGIN || "https://litespm-web.sarveshbh-2022.workers.dev";
@@ -21,14 +22,24 @@ const DOC_SECTIONS = [
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const baseUrl = SITE_ORIGIN;
+  const useWorkers = isCloudflareWorkersRuntime();
   let releaseDate = new Date("2026-11-05T00:00:00Z");
 
-  try {
-    const ds = await getDataset();
-    if (ds.release?.createdAt) {
-      releaseDate = new Date(ds.release.createdAt);
-    }
-  } catch {}
+  if (!useWorkers) {
+    try {
+      const ds = await getDataset();
+      if (ds.release?.createdAt) {
+        releaseDate = new Date(ds.release.createdAt);
+      }
+    } catch {}
+  } else {
+    try {
+      const meta = await readPrecomputedJson<{ release?: { createdAt?: string } }>("meta.json");
+      if (meta?.release?.createdAt) {
+        releaseDate = new Date(meta.release.createdAt);
+      }
+    } catch {}
+  }
 
   // Core primary routes
   const routes: MetadataRoute.Sitemap = [
@@ -93,6 +104,34 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   }
 
   try {
+    if (useWorkers) {
+      const hostsJson = await readPrecomputedJson<{ hosts?: Array<{ id: string }> }>("hosts.json");
+      for (const host of hostsJson?.hosts ?? []) {
+        routes.push({
+          url: `${baseUrl}/agent/${encodeURIComponent(host.id)}`,
+          lastModified: releaseDate,
+          changeFrequency: "weekly",
+          priority: 0.7,
+        });
+      }
+
+      const d1 = getD1();
+      if (d1) {
+        const res = await d1
+          .prepare("SELECT linkKey, slug, id FROM CatalogListing WHERE installable = 1 ORDER BY rankScore DESC LIMIT 5000")
+          .all<{ linkKey?: string | null; slug?: string | null; id: string }>();
+        for (const pkg of res.results ?? []) {
+          routes.push({
+            url: `${baseUrl}/package/${encodeURIComponent(pkg.linkKey || pkg.slug || pkg.id).replace(/%3A/g, ":")}`,
+            lastModified: releaseDate,
+            changeFrequency: "weekly",
+            priority: 0.6,
+          });
+        }
+      }
+      return routes;
+    }
+
     const dataset = await getDataset();
 
     // Index popular agent hosts

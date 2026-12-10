@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"path/filepath"
 	"runtime"
 	"strings"
 	"unicode"
@@ -79,6 +80,10 @@ func (a *GenericAdapter) DetectConfig(ctx context.Context, scope domain.InstallS
 		if err != nil {
 			return "", err
 		}
+		cleaned := filepath.Clean(root)
+		if cleaned == filepath.Dir(cleaned) {
+			return "", fmt.Errorf("%s: refusing project-scope config path at filesystem root %s", a.Target.Name, cleaned)
+		}
 		// The additional documented locations are tried when the primary
 		// does not exist, so a host that keeps its config in one of two
 		// places is still found.
@@ -99,6 +104,10 @@ func (a *GenericAdapter) DetectConfig(ctx context.Context, scope domain.InstallS
 		root, err := os.Getwd()
 		if err != nil {
 			return "", err
+		}
+		cleaned := filepath.Clean(root)
+		if cleaned == filepath.Dir(cleaned) {
+			return "", fmt.Errorf("%s only supports project-scope config and cannot default to filesystem root %s", a.Target.Name, cleaned)
 		}
 		return a.Target.ProjectPath(root), nil
 	}

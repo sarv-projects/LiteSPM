@@ -12,8 +12,8 @@ import (
 // and no way to say "no".
 func TestConfirmHostWriteRefusesNonInteractiveWithoutYes(t *testing.T) {
 	plan := &host.HostChangePlan{
-		HostID:        "claude-code",
-		ConfigPath:    filepath.Join(t.TempDir(), ".claude.json"),
+		HostID:          "claude-code",
+		ConfigPath:      filepath.Join(t.TempDir(), ".claude.json"),
 		OriginalContent: "{\n}\n",
 		ProposedContent: "{\n  \"mcpServers\": {}\n}\n",
 	}

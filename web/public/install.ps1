@@ -34,8 +34,22 @@ if ([string]::IsNullOrWhiteSpace($InstallDir)) {
     $InstallDir = Join-Path $HOME ".litespm\bin"
 }
 
-# ANSI color codes (honor NO_COLOR)
-$noColor = -not [string]::IsNullOrEmpty($env:NO_COLOR)
+# ANSI color codes (honor NO_COLOR, redirected stdout, and PS 5.1 VT capability)
+$vtSupported = $false
+try {
+    if (-not [Console]::IsOutputRedirected) {
+        if ($PSVersionTable.PSVersion.Major -ge 7) {
+            $vtSupported = $true
+        } elseif ($Host.UI -and $Host.UI.SupportsVirtualTerminal) {
+            $vtSupported = $true
+        } elseif (-not [string]::IsNullOrEmpty($env:WT_SESSION) -or $env:TERM_PROGRAM -eq "vscode") {
+            $vtSupported = $true
+        }
+    }
+} catch {
+    $vtSupported = $false
+}
+$noColor = (-not [string]::IsNullOrEmpty($env:NO_COLOR)) -or (-not $vtSupported)
 $esc = [char]27
 $green = if ($noColor) { "" } else { "$esc[38;2;16;185;129m" }
 $emerald = if ($noColor) { "" } else { "$esc[38;2;52;211;153m" }
@@ -96,6 +110,7 @@ if ([string]::IsNullOrWhiteSpace($Version)) {
     $downloadUrl = "https://github.com/$Repo/releases/latest/download/$binaryName"
     $checksumUrl = "https://github.com/$Repo/releases/latest/download/SHA256SUMS.txt"
 } else {
+    $Version = $Version.Trim().TrimStart('v')
     Write-Step "2/4" "Downloading LiteSPM v$Version..."
     $downloadUrl = "https://github.com/$Repo/releases/download/v$Version/$binaryName"
     $checksumUrl = "https://github.com/$Repo/releases/download/v$Version/SHA256SUMS.txt"
@@ -121,20 +136,9 @@ if ($env:LITESPM_LOCAL_BINARY -and (Test-Path $env:LITESPM_LOCAL_BINARY)) {
         Invoke-WebRequest -Uri $downloadUrl -OutFile $tempFile -UseBasicParsing -TimeoutSec 45
         $downloaded = $true
     } catch {
-        # Check if an existing repo root build is available before failing
-        if ($PSScriptRoot) {
-            $rootBuilt = Join-Path $PSScriptRoot "..\litespm.exe"
-            if (Test-Path $rootBuilt) {
-                Write-Warn "GitHub Release asset not reachable; falling back to locally built binary..."
-                Copy-Item -Path $rootBuilt -Destination $tempFile -Force
-                $downloaded = $true
-            }
-        }
-        if (-not $downloaded) {
-            Write-Err "Failed to download $downloadUrl`: $_"
-            if (Test-Path $tempFile) { Remove-Item $tempFile -Force }
-            exit 1
-        }
+        Write-Err "Failed to download $downloadUrl`: $_"
+        if (Test-Path $tempFile) { Remove-Item $tempFile -Force }
+        exit 1
     }
 }
 
@@ -189,10 +193,7 @@ if ($env:LITESPM_LOCAL_BINARY -or $env:LITESPM_SKIP_CHECKSUM -eq "1") {
 }
 
 # Move verified binary into place (rename-aside if currently running)
-$oldFile = "$targetFile.old"
-if (Test-Path $oldFile) {
-    Remove-Item $oldFile -Force -ErrorAction SilentlyContinue
-}
+$oldFile = "$targetFile.old.$PID"
 if (Test-Path $targetFile) {
     try {
         Remove-Item $targetFile -Force -ErrorAction Stop
@@ -217,7 +218,7 @@ if (-not $NoPathUpdate -and $env:LITESPM_NO_MODIFY_PATH -ne "1") {
     }
 
     if (-not $alreadyInPath) {
-        $newUserPath = if ([string]::IsNullOrWhiteSpace($userPath)) { $InstallDir } else { "$userPath;$InstallDir" }
+        $newUserPath = if ([string]::IsNullOrWhiteSpace($userPath)) { $InstallDir } else { "$($userPath.TrimEnd(';'));$InstallDir" }
         [Environment]::SetEnvironmentVariable("Path", $newUserPath, "User")
         Write-Host "    Added $bold$InstallDir$reset to User PATH (permanent)"
     } else {

@@ -18,11 +18,11 @@ func TestResolveRemoveIDAcceptsListingID(t *testing.T) {
 	defer db.Close()
 	ctx := context.Background()
 	rec := &domain.InstallRecord{
-		InstallID: "inst_user_demo_abc123",
-		ListingID: "mcp:example:demo",
-		Kind:      domain.KindMCP,
-		Version:   "1.0.0",
-		Scope:     domain.ScopeUser,
+		InstallID:   "inst_user_demo_abc123",
+		ListingID:   "mcp:example:demo",
+		Kind:        domain.KindMCP,
+		Version:     "1.0.0",
+		Scope:       domain.ScopeUser,
 		InstalledAt: time.Now(),
 	}
 	if err := db.SaveInstall(ctx, rec); err != nil {

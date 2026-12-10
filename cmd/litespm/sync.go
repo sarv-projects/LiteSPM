@@ -136,6 +136,9 @@ func runSyncWithOptions(ctx context.Context, out io.Writer, opts syncOptions) in
 	if opts.jsonOut {
 		_ = json.NewEncoder(out).Encode(report)
 	}
+	if len(report.Errors) > 0 {
+		return 1
+	}
 	return 0
 }
 
@@ -143,6 +146,9 @@ func executeSync(ctx context.Context, out io.Writer, opts syncOptions) (*syncRep
 	report := &syncReport{
 		Timestamp: time.Now(),
 		Version:   Version,
+	}
+	if opts.jsonOut {
+		out = io.Discard
 	}
 
 	if !opts.jsonOut {

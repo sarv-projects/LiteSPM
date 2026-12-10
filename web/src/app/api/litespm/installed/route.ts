@@ -17,6 +17,17 @@ export const dynamic = "force-dynamic";
  * instead of pretending the list is empty.
  */
 export async function GET() {
+  if (
+    process.env.NEXT_RUNTIME === "edge" ||
+    typeof (globalThis as { WebSocketPair?: unknown }).WebSocketPair !== "undefined" ||
+    typeof execFile !== "function"
+  ) {
+    return NextResponse.json({
+      available: false,
+      reason: "litespm_cli_unavailable",
+      command: "litespm list --json",
+    });
+  }
   const bin = process.env.LITESPM_BIN?.trim() || "litespm";
   try {
     const { stdout } = await execFileAsync(bin, ["list", "--json"], {

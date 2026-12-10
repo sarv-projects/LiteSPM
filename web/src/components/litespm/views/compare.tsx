@@ -17,6 +17,8 @@ const SEARCHABLE_COUNT = 6;
 export function CompareView({ keys }: { keys: string[] }) {
   const navigate = useApp((s) => s.navigate);
   const compareKeys = useApp((s) => s.compareKeys);
+  const clearCompare = useApp((s) => s.clearCompare);
+  const toggleCompare = useApp((s) => s.toggleCompare);
   const [diffOnly, setDiffOnly] = React.useState(false);
   const [columns, setColumns] = React.useState<CompareColumn[]>([]);
   const [loading, setLoading] = React.useState(true);
@@ -94,8 +96,16 @@ export function CompareView({ keys }: { keys: string[] }) {
   };
 
   const removeColumn = (linkKey: string) => {
+    if (compareKeys.includes(linkKey)) {
+      toggleCompare(linkKey);
+    }
     const next = activeKeys.filter((k) => k !== linkKey);
     navigate(next.length === 0 ? "#/compare" : `#/compare?keys=${next.map(encodeURIComponent).join(",")}`);
+  };
+
+  const handleClear = () => {
+    clearCompare();
+    navigate("#/compare");
   };
 
   return (
@@ -117,7 +127,7 @@ export function CompareView({ keys }: { keys: string[] }) {
           <Button
             variant="outline"
             className="rounded-lg"
-            onClick={() => navigate("#/compare")}
+            onClick={handleClear}
           >
             <X className="h-3.5 w-3.5" /> Clear
           </Button>
@@ -231,7 +241,7 @@ export function CompareView({ keys }: { keys: string[] }) {
                 Try again
               </Button>
             )}
-            <Button variant="outline" size="sm" onClick={() => navigate("#/compare")}>
+            <Button variant="outline" size="sm" onClick={handleClear}>
               Clear selection
             </Button>
           </div>

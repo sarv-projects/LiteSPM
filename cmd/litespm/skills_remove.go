@@ -445,7 +445,8 @@ func runInteractiveSkillsRemove(opts skillsRemoveOptions) {
 		return
 	}
 
-	if terminalUIAvailable(os.Stdin, os.Stdout) {
+	in := interactiveStdin()
+	if terminalUIAvailable(in, os.Stdout) {
 		items := make([]promptItem, 0, len(candidates))
 		for i, c := range candidates {
 			items = append(items, promptItem{
@@ -456,7 +457,7 @@ func runInteractiveSkillsRemove(opts skillsRemoveOptions) {
 				Group:  scopeLabel(c.Scope),
 			})
 		}
-		result, perr := runSearchPrompt(os.Stdin, os.Stdout, searchPromptOptions{
+		result, perr := runSearchPrompt(in, os.Stdout, searchPromptOptions{
 			Title:       fmt.Sprintf("Choose skills to remove  ·  %d installed", len(candidates)),
 			Description: "Type to filter. Nothing is deleted until you confirm.",
 			Items:       items,
@@ -481,7 +482,7 @@ func runInteractiveSkillsRemove(opts skillsRemoveOptions) {
 				tuiPicked = append(tuiPicked, idx)
 			}
 		}
-		ok, cerr := uiConfirm(os.Stdin, os.Stdout,
+		ok, cerr := uiConfirm(in, os.Stdout,
 			fmt.Sprintf("Remove %d skill%s?", len(tuiPicked), plural(len(tuiPicked))),
 			"Only directories the ledger names are deleted; anything you added is kept.", "Remove", "Keep them", false)
 		if cerr != nil || !ok {

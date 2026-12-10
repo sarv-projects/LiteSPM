@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"sort"
@@ -260,7 +261,11 @@ func runSkillsAdd(args []string) {
 		return fetchedSource{src: parsed, root: root, cleanup: clean}, nil
 	}
 
-	fetched, fetchErr := runWithSpinner(context.Background(), os.Stdin, os.Stdout, "Fetching source", fetch)
+	spinOut := io.Writer(os.Stdout)
+	if opts.jsonOut {
+		spinOut = io.Discard
+	}
+	fetched, fetchErr := runWithSpinner(context.Background(), os.Stdin, spinOut, "Fetching source", fetch)
 	if fetchErr != nil {
 		fmt.Fprintf(os.Stderr, "Error: %v\n", fetchErr)
 		os.Exit(1)

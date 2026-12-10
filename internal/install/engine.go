@@ -556,6 +556,16 @@ func (e *Engine) promoteAndCommit(ctx context.Context, opID, stagingDir, extract
 		return '_'
 	}, opts.ListingID)
 	installID := fmt.Sprintf("inst_%s_%s_%s", opts.Scope, safeListing, digestShort)
+	if opts.Scope == domain.ScopeProject {
+		scopeKey := strings.TrimSpace(opts.ProjectRoot)
+		if scopeKey == "" {
+			scopeKey = strings.TrimSpace(opts.WorkspaceID)
+		}
+		if scopeKey != "" {
+			sum := sha256.Sum256([]byte(filepath.Clean(scopeKey)))
+			installID = fmt.Sprintf("inst_%s_%s_%s_%s", opts.Scope, safeListing, hex.EncodeToString(sum[:4]), digestShort)
+		}
+	}
 
 	kind := opts.Kind
 	if kind == "" {

@@ -199,4 +199,10 @@ var items = map[string][]string{
 
 func Items(id string) ([]string, bool) { v, ok := items[id]; return append([]string(nil), v...), ok }
 
-func IDs() []string { out := make([]string, 0, len(items)); for id := range items { out = append(out, id) }; return out }
+func IDs() []string {
+	out := make([]string, 0, len(items))
+	for id := range items {
+		out = append(out, id)
+	}
+	return out
+}

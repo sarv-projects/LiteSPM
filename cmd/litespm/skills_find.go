@@ -133,8 +133,9 @@ var skillsFindIndex = func(paths *config.PlatformPaths) *catalog.Client {
 
 // runSkillsFind is the dispatch entry point for `litespm skills find`.
 func runSkillsFind(args []string) int {
-	interactive := isTerminal(os.Stdin) && isTerminal(os.Stdout)
-	return runSkillsFindTo(os.Stdout, os.Stderr, os.Stdin, interactive, args)
+	in := interactiveStdin()
+	interactive := isTerminal(in) && isTerminal(os.Stdout)
+	return runSkillsFindTo(os.Stdout, os.Stderr, in, interactive, args)
 }
 
 // runSkillsFindTo runs the command against explicit streams; interactive is

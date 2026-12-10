@@ -96,7 +96,7 @@ func maybeAutoUpdate(args []string) {
 		SessionID:   autoUpdateSessionID(),
 		CacheDir:    cacheDir,
 		ExecPath:    execPath,
-		Out:         os.Stdout,
+		Out:         os.Stderr,
 		Check: func(checkCtx context.Context, current string) (*update.UpdateStatus, *update.ReleaseInfo, error) {
 			ctx, cancel := context.WithTimeout(checkCtx, autoUpdateTimeout)
 			defer cancel()
@@ -128,8 +128,16 @@ func autoUpdateCommandAllowed(args []string) bool {
 	}
 	command := args[0]
 	switch command {
-	case "bridge", "daemon", "version", "--version", "-v", "self-update", "update", "uninstall", "help", "--help", "-h":
+	case "bridge", "daemon", "version", "--version", "-v", "self-update", "update", "uninstall", "help", "--help", "-h", "inventory":
 		return false
+	case "marketplace", "market":
+		if len(args) > 1 && args[1] == "rows" {
+			return false
+		}
+	case "skills":
+		if len(args) > 1 && args[1] == "use" {
+			return false
+		}
 	}
 	return true
 }

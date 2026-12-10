@@ -80,12 +80,12 @@ func autoSyncCommandAllowed(args []string) bool {
 // first run should download it before running.
 func commandNeedsCatalog(args []string) bool {
 	if len(args) == 0 {
-		return true // the wizard's find-and-install
+		return false // wizard opens immediately; catalog syncs in background or on demand
 	}
 	switch args[0] {
 	case "search", "lock":
 		return true
-	case "install":
+	case "install", "add", "i":
 		return len(args) < 2 || args[1] != "remove"
 	case "marketplace", "market":
 		return len(args) > 1 && args[1] == "rows"

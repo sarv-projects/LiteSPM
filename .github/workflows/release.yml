@@ -85,14 +85,20 @@ jobs:
             exit 1
           fi
 
+      # A CycloneDX SBOM of the assets exactly as published, uploaded with
+      # them so the artifact list is inspectable without trusting the release
+      # notes. Generated before cosign signing so the SBOM is signed too.
+      - name: Generate SBOM (CycloneDX)
+        uses: anchore/sbom-action@v0
+        with:
+          path: release-assets
+          format: cyclonedx
+          output-file: release-assets/litespm-sbom.cdx.json
+          upload-artifact: false
+
       # Keyless Sigstore signing: every published artifact — binaries, the
-      # checksum listing, the web archive — gets a short-lived Fulcio
-      # certificate bound to THIS workflow run (identity:
-      # https://github.com/<owner>/<repo>/.github/workflows/release.yml@refs/tags/<tag>,
-      # issuer: https://token.actions.githubusercontent.com). That gives
-      # `litespm self-update` a signer identity to check instead of a bare
-      # SHA-256 shipped in the same channel as the binary it protects.
-      # No long-lived signing key exists to rotate or leak.
+      # checksum listing, the web archive, and the SBOM — gets a short-lived
+      # Fulcio certificate bound to THIS workflow run.
       - name: Install cosign
         uses: sigstore/cosign-installer@v3
 
@@ -110,18 +116,6 @@ jobs:
             # internal/trust and `litespm self-update`).
             cosign sign-blob --yes --bundle "$f.sigstore.json" "$f"
           done
-
-      # A CycloneDX SBOM of the assets exactly as published, uploaded with
-      # them so the artifact list is inspectable without trusting the release
-      # notes. (A second, lockfile-derived SBOM path exists in
-      # internal/trust for `litespm.lock` consumers.)
-      - name: Generate SBOM (CycloneDX)
-        uses: anchore/sbom-action@v0
-        with:
-          path: release-assets
-          format: cyclonedx
-          output-file: release-assets/litespm-sbom.cdx.json
-          upload-artifact: false
 
       # Nothing public is created until the installer tests have passed. The
       # release is created as a DRAFT (visible only to repository writers, its

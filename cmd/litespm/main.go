@@ -1505,8 +1505,8 @@ func runSmartRemove(ctx context.Context, args []string) {
 		for _, e := range all {
 			if removeAll || strings.EqualFold(e.SkillName, target) || strings.EqualFold(e.SkillName, cleanTarget) {
 				var skillArgs []string
-				if target != "" {
-					skillArgs = append(skillArgs, target)
+				if cleanTarget != "" {
+					skillArgs = append(skillArgs, cleanTarget)
 				} else if removeAll {
 					skillArgs = append(skillArgs, "--all")
 				}
@@ -1993,7 +1993,7 @@ type installFlags struct {
 	listingID  string
 	listingIDs []string
 	version    string
-	scope     domain.InstallScope
+	scope      domain.InstallScope
 	// scopeSet records an explicit --scope, so --workspace can refuse to
 	// contradict a deliberate `--scope user` instead of quietly overriding it.
 	scopeSet bool
@@ -2356,7 +2356,8 @@ func runInstall(args []string) {
 			fmt.Printf("  • %s\n", id)
 		}
 		if !flags.dryRun && !flags.yes && installConfirmWanted(flags) {
-			ok, cerr := confirmInstallPrompt(os.Stdin, os.Stdout)
+			in := interactiveStdin()
+			ok, cerr := confirmInstallPrompt(in, os.Stdout)
 			if cerr != nil || !ok {
 				fmt.Println("Nothing was written: the bundle plan was not confirmed.")
 				return
@@ -2368,10 +2369,9 @@ func runInstall(args []string) {
 		}
 		// Each child gets its own plan and approval; --yes answers the wrapper's
 		// already-given confirmation and never skips the installer's own gate.
-		extra := append([]string(nil), args[1:]...)
 		pass := []string{"install"}
-		for _, a := range extra {
-			if a != flags.listingID {
+		for _, a := range args {
+			if a != flags.listingID && a != bundleID {
 				pass = append(pass, a)
 			}
 		}

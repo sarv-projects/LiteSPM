@@ -103,7 +103,7 @@ INSTALL_DIR="${LITESPM_INSTALL_DIR:-$HOME/.local/bin}"
 
 # 2. Download Binary
 if [ -n "${LITESPM_VERSION:-}" ]; then
-    VERSION="${LITESPM_VERSION}"
+    VERSION="${LITESPM_VERSION#v}"
     DOWNLOAD_URL="https://github.com/${REPO}/releases/download/v${VERSION}/${TARGET_BINARY}"
     CHECKSUM_URL="https://github.com/${REPO}/releases/download/v${VERSION}/SHA256SUMS.txt"
     log_step "2/4" "Downloading LiteSPM v${VERSION}..."
@@ -127,7 +127,7 @@ download_file() {
     if command -v curl >/dev/null 2>&1; then
         curl -fsSL --retry 3 --connect-timeout 15 -o "${output}" "${url}"
     elif command -v wget >/dev/null 2>&1; then
-        wget -q -O "${output}" "${url}"
+        wget -q --tries=3 --timeout=15 -O "${output}" "${url}"
     else
         log_error "Neither curl nor wget was found on your system."
         exit 1
@@ -216,17 +216,23 @@ esac
 if [ "${NEED_PATH_CONFIG}" -eq 1 ] && [ "${LITESPM_NO_MODIFY_PATH:-0}" != "1" ]; then
     SHELL_PROFILE=""
     CURRENT_SHELL="$(basename "${SHELL:-sh}")"
-    if [ "${CURRENT_SHELL}" = "zsh" ] && [ -f "$HOME/.zshrc" ]; then
+    if [ "${CURRENT_SHELL}" = "zsh" ]; then
         SHELL_PROFILE="$HOME/.zshrc"
-    elif [ "${CURRENT_SHELL}" = "bash" ] && [ -f "$HOME/.bashrc" ]; then
-        SHELL_PROFILE="$HOME/.bashrc"
+    elif [ "${CURRENT_SHELL}" = "bash" ]; then
+        if [ -f "$HOME/.bashrc" ]; then
+            SHELL_PROFILE="$HOME/.bashrc"
+        elif [ -f "$HOME/.bash_profile" ]; then
+            SHELL_PROFILE="$HOME/.bash_profile"
+        else
+            SHELL_PROFILE="$HOME/.bashrc"
+        fi
     elif [ -f "$HOME/.profile" ]; then
         SHELL_PROFILE="$HOME/.profile"
     fi
 
     if [ -n "${SHELL_PROFILE}" ]; then
         LINE_TO_ADD="export PATH=\"${INSTALL_DIR}:\$PATH\""
-        if ! grep -Fq "${INSTALL_DIR}" "${SHELL_PROFILE}" 2>/dev/null && ! grep -qi "litespm" "${SHELL_PROFILE}" 2>/dev/null; then
+        if ! grep -Fq "${INSTALL_DIR}" "${SHELL_PROFILE}" 2>/dev/null; then
             printf "\n# LiteSPM binary\n%s\n" "${LINE_TO_ADD}" >> "${SHELL_PROFILE}"
             log_info "Added ${BOLD}${INSTALL_DIR}${RESET} to ${SHELL_PROFILE}"
         fi

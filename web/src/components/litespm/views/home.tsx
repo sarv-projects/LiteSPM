@@ -111,8 +111,6 @@ const GOAL_LABELS: Record<string, string> = {
   other: "Other",
 };
 
-const HERO_WORDS = ["Add", "tools", "and", "skills", "to", "the", "AI", "agents"];
-
 const INTERACTIVE_DEMO_STEPS = [
   {
     id: "agent",
@@ -129,8 +127,8 @@ const INTERACTIVE_DEMO_STEPS = [
     step: "2. Choose package",
     command: "litespm search \"read pdfs\" --installable",
     output: [
-      "mcp:builtin:mcp-registry:io.github.github-github-mcp-server   [installable]",
       "skill:anthropics:pdf                                        [installable]",
+      "skill:anthropics:docx                                       [installable]",
       "mcp:builtin:mcp-registry:io.github.upstash-context7         [installable]",
     ],
   },

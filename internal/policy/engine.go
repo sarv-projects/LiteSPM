@@ -453,7 +453,10 @@ func (e *Engine) Evaluate(ctx context.Context, input PolicyInput) PolicyDecision
 
 	for _, eff := range input.Effects {
 		switch eff.Effect {
-		case EffectFilesystemWrite, EffectFilesystemDelete, EffectProcessSpawn, EffectNetworkOutbound, EffectExternalWrite, EffectExternalDelete, EffectCredentialRead:
+		case EffectFilesystemWrite, EffectFilesystemDelete, EffectProcessSpawn, EffectProcessSignal,
+			EffectNetworkOutbound, EffectExternalWrite, EffectExternalDelete,
+			EffectCredentialRead, EffectCredentialWrite,
+			EffectSystemConfig, EffectHostConfig, EffectHookExecute:
 			hasDangerousEffects = true
 			askReasons = append(askReasons, string(eff.Effect))
 		}

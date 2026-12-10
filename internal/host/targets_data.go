@@ -829,7 +829,7 @@ var verifiedBridgeTargets = []BridgeTarget{
 		UserPath:       func(home string) string { return filepath.Join(home, ".commandcode", "mcp.json") },
 		ProjectPath:    func(root string) string { return filepath.Join(root, ".mcp.json") },
 		DetectPaths:    []string{".commandcode"},
-		DetectBinaries: []string{"cmd", "cmdc", "command-code"},
+		DetectBinaries: []string{"cmdc", "command-code"},
 		DocsURL:        "https://commandcode.ai/docs/mcp",
 		Note:           "Three scopes: local (projects/<slug>/mcp.json) > project > user. OAuth secrets are stripped into mcp-tokens.json. Remote: a url member with a \"transport\":\"http\" discriminator (the JSON also accepts \"type\" as an alias).",
 	},

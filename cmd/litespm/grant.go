@@ -135,7 +135,8 @@ func runGrant(args []string) {
 func grantIssue(ctx context.Context, db *state.DB, capabilityID string) {
 	// Refuse to run without an interactive terminal so an agent cannot
 	// script its own authorization.
-	if !isTerminal(os.Stdin) || !isTerminal(os.Stdout) {
+	in := interactiveStdin()
+	if !isTerminal(in) || !isTerminal(os.Stdout) {
 		fmt.Fprintln(os.Stderr, "litespm grant requires an interactive terminal: grants are given by a person, not a script.")
 		os.Exit(1)
 	}
@@ -159,7 +160,7 @@ func grantIssue(ctx context.Context, db *state.DB, capabilityID string) {
 	fmt.Printf("  effects : %s\n", strings.Join(grantEffects, ", "))
 	fmt.Printf("  grants  : agents may invoke this tool until the grant is revoked\n")
 	fmt.Print("Type 'yes' to grant this capability: ")
-	line, _ := bufio.NewReader(os.Stdin).ReadString('\n')
+	line, _ := bufio.NewReader(in).ReadString('\n')
 	if strings.ToLower(strings.TrimSpace(line)) != "yes" {
 		fmt.Println("Not granted.")
 		os.Exit(1)

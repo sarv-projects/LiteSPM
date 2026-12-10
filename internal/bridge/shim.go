@@ -91,36 +91,41 @@ type Shim struct {
 	// handshake is answered without it, so an agent never times out the
 	// bridge; the first tool call waits for it instead.
 	pending     <-chan *ipc.Client
-	pendingOnce sync.Once
+	pendingMu   sync.Mutex
+	pendingDone bool
 }
 
 // SetPendingClient hands the shim a daemon connection that is still being
 // established. A nil value on the channel means the connection failed and
 // the shim stays in standalone mode.
 func (s *Shim) SetPendingClient(ch <-chan *ipc.Client) {
+	s.pendingMu.Lock()
 	s.pending = ch
+	s.pendingDone = false
+	s.pendingMu.Unlock()
 }
 
 // pendingClientWait bounds how long a tool call waits for a cold daemon.
 const pendingClientWait = 90 * time.Second
 
 func (s *Shim) awaitClient(ctx context.Context) {
-	if s.client != nil || s.pending == nil {
+	s.pendingMu.Lock()
+	defer s.pendingMu.Unlock()
+	if s.client != nil || s.pending == nil || s.pendingDone {
 		return
 	}
-	s.pendingOnce.Do(func() {
-		timer := time.NewTimer(pendingClientWait)
-		defer timer.Stop()
-		select {
-		case c := <-s.pending:
-			if c != nil {
-				c.SetIdentity("bridge", s.hostID)
-				s.client = c
-			}
-		case <-timer.C:
-		case <-ctx.Done():
+	timer := time.NewTimer(pendingClientWait)
+	defer timer.Stop()
+	select {
+	case c, ok := <-s.pending:
+		s.pendingDone = true
+		if ok && c != nil {
+			c.SetIdentity("bridge", s.hostID)
+			s.client = c
 		}
-	})
+	case <-timer.C:
+	case <-ctx.Done():
+	}
 }
 
 // NewShim creates a new stdio Bridge shim.

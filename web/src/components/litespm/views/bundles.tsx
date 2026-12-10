@@ -56,8 +56,8 @@ export function BundleCard({
   const selectedAgent = useApp((s) => s.selectedAgent);
   const [agent, setAgent] = React.useState(() => selectedAgent ?? "");
   React.useEffect(() => {
-    if (selectedAgent && !agent) setAgent(selectedAgent);
-  }, [selectedAgent, agent]);
+    if (selectedAgent) setAgent(selectedAgent);
+  }, [selectedAgent]);
   const [selectedIds, setSelectedIds] = React.useState<Set<string>>(() => new Set(bundle.items.map((i) => i.id)));
   const [copiedBar, setCopiedBar] = React.useState(false);
   const [copiedInstall, setCopiedInstall] = React.useState(false);
@@ -78,10 +78,12 @@ export function BundleCard({
   const commands = forAgent
     .map((item) => `litespm install ${shellArg(item.id)}${agent ? ` --agent ${shellArg(agent)}` : ""}`)
     .join("\n");
+  const primaryCommand = isFullSubset && skipped === 0 ? bundleCommand : commands;
 
   const copyBundleBar = () => {
+    if (!primaryCommand) return;
     navigator.clipboard
-      ?.writeText(bundleCommand)
+      ?.writeText(primaryCommand)
       .then(() => {
         setCopiedBar(true);
         window.setTimeout(() => setCopiedBar(false), 1600);
@@ -90,8 +92,9 @@ export function BundleCard({
   };
 
   const copyInstallBtn = () => {
+    if (!primaryCommand) return;
     navigator.clipboard
-      ?.writeText(bundleCommand)
+      ?.writeText(primaryCommand)
       .then(() => {
         setCopiedInstall(true);
         window.setTimeout(() => setCopiedInstall(false), 1600);
@@ -118,6 +121,7 @@ export function BundleCard({
       >
         <div className="flex items-start justify-between gap-3">
           <button
+            id={`bundle-${bundle.id}`}
             type="button"
             onClick={() => setDetailsOpen(true)}
             className="text-left font-semibold tracking-tight text-[16px] text-foreground hover:text-brand hover:underline transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-brand"

@@ -241,8 +241,9 @@ func resolveUpdateScope(opts skillsUpdateOptions, entries []skills.LedgerEntry, 
 // auto-detected choice is the default a plain Enter accepts.
 func promptUpdateScope(opts skillsUpdateOptions, entries []skills.LedgerEntry, cwd string) skillsUpdateOptions {
 	auto := detectUpdateScope(entries, cwd)
-	if terminalUIAvailable(os.Stdin, os.Stdout) {
-		id, ok, err := uiSelectOne(os.Stdin, os.Stdout, "Update scope",
+	in := interactiveStdin()
+	if terminalUIAvailable(in, os.Stdout) {
+		id, ok, err := uiSelectOne(in, os.Stdout, "Update scope",
 			fmt.Sprintf("Which installs should be refreshed? Detected: %s.", scopeLabel(auto)),
 			[]choiceOption{
 				{ID: "project", Label: "This project only"},
@@ -865,10 +866,13 @@ var gitCloneEnv = []string{
 	"GIT_ALLOW_PROTOCOL=https:ssh:git",
 	"GIT_TERMINAL_PROMPT=0",
 	"GIT_LFS_SKIP_SMUDGE=1",
-	"filter.lfs.required=false",
-	"filter.lfs.smudge=",
-	"filter.lfs.clean=",
-	"filter.lfs.process=",
+}
+
+var gitCloneLFSArgs = []string{
+	"-c", "filter.lfs.required=false",
+	"-c", "filter.lfs.smudge=",
+	"-c", "filter.lfs.clean=",
+	"-c", "filter.lfs.process=",
 }
 
 // gitCloneTimeout bounds a clone. Without it a hung TCP peer hangs the CLI
@@ -909,6 +913,10 @@ func fallbackCatalogSkillSource(repoPath string) (skills.SkillSource, bool) {
 }
 
 func fetchSkillSourceTree(src skills.SkillSource) (root string, cleanup func(), err error) {
+	return fetchSkillSourceTreeInner(src, true)
+}
+
+func fetchSkillSourceTreeInner(src skills.SkillSource, allowCatalogFallback bool) (root string, cleanup func(), err error) {
 	if src.Kind == "local" {
 		return src.LocalDir, func() {}, nil
 	}
@@ -955,10 +963,13 @@ func fetchSkillSourceTree(src skills.SkillSource) (root string, cleanup func(), 
 	if token == "" {
 		token = strings.TrimSpace(os.Getenv("GH_TOKEN"))
 	}
-	gitArgs := args
+	gitArgs := append(append([]string(nil), gitCloneLFSArgs...), args...)
+	var authHeader string
+	var encodedAuth string
 	if token != "" && strings.Contains(src.CloneURL, "github.com") {
-		authHeader := "AUTHORIZATION: basic " + base64.StdEncoding.EncodeToString([]byte("x-access-token:"+token))
-		gitArgs = append([]string{"-c", "http.https://github.com/.extraHeader=" + authHeader}, args...)
+		encodedAuth = base64.StdEncoding.EncodeToString([]byte("x-access-token:" + token))
+		authHeader = "AUTHORIZATION: basic " + encodedAuth
+		gitArgs = append([]string{"-c", "http.https://github.com/.extraHeader=" + authHeader}, gitArgs...)
 	}
 
 	cloneCtx, cancel := context.WithTimeout(context.Background(), gitCloneTimeout)
@@ -981,10 +992,10 @@ func fetchSkillSourceTree(src skills.SkillSource) (root string, cleanup func(), 
 		}
 
 		// Fallback to checking local catalog if repoPath matches a catalog skill ID (e.g. anthropics/pdf -> skill:anthropics:pdf)
-		if src.RepoPath != "" {
-			if catSrc, ok := fallbackCatalogSkillSource(src.RepoPath); ok {
+		if allowCatalogFallback && src.RepoPath != "" {
+			if catSrc, ok := fallbackCatalogSkillSource(src.RepoPath); ok && (catSrc.CloneURL != src.CloneURL || catSrc.Pin != src.Pin) {
 				_ = os.RemoveAll(tmp)
-				return fetchSkillSourceTree(catSrc)
+				return fetchSkillSourceTreeInner(catSrc, false)
 			}
 		}
 
@@ -995,6 +1006,12 @@ func fetchSkillSourceTree(src skills.SkillSource) (root string, cleanup func(), 
 		errStr := strings.TrimSpace(string(out))
 		if token != "" {
 			errStr = strings.ReplaceAll(errStr, token, "[REDACTED]")
+		}
+		if encodedAuth != "" {
+			errStr = strings.ReplaceAll(errStr, encodedAuth, "[REDACTED]")
+		}
+		if authHeader != "" {
+			errStr = strings.ReplaceAll(errStr, authHeader, "[REDACTED]")
 		}
 		return "", nil, fmt.Errorf("failed to clone %s: %v\n%s", src.Display, cloneErr, errStr)
 	}

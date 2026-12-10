@@ -63,5 +63,12 @@ export function databaseConfigured(): boolean {
 
 export function getDatabase(): PrismaClient {
   if (!databaseConfigured()) throw new Error("Database storage is not configured");
+  const d1 = getCloudflareD1();
+  if (d1) {
+    // Cloudflare Workers forbids reusing I/O-bound D1 bindings across requests;
+    // construct a lightweight request-scoped PrismaClient instead of caching on globalThis.
+    const adapter = new PrismaD1(d1);
+    return new PrismaClient({ adapter, log: ["warn", "error"] });
+  }
   return (globalForPrisma.prisma ??= createPrismaClient());
 }
