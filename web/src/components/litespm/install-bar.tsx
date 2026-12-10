@@ -63,7 +63,7 @@ export function InstallBar({
       </span>
       <code
         className={cn(
-          "min-w-0 flex-1 overflow-x-auto whitespace-nowrap no-scrollbar px-3.5 py-2.5 font-mono text-[11.5px] sm:text-[12.5px] text-[oklch(0.93_0.01_163)]",
+          "min-w-0 flex-1 whitespace-pre-wrap break-all px-3.5 py-2.5 font-mono text-[11.5px] leading-relaxed sm:text-[12.5px] text-[oklch(0.93_0.01_163)]",
           compact && "px-3 py-2 text-[11.5px]",
         )}
         title={command}
@@ -73,7 +73,8 @@ export function InstallBar({
       <button
         type="button"
         onClick={copy}
-        aria-label={copied ? "Copied install command" : "Copy install command"}
+        aria-label={copied ? resolvedCopiedLabel : resolvedCopyLabel}
+        title={copied ? resolvedCopiedLabel : resolvedCopyLabel}
         className={cn(
           "shrink-0 border-l border-white/10 bg-white/[0.04] px-3.5 text-[11.5px] font-medium text-white/70 transition-colors hover:bg-brand/15 hover:text-brand",
           compact && "px-3",
