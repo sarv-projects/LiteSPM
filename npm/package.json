@@ -1,6 +1,6 @@
 {
   "name": "litespm",
-  "version": "0.6.1",
+  "version": "0.6.2",
   "description": "The package manager for AI agents — MCP servers, skills and plugins through one local bridge.",
   "bin": {
     "litespm": "bin/litespm.js",
