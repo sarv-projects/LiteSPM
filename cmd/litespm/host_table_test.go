@@ -72,7 +72,7 @@ func fmtSscanCount(line string, n *int) (int, error) {
 
 func TestRenderHostDetect_LegendNextStepAndNoDriveRootPaths(t *testing.T) {
 	var b bytes.Buffer
-	if code := renderHostDetect(context.Background(), &b, t.TempDir()); code != 0 {
+	if code := renderHostDetect(context.Background(), &b, t.TempDir(), true); code != 0 {
 		t.Fatalf("code %d", code)
 	}
 	out := b.String()
@@ -84,6 +84,20 @@ func TestRenderHostDetect_LegendNextStepAndNoDriveRootPaths(t *testing.T) {
 	}
 	if !strings.Contains(out, "project only — run inside a project") {
 		t.Errorf("project-only note missing:\n%s", out)
+	}
+
+	var detectedOnly bytes.Buffer
+	if code := renderHostDetect(context.Background(), &detectedOnly, t.TempDir(), false); code != 0 {
+		t.Fatalf("detected-only code %d", code)
+	}
+	dOut := detectedOnly.String()
+	for _, line := range strings.Split(dOut, "\n") {
+		if strings.Contains(line, "  missing  ") {
+			t.Errorf("default host detect should hide missing hosts, got line: %s", line)
+		}
+	}
+	if !strings.Contains(dOut, "--all") {
+		t.Errorf("default host detect should mention --all:\n%s", dOut)
 	}
 }
 

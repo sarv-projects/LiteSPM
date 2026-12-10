@@ -835,7 +835,7 @@ EXAMPLES
 Run `+"`litespm help <command>`"+` for detail on one command, `+"`litespm help concepts`"+`
 for the vocabulary. Exit codes: 0 success · 1 refused or failed · 2 usage.
 
-Documentation: https://github.com/sarv-projects/litespm
+Documentation: https://litespm-web.sarveshbh-2022.workers.dev/docs
 `)
 }
 

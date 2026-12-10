@@ -1356,7 +1356,7 @@ func (w *Wizard) actionRunAudit(ctx context.Context) error {
 func (w *Wizard) actionDetectAgents(ctx context.Context) error {
 	fmt.Fprintln(w.out, "\nScanning this machine for supported AI agent hosts...")
 	cwd, _ := os.Getwd()
-	renderHostDetect(ctx, w.out, cwd)
+	renderHostDetect(ctx, w.out, cwd, false)
 	return nil
 }
 

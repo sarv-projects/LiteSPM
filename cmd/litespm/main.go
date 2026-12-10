@@ -1089,8 +1089,9 @@ func runHostCommand(args []string) {
 			runHelp([]string{"host"})
 			return
 		}
+		showAll := hasFlag(args[1:], "--all") || hasFlag(args[1:], "-a")
 		cwd, _ := os.Getwd()
-		if code := renderHostDetect(ctx, os.Stdout, cwd); code != 0 {
+		if code := renderHostDetect(ctx, os.Stdout, cwd, showAll); code != 0 {
 			os.Exit(code)
 		}
 
