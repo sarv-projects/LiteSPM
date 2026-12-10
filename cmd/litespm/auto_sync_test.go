@@ -26,8 +26,8 @@ func TestAutoSyncCommandPolicy(t *testing.T) {
 		}
 	}
 	needs := map[string]bool{
-		"search x": true, "install id": true, "install remove inst": false, "marketplace rows": true,
-		"marketplace": false, "skills find": true, "skills list": false, "list": false, "": true,
+		"search x": true, "install id": true, "add id": true, "i id": true, "install remove inst": false, "marketplace rows": true,
+		"marketplace": false, "skills find": true, "skills list": false, "list": false, "": false,
 	}
 	for line, want := range needs {
 		var args []string

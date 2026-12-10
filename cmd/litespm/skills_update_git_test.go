@@ -51,9 +51,17 @@ func TestGitCloneEnvIsHardened(t *testing.T) {
 	if got["GIT_LFS_SKIP_SMUDGE"] != "1" {
 		t.Errorf("GIT_LFS_SKIP_SMUDGE = %q, want \"1\"", got["GIT_LFS_SKIP_SMUDGE"])
 	}
+	lfsConfig := map[string]bool{}
+	for i := 0; i+1 < len(gitCloneLFSArgs); i += 2 {
+		if gitCloneLFSArgs[i] == "-c" {
+			if k, _, ok := strings.Cut(gitCloneLFSArgs[i+1], "="); ok {
+				lfsConfig[k] = true
+			}
+		}
+	}
 	for _, k := range []string{"filter.lfs.required", "filter.lfs.smudge", "filter.lfs.clean", "filter.lfs.process"} {
-		if _, ok := got[k]; !ok {
-			t.Errorf("gitCloneEnv is missing the %s override, so a broken global LFS filter still fails checkout", k)
+		if !lfsConfig[k] {
+			t.Errorf("gitCloneLFSArgs is missing the -c %s override, so a broken global LFS filter still fails checkout", k)
 		}
 	}
 }
