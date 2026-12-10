@@ -306,6 +306,26 @@ details[open] .faq-answer { grid-template-rows: 1fr; opacity: 1; }
   border-radius: 6px;
 }
 
+
+/* Slow GPU-only spotlight drift behind TerminalHero (Track A Suite 1). */
+@keyframes spotlight-drift {
+  0%, 100% { transform: translate3d(0px, 0px, 0) scale(1); opacity: 0.72; }
+  50% { transform: translate3d(14px, -10px, 0) scale(1.06); opacity: 0.92; }
+}
+.terminal-spotlight-drift {
+  animation: spotlight-drift 11s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+/* Subtle SHA-256 matched badge pulse on Restore from backup tab (Track A Suite 2). */
+@keyframes sha-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.35); }
+  50% { box-shadow: 0 0 0 6px rgba(16, 185, 129, 0); }
+}
+.sha-badge-pulse {
+  animation: sha-pulse 2.2s ease-out infinite;
+}
+
 /* Respect the OS "reduce motion" setting for CSS-driven motion too
    (framer-motion is covered by <MotionConfig reducedMotion="user">). */
 @media (prefers-reduced-motion: reduce) {

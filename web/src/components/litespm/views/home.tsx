@@ -17,7 +17,10 @@ import {
   Flame,
   History,
   Minus,
+  Copy,
   Package,
+  Pause,
+  Play,
   RotateCcw,
   Search,
   ShieldCheck,
@@ -54,10 +57,11 @@ import type {
   TrendingItem,
 } from "@/lib/litespm/types";
 import facts from "@/lib/litespm/site-facts.json";
+import hostsData from "../../../../data/hosts.json";
 import { IN_AGENT } from "@/lib/litespm/in-agent";
 import { InstallBar } from "../install-bar";
 import { NavLink } from "../nav-link";
-import { TerminalHero } from "../terminal";
+import { HERO_HOSTS, TerminalHero, type HeroHostId } from "../terminal";
 import { KindBadge, SectionHeading } from "../primitives";
 import { PopularBundles } from "./bundles";
 
@@ -185,6 +189,10 @@ const TOP_AGENTS: Array<{ name: string; id: string; tag: string }> = [
   { name: "Devin", id: "devin", tag: "Agent" },
 ];
 
+const PUBLISHED_50_HOSTS = (hostsData as Array<{ id: string; name: string; format?: string }>).slice(0, 50);
+const MARQUEE_ROW_A = PUBLISHED_50_HOSTS.slice(0, 25);
+const MARQUEE_ROW_B = PUBLISHED_50_HOSTS.slice(25, 50);
+
 /** Inward-pinching bracket micro-interaction inspired by architectural CLI docs. */
 function BracketLabel({ children }: { children: React.ReactNode }) {
   return (
@@ -220,15 +228,21 @@ export function HomeView() {
   const [featuredError, setFeaturedError] = React.useState(false);
   const [listsError, setListsError] = React.useState(false);
   const [showcaseTab, setShowcaseTab] = React.useState<ShowcaseTab>("connect");
+  const [showcaseApplied, setShowcaseApplied] = React.useState(false);
+  const [heroHost, setHeroHost] = React.useState<HeroHostId>("claude-code");
+  const [marqueePaused, setMarqueePaused] = React.useState(false);
+  const [stickyVisible, setStickyVisible] = React.useState(false);
+  const [stickyCopied, setStickyCopied] = React.useState(false);
   const [openAccordions, setOpenAccordions] = React.useState<Record<string, boolean>>({});
   const [exploreTab, setExploreTab] = React.useState<ExploreTab>("ranked");
   const selectedAgent = useApp((s) => s.selectedAgent);
   const setAgentPickerOpen = useApp((s) => s.setAgentPickerOpen);
-  type InstallMode = "npm" | "curl" | "powershell";
-  const [installMode, setInstallMode] = React.useState<InstallMode>("npm");
+  type InstallMode = "curl" | "powershell" | "npm";
+  const [installMode, setInstallMode] = React.useState<InstallMode>("curl");
   const [heroQuery, setHeroQuery] = React.useState("");
   const setPalette = useApp((s) => s.setPalette);
   const { entries: recent } = useRecentlyViewed();
+  const installBarRef = React.useRef<HTMLDivElement>(null);
 
   // Pointer spotlight: write CSS variables straight to the element (one rAF
   // per frame, no React state), so moving the mouse never re-renders the page.
@@ -247,6 +261,19 @@ export function HomeView() {
     });
   }, []);
   React.useEffect(() => () => cancelAnimationFrame(pointerFrame.current), []);
+
+  React.useEffect(() => {
+    const el = heroRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        setStickyVisible(!entry.isIntersecting);
+      },
+      { threshold: 0.05 },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   const homeAbortRef = React.useRef<AbortController | null>(null);
 
@@ -345,8 +372,65 @@ export function HomeView() {
     },
   ];
 
+  const activeHostSpec = HERO_HOSTS.find((h) => h.id === heroHost) ?? HERO_HOSTS[0];
+
   return (
     <div className="flex flex-col">
+      {/* Sticky scroll-activated quickstart bar (slides in after hero scrolls out of view) */}
+      <AnimatePresence>
+        {stickyVisible && (
+          <motion.div
+            initial={{ y: "-100%", opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            exit={{ y: "-100%", opacity: 0 }}
+            transition={{ duration: 0.22, ease: "easeOut" }}
+            aria-label="Quickstart bar"
+            className="fixed inset-x-0 top-14 z-30 border-b border-border/70 bg-background/90 backdrop-blur-md shadow-sm"
+          >
+            <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-2 sm:px-6">
+              <div className="flex min-w-0 items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setAgentPickerOpen(true)}
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-brand/35 bg-brand-soft px-2.5 py-1 text-[11.5px] font-semibold text-brand transition-colors hover:bg-brand/20"
+                >
+                  <Cable className="h-3 w-3" aria-hidden="true" />
+                  {selectedAgent ?? activeHostSpec.name}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPalette(true)}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-border/70 bg-card px-2.5 py-1 text-[12px] text-muted-foreground transition-colors hover:border-brand/40 hover:text-foreground"
+                >
+                  <Search className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span className="hidden sm:inline">Search catalog</span>
+                  <kbd className="rounded border border-border/70 bg-muted/60 px-1 py-px font-mono text-[10px]">⌘K</kbd>
+                </button>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  navigator.clipboard?.writeText("npm install -g litespm").catch(() => {});
+                  setStickyCopied(true);
+                  window.setTimeout(() => setStickyCopied(false), 1600);
+                }}
+                className="inline-flex items-center gap-2 rounded-lg border border-border/70 bg-[oklch(0.16_0.01_163)] px-3 py-1 font-mono text-[11.5px] text-white/90 transition-colors hover:border-brand/50"
+                aria-label="Copy npm install -g litespm"
+              >
+                <span className="text-emerald-400">$</span>
+                <span className="hidden sm:inline">npm install -g litespm</span>
+                <span className="sm:hidden">litespm</span>
+                {stickyCopied ? (
+                  <Check className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
+                ) : (
+                  <Copy className="h-3.5 w-3.5 text-white/65" aria-hidden="true" />
+                )}
+              </button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       {/* ------------------------------- hero ------------------------------- */}
       <section
         ref={heroRef}
@@ -371,14 +455,43 @@ export function HomeView() {
                 : `${stats?.hosts ?? facts.hosts} AI agents`}
             </p>
 
-            <h1 className="mt-5 text-[clamp(2.35rem,5.2vw,4.15rem)] font-semibold leading-[1.02] tracking-[-0.04em] text-foreground">
-              One command to power{" "}
-              <span className="text-brand">every AI agent.</span>
+            <h1 className="mt-5 text-[clamp(2.25rem,4.9vw,3.85rem)] font-semibold leading-[1.03] tracking-[-0.04em] text-foreground">
+              Install and manage tools for{" "}
+              <span className="text-brand">your AI coding agent.</span>
             </h1>
 
-            <p className="mt-4 max-w-[54ch] text-[15px] leading-relaxed text-muted-foreground sm:text-[16.5px]">
-              Find and install from {counts ? `${formatFull(counts.all)} indexed` : "68,933 indexed"} ({stats ? `${formatFull(stats.installable)}` : "55,113"} installable) MCP servers, skills, and plugins across Claude Code, Cursor, Codex, Gemini CLI, and 46+ more — with dry-run preview diffs and backed-up rollback.
+            <p className="mt-4 max-w-[56ch] text-[15px] leading-relaxed text-muted-foreground sm:text-[16px]">
+              MCP servers, skills, and supported plugins ({counts ? `${formatFull(counts.all)} indexed` : "68,933 indexed"},{" "}
+              {stats ? `${formatFull(stats.installable)}` : "55,113"} installable) across 50 published hosts ({stats?.hosts ?? facts.hosts} on main).{" "}
+              <strong className="font-medium text-foreground">Preview changes before applying. Restore when the backup still matches.</strong>
             </p>
+
+            {/* Primary CTA Pair (WEB-05/WEB-09) */}
+            <div className="mt-5 flex flex-wrap items-center gap-2.5">
+              <Button
+                type="button"
+                onClick={() =>
+                  navigate(
+                    exploreHash(
+                      { installable: "1", ...(selectedAgent ? { host: selectedAgent } : {}) },
+                      "all",
+                    ),
+                  )
+                }
+                className="btn-shine h-10 rounded-xl bg-brand px-4 text-[13.5px] font-semibold text-brand-foreground hover:bg-brand/90"
+              >
+                Find tools for my agent <ArrowRight className="ml-1.5 h-4 w-4" aria-hidden="true" />
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => installBarRef.current?.scrollIntoView({ behavior: "smooth", block: "center" })}
+                className="h-10 rounded-xl px-4 text-[13.5px] font-semibold"
+              >
+                <Terminal className="mr-1.5 h-4 w-4 text-brand" aria-hidden="true" />
+                Install LiteSPM
+              </Button>
+            </div>
 
             {/* Primary Action 1: Prominent search bar + 5 plain-English task chips */}
             <form
@@ -440,23 +553,10 @@ export function HomeView() {
               </div>
             </form>
 
-            {/* Primary Action 2: Compact 1-line install pill with clean OS toggle */}
-            <div className="mt-5 max-w-xl">
-              <div className="mb-1.5 flex items-center justify-between gap-2">
+            {/* Primary Action 2: Native installer first (no Node required), npm with Node 18+ bounds */}
+            <div ref={installBarRef} className="mt-5 max-w-xl">
+              <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
                 <div className="inline-flex items-center gap-1 rounded-lg border border-border/60 bg-muted/40 p-0.5 text-[11.5px] font-medium">
-                  <button
-                    type="button"
-                    aria-pressed={installMode === "npm"}
-                    onClick={() => setInstallMode("npm")}
-                    className={cn(
-                      "rounded-md px-2.5 py-0.5 transition-colors",
-                      installMode === "npm"
-                        ? "bg-brand text-brand-foreground font-semibold shadow-xs"
-                        : "text-muted-foreground hover:text-foreground",
-                    )}
-                  >
-                    npm
-                  </button>
                   <button
                     type="button"
                     aria-pressed={installMode === "curl"}
@@ -483,36 +583,46 @@ export function HomeView() {
                   >
                     Windows
                   </button>
+                  <button
+                    type="button"
+                    aria-pressed={installMode === "npm"}
+                    onClick={() => setInstallMode("npm")}
+                    className={cn(
+                      "rounded-md px-2.5 py-0.5 transition-colors",
+                      installMode === "npm"
+                        ? "bg-brand text-brand-foreground font-semibold shadow-xs"
+                        : "text-muted-foreground hover:text-foreground",
+                    )}
+                  >
+                    npm
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setAgentPickerOpen(true)}
-                  className="inline-flex items-center gap-1 text-[12px] font-medium text-brand hover:underline"
-                >
-                  {selectedAgent ? `Agent: ${selectedAgent}` : "Pick your agent"}
-                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                </button>
+                <span className="font-mono text-[11px] text-muted-foreground">
+                  Tested: v{facts.npmVersion} · macOS, Linux, Windows
+                </span>
               </div>
 
-              {installMode === "npm" && (
-                <InstallBar command="npm install -g litespm" label="npm" />
-              )}
               {installMode === "curl" && (
                 <InstallBar
                   command={`curl -fsSL ${process.env.NEXT_PUBLIC_SITE_ORIGIN || "https://litespm-web.sarveshbh-2022.workers.dev"}/install.sh | sh`}
                   label="sh"
+                  hostName={activeHostSpec.name}
                 />
               )}
               {installMode === "powershell" && (
                 <InstallBar
                   command={`irm ${process.env.NEXT_PUBLIC_SITE_ORIGIN || "https://litespm-web.sarveshbh-2022.workers.dev"}/install.ps1 | iex`}
                   label="pwsh"
+                  hostName={activeHostSpec.name}
                 />
+              )}
+              {installMode === "npm" && (
+                <InstallBar command="npm install -g litespm" label="npm" hostName={activeHostSpec.name} />
               )}
               <p className="mt-2 text-[12px] text-muted-foreground">
                 {installMode === "npm"
-                  ? "Or switch to macOS / Linux or Windows for a standalone native binary — zero Node required."
-                  : "Standalone native binary — zero Node required. Then run litespm to connect your agents."}
+                  ? "Requires Node 18+ (tested on Node 22.22.2+). Or switch to macOS / Linux or Windows for a native binary — no Node required."
+                  : "Recommended standalone native binary — no Node required. Supports 50 published MCP hosts."}
               </p>
             </div>
 
@@ -574,6 +684,50 @@ export function HomeView() {
           </div>
 
           <div className="relative min-w-0">
+            {/* Subtle GPU-only radial spotlight drift behind TerminalHero */}
+            <div
+              aria-hidden="true"
+              className="terminal-spotlight-drift pointer-events-none absolute -inset-8 -z-10 rounded-full bg-[radial-gradient(circle_at_50%_45%,rgba(16,185,129,0.22),transparent_68%)] blur-2xl"
+            />
+            {/* Host-synced morphing pills */}
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <div
+                className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-border/70 bg-card/90 p-1 shadow-xs"
+                role="group"
+                aria-label="Preview terminal for agent host"
+              >
+                {HERO_HOSTS.map((host) => {
+                  const active = heroHost === host.id;
+                  return (
+                    <button
+                      key={host.id}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setHeroHost(host.id)}
+                      className={cn(
+                        "relative rounded-lg px-2.5 py-1 text-[11.5px] font-medium transition-colors",
+                        active ? "font-semibold text-brand-foreground" : "text-muted-foreground hover:text-foreground",
+                      )}
+                    >
+                      {active && (
+                        <motion.span
+                          layoutId="hero-host-pill"
+                          transition={{ type: "spring", stiffness: 440, damping: 32 }}
+                          className="absolute inset-0 rounded-lg bg-brand shadow-xs"
+                          aria-hidden="true"
+                        />
+                      )}
+                      <span className="relative flex items-center gap-1.5">
+                        {host.name}
+                        <span className={cn("font-mono text-[9.5px] opacity-80", active ? "text-brand-foreground" : "text-muted-foreground")}>
+                          {host.format}
+                        </span>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
             <div className="relative">
               {/* Architectural corner registration marks */}
               <span aria-hidden="true" className="pointer-events-none absolute -left-2 -top-2 h-3 w-3 border-l border-t border-brand/45" />
@@ -583,6 +737,7 @@ export function HomeView() {
               <div className="glow-frame shadow-[0_30px_90px_-30px_rgba(16,185,129,0.35)]">
                 <TerminalHero
                   framed
+                  activeHost={heroHost}
                   hostsCount={stats?.hosts ?? facts.hosts}
                   hostsLabel={`50 published hosts (${stats?.hosts ?? facts.hosts} on main)`}
                 />
@@ -654,13 +809,21 @@ export function HomeView() {
                     tabIndex={active ? 0 : -1}
                     onClick={() => setShowcaseTab(tab.id)}
                     className={cn(
-                      "rounded-lg px-3.5 py-2 text-[13px] font-medium transition-colors",
+                      "relative rounded-lg px-3.5 py-2 text-[13px] font-medium transition-colors",
                       active
-                        ? "bg-emerald-500 text-zinc-950 font-semibold shadow-sm"
+                        ? "text-zinc-950 font-semibold"
                         : "text-zinc-400 hover:bg-white/[0.06] hover:text-zinc-100",
                     )}
                   >
-                    {tab.label}
+                    {active && (
+                      <motion.span
+                        layoutId="showcase-tab-pill"
+                        transition={{ type: "spring", stiffness: 440, damping: 34 }}
+                        className="absolute inset-0 rounded-lg bg-emerald-500 shadow-sm"
+                        aria-hidden="true"
+                      />
+                    )}
+                    <span className="relative">{tab.label}</span>
                   </button>
                 );
               })}
@@ -766,8 +929,8 @@ export function HomeView() {
                 )}
               </div>
 
-              {/* Right: Crisp visual UI / diff / backup preview card */}
-              <div className="rounded-2xl border border-white/10 bg-[#0f1513] p-5 shadow-[0_24px_70px_-24px_rgba(16,185,129,0.28)]">
+              {/* Right: Crisp visual UI / diff / backup preview card (min-h locked for 0.000 CLS) */}
+              <div className="min-h-[348px] rounded-2xl border border-white/10 bg-[#0f1513] p-5 shadow-[0_24px_70px_-24px_rgba(16,185,129,0.28)] flex flex-col justify-between">
                 {showcaseTab === "connect" && (
                   <div>
                     <div className="flex items-center justify-between border-b border-white/10 pb-3">
@@ -811,27 +974,94 @@ export function HomeView() {
 
                 {showcaseTab === "preview" && (
                   <div>
-                    <div className="flex items-center justify-between border-b border-white/10 pb-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
                       <span className="font-mono text-[12px] text-zinc-300">
-                        ~/.claude.json <span className="text-zinc-500">· diff preview</span>
+                        ~/.claude.json{" "}
+                        <span className="text-zinc-500">
+                          {showcaseApplied ? "· applied" : "· --dry-run preview"}
+                        </span>
                       </span>
-                      <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-emerald-400">
-                        +6 lines · 0 conflicts
-                      </span>
+                      {/* Interactive Dry-Run -> Apply tactile switch */}
+                      <div className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/[0.04] p-0.5 font-mono text-[11px]">
+                        <button
+                          type="button"
+                          aria-pressed={!showcaseApplied}
+                          onClick={() => setShowcaseApplied(false)}
+                          className={cn(
+                            "rounded-md px-2 py-0.5 transition-colors",
+                            !showcaseApplied
+                              ? "bg-amber-400/20 text-amber-300 font-semibold"
+                              : "text-zinc-400 hover:text-zinc-200",
+                          )}
+                        >
+                          Dry-Run
+                        </button>
+                        <button
+                          type="button"
+                          aria-pressed={showcaseApplied}
+                          onClick={() => setShowcaseApplied(true)}
+                          className={cn(
+                            "rounded-md px-2 py-0.5 transition-colors",
+                            showcaseApplied
+                              ? "bg-emerald-500 text-zinc-950 font-semibold"
+                              : "text-zinc-400 hover:text-zinc-200",
+                          )}
+                        >
+                          Apply
+                        </button>
+                      </div>
                     </div>
-                    <pre className="mt-4 overflow-x-auto rounded-xl border border-white/[0.07] bg-[#070b0a] p-4 font-mono text-[12px] leading-relaxed">
+                    <pre
+                      className={cn(
+                        "mt-4 overflow-x-auto rounded-xl border p-4 font-mono text-[12px] leading-relaxed transition-colors duration-200 bg-[#070b0a]",
+                        showcaseApplied
+                          ? "border-emerald-500/40"
+                          : "border-dashed border-amber-400/45",
+                      )}
+                    >
                       <code className="block text-zinc-500">{`  "mcpServers": {`}</code>
                       <code className="block text-zinc-500">{`    "filesystem": { ... },`}</code>
-                      <code className="block rounded bg-emerald-500/15 px-1 text-emerald-300">{`+   "github": {`}</code>
-                      <code className="block rounded bg-emerald-500/15 px-1 text-emerald-300">{`+     "command": "npx",`}</code>
-                      <code className="block rounded bg-emerald-500/15 px-1 text-emerald-300">{`+     "args": ["-y", "@modelcontextprotocol/server-github"],`}</code>
-                      <code className="block rounded bg-emerald-500/15 px-1 text-emerald-300">{`+     "env": { "GITHUB_TOKEN": "\${GITHUB_TOKEN}" }`}</code>
-                      <code className="block rounded bg-emerald-500/15 px-1 text-emerald-300">{`+   }`}</code>
+                      {[
+                        `+   "github": {`,
+                        `+     "command": "npx",`,
+                        `+     "args": ["-y", "@modelcontextprotocol/server-github"],`,
+                        `+     "env": { "GITHUB_TOKEN": "\${GITHUB_TOKEN}" }`,
+                        `+   }`,
+                      ].map((diffLine, idx) => (
+                        <motion.code
+                          key={`${showcaseApplied ? "apply" : "dry"}-${idx}`}
+                          initial={{ opacity: 0, x: -6 }}
+                          animate={{ opacity: 1, x: 0 }}
+                          transition={{ duration: 0.2, delay: idx * 0.045, ease: "easeOut" }}
+                          className={cn(
+                            "block rounded px-1 transition-colors duration-200",
+                            showcaseApplied
+                              ? "bg-emerald-500/15 text-emerald-300"
+                              : "border-l-2 border-dashed border-amber-400/60 bg-amber-400/10 text-amber-200",
+                          )}
+                        >
+                          {diffLine}
+                        </motion.code>
+                      ))}
                       <code className="block text-zinc-500">{`  }`}</code>
                     </pre>
-                    <div className="mt-3 flex items-center justify-between text-[12px] text-zinc-400">
-                      <span>Backup will be saved before writing</span>
-                      <span className="font-mono text-emerald-400">Apply changes? [Y/n]</span>
+                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[12px] text-zinc-400">
+                      {showcaseApplied ? (
+                        <>
+                          <span className="inline-flex items-center gap-1.5 font-mono text-[11px] text-emerald-300">
+                            <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                            Snapshot saved: bak_9f4c2a (just now)
+                          </span>
+                          <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 font-mono text-[11px] font-semibold text-emerald-300">
+                            ✓ Written
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          <span>No files written (--dry-run)</span>
+                          <span className="font-mono text-amber-300">Toggle Apply to preview commit</span>
+                        </>
+                      )}
                     </div>
                   </div>
                 )}
@@ -842,8 +1072,8 @@ export function HomeView() {
                       <span className="font-mono text-[12px] text-zinc-300">
                         litespm restore bak_9f4c2a
                       </span>
-                      <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-emerald-400">
-                        Verified SHA-256
+                      <span className="sha-badge-pulse rounded-full border border-emerald-400/35 bg-emerald-500/15 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-emerald-300">
+                        SHA-256 matched
                       </span>
                     </div>
                     <div className="mt-4 space-y-2.5">
@@ -1013,12 +1243,15 @@ export function HomeView() {
                         </div>
                         <p className="mt-0.5 max-w-[64ch] text-[12.5px] text-muted-foreground">{group.blurb}</p>
                         <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                          {entries.map((entry) => (
-                            <button
+                          {entries.map((entry, idx) => (
+                            <motion.button
                               key={entry.id}
                               type="button"
+                              initial={{ opacity: 0, y: 6 }}
+                              animate={{ opacity: 1, y: 0 }}
+                              transition={{ duration: 0.16, delay: Math.min(idx, 6) * 0.025, ease: "easeOut" }}
                               onClick={() => navigate(`#/package/${encodeURIComponent(entry.linkKey)}`)}
-                              className="group flex flex-col rounded-xl border border-border/70 bg-card p-4 text-left transition-all hover:border-brand/40 hover:shadow-[0_2px_18px_-8px_rgba(16,185,129,0.25)]"
+                              className="group flex flex-col rounded-xl border border-border/70 bg-card p-4 text-left transition-all duration-150 hover:-translate-y-1 hover:border-brand/50 hover:shadow-[0_12px_28px_-14px_rgba(16,185,129,0.3)]"
                             >
                               <div className="flex items-center justify-between gap-2">
                                 <KindBadge kind={entry.kind} />
@@ -1028,7 +1261,7 @@ export function HomeView() {
                               <span className="mt-3 inline-flex items-center gap-1 text-[11.5px] font-medium text-muted-foreground transition-colors group-hover:text-brand">
                                 View package <ArrowRight className="h-3 w-3" />
                               </span>
-                            </button>
+                            </motion.button>
                           ))}
                         </div>
                       </div>
@@ -1055,14 +1288,30 @@ export function HomeView() {
                       <h3 className="flex items-center gap-2 text-[14px] font-semibold"><Flame className="h-4 w-4 text-brand" /> Trending packages</h3>
                       <ul className="mt-3 space-y-2">
                         {trending.slice(0, 6).map((item, i) => (
-                          <li key={item.linkKey}>
-                            <button type="button" onClick={() => navigate(`#/package/${encodeURIComponent(item.linkKey)}`)} className="flex w-full items-center gap-3 rounded-xl border border-border/60 bg-card px-3.5 py-2.5 text-left transition-colors hover:border-brand/40">
+                          <motion.li
+                            key={item.linkKey}
+                            initial={{ opacity: 0, y: 6 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            transition={{ duration: 0.16, delay: Math.min(i, 6) * 0.025, ease: "easeOut" }}
+                          >
+                            <button
+                              type="button"
+                              onClick={() => navigate(`#/package/${encodeURIComponent(item.linkKey)}`)}
+                              className="flex w-full items-center gap-3 rounded-xl border border-border/60 bg-card px-3.5 py-2.5 text-left transition-all duration-150 hover:-translate-y-0.5 hover:border-brand/50 hover:shadow-[0_10px_24px_-14px_rgba(16,185,129,0.28)]"
+                            >
                               <span className="w-5 shrink-0 text-center font-mono text-[12px] font-semibold text-muted-foreground/80">{i + 1}</span>
                               <KindBadge kind={item.kind} />
-                              <span className="min-w-0 flex-1 truncate text-[13.5px] font-medium">{displayPackageName(item.name)}</span>
+                              <span className="min-w-0 flex-1 truncate">
+                                <span className="block truncate text-[13.5px] font-medium">{displayPackageName(item.name)}</span>
+                                {item.publisher && (
+                                  <span className="block truncate font-mono text-[10.5px] text-muted-foreground">
+                                    {item.publisher}
+                                  </span>
+                                )}
+                              </span>
                               <span className="flex shrink-0 items-center gap-1 font-mono text-[11.5px] text-muted-foreground">{item.metricLabel ? item.metricLabel : <><Eye className="h-3 w-3" />{item.views} views</>}</span>
                             </button>
-                          </li>
+                          </motion.li>
                         ))}
                       </ul>
                     </div>
@@ -1203,43 +1452,140 @@ export function HomeView() {
         </div>
       </section>
 
-      {/* --------------------- Band 5: Supported Agents Strip --------------------- */}
+      {/* --------------------- Band 5: One command, 50 hosts (SVG + Dual Marquee) --------------------- */}
       <section className="border-t border-border/60 py-16" aria-labelledby="agents-strip-title">
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
               <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-brand">
-                / Universal compatibility
+                / One command, 50 published hosts
               </p>
               <h2 id="agents-strip-title" className="mt-1.5 text-[clamp(1.6rem,3vw,2.15rem)] font-semibold tracking-tight">
                 Works with the AI agents you already use.
               </h2>
             </div>
-            <button
-              type="button"
-              onClick={() => navigate("#/agents")}
-              className="inline-flex items-center gap-1.5 text-[13.5px] font-semibold text-brand hover:underline"
-            >
-              View all {stats?.hosts ?? facts.hosts} agents <ArrowRight className="h-4 w-4" aria-hidden="true" />
-            </button>
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => setMarqueePaused((p) => !p)}
+                aria-pressed={marqueePaused}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-border/70 bg-card px-2.5 py-1.5 text-[12px] font-medium text-muted-foreground transition-colors hover:border-brand/40 hover:text-foreground"
+              >
+                {marqueePaused ? <Play className="h-3.5 w-3.5 text-brand" /> : <Pause className="h-3.5 w-3.5 text-brand" />}
+                {marqueePaused ? "Resume marquee" : "Pause marquee"}
+              </button>
+              <NavLink
+                to="/agents"
+                className="inline-flex items-center gap-1.5 text-[13.5px] font-semibold text-brand hover:underline"
+              >
+                View all {stats?.hosts ?? facts.hosts} agents <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </NavLink>
+            </div>
           </div>
 
-          <div className="mt-7 grid grid-cols-2 gap-2.5 sm:grid-cols-4 lg:grid-cols-4">
-            {TOP_AGENTS.map((agent) => (
-              <button
-                key={agent.id}
-                type="button"
-                onClick={() => navigate(`#/agent/${agent.id}`)}
-                className="group flex items-center justify-between gap-2 rounded-xl border border-border/70 bg-card px-4 py-3 text-left transition-all hover:border-brand/45 hover:bg-brand-soft/30"
+          {/* Animated SVG connection lines (stroke-dashoffset / pathLength on viewport entry) */}
+          <div className="mt-8 rounded-2xl border border-border/70 bg-card/70 p-5 sm:p-6">
+            <div className="grid items-center gap-4 lg:grid-cols-[200px_1fr_260px]">
+              <div className="flex items-center justify-center rounded-xl border border-brand/40 bg-brand-soft/60 px-4 py-3 font-mono text-[13px] font-semibold text-brand shadow-xs">
+                <Terminal className="mr-2 h-4 w-4" aria-hidden="true" />
+                litespm install
+              </div>
+
+              <svg
+                viewBox="0 0 360 120"
+                className="hidden h-[112px] w-full overflow-visible lg:block"
+                aria-hidden="true"
               >
-                <span className="truncate text-[13.5px] font-medium text-foreground/90 group-hover:text-brand">
-                  {agent.name}
-                </span>
-                <span className="shrink-0 rounded-md bg-muted/60 px-1.5 py-0.5 font-mono text-[10px] font-medium text-muted-foreground">
-                  {agent.tag}
-                </span>
-              </button>
-            ))}
+                {[
+                  "M 0 60 C 120 60, 180 18, 360 18",
+                  "M 0 60 C 120 60, 180 60, 360 60",
+                  "M 0 60 C 120 60, 180 102, 360 102",
+                ].map((d, idx) => (
+                  <g key={d}>
+                    <path d={d} fill="none" stroke="currentColor" strokeWidth="1.5" className="text-border/60" />
+                    <motion.path
+                      d={d}
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      className="text-emerald-500"
+                      initial={{ pathLength: 0, opacity: 0.35 }}
+                      whileInView={{ pathLength: 1, opacity: 1 }}
+                      viewport={{ once: true, amount: 0.4 }}
+                      transition={{ duration: 0.75, delay: idx * 0.14, ease: "easeOut" }}
+                    />
+                  </g>
+                ))}
+              </svg>
+
+              <div className="space-y-2 font-mono text-[11.5px]">
+                {[
+                  { host: "Claude Code", path: "~/.claude.json", fmt: "JSON" },
+                  { host: "OpenAI Codex", path: "~/.codex/config.toml", fmt: "TOML" },
+                  { host: "Cursor", path: "~/.cursor/mcp.json", fmt: "JSON" },
+                ].map((target) => (
+                  <div
+                    key={target.path}
+                    className="flex items-center justify-between gap-2 rounded-lg border border-border/70 bg-background px-3 py-2"
+                  >
+                    <span className="truncate text-foreground/90">{target.path}</span>
+                    <span className="shrink-0 rounded bg-brand-soft px-1.5 py-0.5 text-[10px] font-semibold text-brand">
+                      {target.fmt}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Accessible Dual-Row 50-Host Marquee (pauses on hover, focus-within, button, and reduced-motion) */}
+          <div
+            className={cn("marquee mt-7 space-y-2.5 overflow-hidden py-1", marqueePaused && "marquee-paused")}
+            aria-label="50 published MCP host adapters"
+          >
+            <div className="marquee-track gap-2.5">
+              {[...MARQUEE_ROW_A, ...MARQUEE_ROW_A].map((host, idx) => (
+                <NavLink
+                  key={`a-${host.id}-${idx}`}
+                  to={`/agent/${host.id}`}
+                  aria-hidden={idx >= MARQUEE_ROW_A.length ? true : undefined}
+                  tabIndex={idx >= MARQUEE_ROW_A.length ? -1 : undefined}
+                  className={cn(
+                    "inline-flex shrink-0 items-center gap-2 rounded-xl border border-border/70 bg-card px-3.5 py-2 text-[13px] font-medium text-foreground/90 transition-colors hover:border-brand/50 hover:text-brand",
+                    idx >= MARQUEE_ROW_A.length && "marquee-dup",
+                  )}
+                >
+                  <span>{host.name}</span>
+                  {host.format && (
+                    <span className="rounded bg-muted/60 px-1.5 py-0.5 font-mono text-[9.5px] uppercase text-muted-foreground">
+                      {host.format}
+                    </span>
+                  )}
+                </NavLink>
+              ))}
+            </div>
+            <div className="marquee-track-reverse gap-2.5">
+              {[...MARQUEE_ROW_B, ...MARQUEE_ROW_B].map((host, idx) => (
+                <NavLink
+                  key={`b-${host.id}-${idx}`}
+                  to={`/agent/${host.id}`}
+                  aria-hidden={idx >= MARQUEE_ROW_B.length ? true : undefined}
+                  tabIndex={idx >= MARQUEE_ROW_B.length ? -1 : undefined}
+                  className={cn(
+                    "inline-flex shrink-0 items-center gap-2 rounded-xl border border-border/70 bg-card px-3.5 py-2 text-[13px] font-medium text-foreground/90 transition-colors hover:border-brand/50 hover:text-brand",
+                    idx >= MARQUEE_ROW_B.length && "marquee-dup",
+                  )}
+                >
+                  <span>{host.name}</span>
+                  {host.format && (
+                    <span className="rounded bg-muted/60 px-1.5 py-0.5 font-mono text-[9.5px] uppercase text-muted-foreground">
+                      {host.format}
+                    </span>
+                  )}
+                </NavLink>
+              ))}
+            </div>
           </div>
         </div>
       </section>
@@ -1343,17 +1689,20 @@ function TopRail({
         </button>
       </div>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {items.map((hit) => {
+        {items.map((hit, idx) => {
           const name = displayPackageName(hit.name);
           const initial = (name.replace(/^[^a-zA-Z0-9]+/, "").charAt(0) || "L").toUpperCase();
           const categoryLabel = hit.goal ? (GOAL_LABELS[hit.goal] ?? hit.category) : hit.category;
           const shortCategory = (categoryLabel.split("&")[0]?.trim() || hit.category || "Tools").toUpperCase();
           return (
-            <button
+            <motion.button
               key={hit.id}
               type="button"
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.16, delay: Math.min(idx, 6) * 0.025, ease: "easeOut" }}
               onClick={() => navigate(`#/package/${encodeURIComponent(hit.linkKey)}`)}
-              className="group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-border/75 bg-card p-5 pt-6 text-left shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-all duration-150 hover:-translate-y-0.5 hover:border-brand/45 hover:shadow-[0_12px_28px_-14px_rgba(16,185,129,0.28)]"
+              className="group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-border/75 bg-card p-5 pt-6 text-left shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-all duration-150 hover:-translate-y-1 hover:border-brand/50 hover:shadow-[0_14px_30px_-14px_rgba(16,185,129,0.3)]"
             >
               {/* Subtle double-dotted top edge inspired by MCP Market */}
               <span
@@ -1421,7 +1770,7 @@ function TopRail({
                   </span>
                 )}
               </div>
-            </button>
+            </motion.button>
           );
         })}
       </div>

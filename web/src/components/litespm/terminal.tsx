@@ -2,62 +2,80 @@
 
 import * as React from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Check, Copy, Pause, Play, RotateCcw, Terminal } from "lucide-react";
+import { Check, Copy, Pause, Play, RotateCcw, ShieldCheck, Terminal } from "lucide-react";
 
 export type ScenarioId = "mcp" | "skills" | "undo";
+export type HeroHostId = "claude-code" | "cursor" | "codex" | "gemini-cli";
+
+export interface HeroHostSpec {
+  id: HeroHostId;
+  name: string;
+  configPath: string;
+  format: "JSON" | "TOML";
+  hash: string;
+}
+
+export const HERO_HOSTS: HeroHostSpec[] = [
+  { id: "claude-code", name: "Claude Code", configPath: "~/.claude.json", format: "JSON", hash: "sha256:9f4c2a" },
+  { id: "cursor", name: "Cursor", configPath: "~/.cursor/mcp.json", format: "JSON", hash: "sha256:3b8e11" },
+  { id: "codex", name: "Codex", configPath: "~/.codex/config.toml", format: "TOML", hash: "sha256:7d19f0" },
+  { id: "gemini-cli", name: "Gemini CLI", configPath: "~/.gemini/settings.json", format: "JSON", hash: "sha256:4a62c8" },
+];
 
 interface ScriptLine {
-  kind: "cmd" | "ok" | "out" | "dim" | "header";
+  kind: "cmd" | "ok" | "out" | "dim" | "sha" | "written";
   text: string;
+  badge?: string;
   delay?: number;
 }
 
 const SCENARIO_ORDER: ScenarioId[] = ["mcp", "skills", "undo"];
 
-const SCENARIOS: Record<
+function buildScenarios(host: HeroHostSpec): Record<
   ScenarioId,
   {
     title: string;
     description: string;
     lines: ScriptLine[];
   }
-> = {
-  mcp: {
-    title: "Install MCP",
-    description: "Connect any MCP server in one command",
-    lines: [
-      { kind: "cmd", text: "litespm install context7 --agent claude-code --agent cursor", delay: 220 },
-      { kind: "ok", text: "✓ Found io.github.upstash/context7 (Streamable HTTP)", delay: 240 },
-      { kind: "dim", text: "  Previewing config changes (2 agents):", delay: 160 },
-      { kind: "out", text: "  + ~/.claude.json       → mcpServers.context7", delay: 180 },
-      { kind: "out", text: "  + ~/.cursor/mcp.json   → mcpServers.context7", delay: 180 },
-      { kind: "ok", text: "✓ Automatic backup saved (SHA-256 verified)", delay: 220 },
-      { kind: "ok", text: "✓ Ready in Claude Code and Cursor", delay: 240 },
-    ],
-  },
-  skills: {
-    title: "Add Skill",
-    description: "Install portable SKILL.md workflows everywhere",
-    lines: [
-      { kind: "cmd", text: "litespm skills add anthropics/skills --skill pdf", delay: 220 },
-      { kind: "ok", text: "✓ Cloned anthropics/skills (verified SKILL.md)", delay: 240 },
-      { kind: "dim", text: "  Installing to detected agents:", delay: 160 },
-      { kind: "out", text: "  → ~/.agents/skills/pdf (Claude Code, Codex, Cursor, Gemini CLI)", delay: 200 },
-      { kind: "ok", text: "✓ Skill pdf installed and tracked in local ledger", delay: 240 },
-    ],
-  },
-  undo: {
-    title: "Restore Backup",
-    description: "Restore from backup (blocked if the file was edited later)",
-    lines: [
-      { kind: "cmd", text: "litespm restore inst_user_mcp_context7", delay: 220 },
-      { kind: "dim", text: "  Verifying pre-image backup hash...", delay: 180 },
-      { kind: "ok", text: "✓ Pre-image SHA-256 matched (100% byte-exact)", delay: 220 },
-      { kind: "ok", text: "✓ Restored ~/.claude.json and ~/.cursor/mcp.json", delay: 220 },
-      { kind: "ok", text: "✓ Ledger entry removed — configs clean", delay: 220 },
-    ],
-  },
-};
+> {
+  return {
+    mcp: {
+      title: "Install MCP",
+      description: `Demo: install Context7 into ${host.name} (${host.format})`,
+      lines: [
+        { kind: "cmd", text: `litespm install context7 --agent ${host.id}`, delay: 220 },
+        { kind: "ok", text: "✓ Found io.github.upstash/context7 (Streamable HTTP)", delay: 240 },
+        { kind: "dim", text: `  Previewing ${host.format} diff for ${host.name}:`, delay: 180 },
+        { kind: "out", text: `  + ${host.configPath} → mcpServers.context7`, delay: 200 },
+        { kind: "sha", text: `  Pre-image backup saved`, badge: host.hash, delay: 240 },
+        { kind: "written", text: `  Ready in ${host.name}`, badge: "✓ Written", delay: 240 },
+      ],
+    },
+    skills: {
+      title: "Add Skill",
+      description: `Demo: add portable SKILL.md workflow to ${host.name}`,
+      lines: [
+        { kind: "cmd", text: `litespm skills add anthropics/skills --skill pdf --agent ${host.id}`, delay: 220 },
+        { kind: "ok", text: "✓ Verified SKILL.md frontmatter (anthropics/skills)", delay: 240 },
+        { kind: "dim", text: `  Writing portable skill into ${host.name}:`, delay: 180 },
+        { kind: "out", text: `  → ~/.agents/skills/pdf (${host.name})`, delay: 200 },
+        { kind: "sha", text: "  Ledger receipt recorded", badge: host.hash, delay: 220 },
+        { kind: "written", text: "  Skill pdf tracked in local ledger", badge: "✓ Written", delay: 240 },
+      ],
+    },
+    undo: {
+      title: "Restore Backup",
+      description: "Demo: byte-exact restore (blocked if edited later)",
+      lines: [
+        { kind: "cmd", text: `litespm restore inst_${host.id.replace(/-/g, "_")}_context7`, delay: 220 },
+        { kind: "dim", text: `  Checking ${host.configPath} against pre-image hash...`, delay: 200 },
+        { kind: "sha", text: "  Pre-image hash verified (no later edits)", badge: `${host.hash} matched`, delay: 240 },
+        { kind: "written", text: `  Restored ${host.configPath} byte-for-byte`, badge: "✓ Restored", delay: 240 },
+      ],
+    },
+  };
+}
 
 function FormattedLine({ line }: { line: ScriptLine }) {
   if (line.kind === "cmd") {
@@ -68,16 +86,48 @@ function FormattedLine({ line }: { line: ScriptLine }) {
       </div>
     );
   }
+  if (line.kind === "sha") {
+    return (
+      <div className="flex flex-wrap items-center gap-2 text-zinc-300">
+        <span>{line.text}</span>
+        {line.badge && (
+          <motion.span
+            initial={{ opacity: 0, x: -6 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ duration: 0.22, ease: "easeOut" }}
+            className="inline-flex items-center gap-1 rounded-full border border-emerald-400/35 bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] font-semibold text-emerald-300"
+          >
+            <ShieldCheck className="h-3 w-3 shrink-0" aria-hidden="true" />
+            {line.badge}
+          </motion.span>
+        )}
+      </div>
+    );
+  }
+  if (line.kind === "written") {
+    return (
+      <div className="flex flex-wrap items-center gap-2 font-medium text-emerald-200">
+        <span>{line.text}</span>
+        {line.badge && (
+          <motion.span
+            initial={{ opacity: 0, scale: 0.9 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ type: "spring", stiffness: 460, damping: 30 }}
+            className="inline-flex items-center rounded-full bg-emerald-500 px-2 py-0.5 font-mono text-[10px] font-bold text-zinc-950"
+          >
+            {line.badge}
+          </motion.span>
+        )}
+      </div>
+    );
+  }
   if (line.kind === "ok") {
     return <span className="font-medium text-emerald-300">{line.text}</span>;
-  }
-  if (line.kind === "header") {
-    return <span className="font-medium text-white/90">{line.text}</span>;
   }
   if (line.kind === "dim") {
     return <span className="text-white/50">{line.text}</span>;
   }
-  return <span className="text-white/80">{line.text}</span>;
+  return <span className="text-white/85">{line.text}</span>;
 }
 
 export function TerminalHero({
@@ -85,51 +135,44 @@ export function TerminalHero({
   hostsCount = 52,
   hostsLabel,
   framed = false,
+  activeHost = "claude-code",
 }: {
   className?: string;
   hostsCount?: number;
   hostsLabel?: string;
   framed?: boolean;
+  activeHost?: HeroHostId;
 }) {
   const tabRefs = React.useRef<Record<ScenarioId, HTMLButtonElement | null>>({
     mcp: null,
     skills: null,
     undo: null,
   });
+  const hostSpec = React.useMemo(
+    () => HERO_HOSTS.find((h) => h.id === activeHost) ?? HERO_HOSTS[0],
+    [activeHost],
+  );
+  const scenarios = React.useMemo(() => buildScenarios(hostSpec), [hostSpec]);
   const [scenario, setScenario] = React.useState<ScenarioId>("mcp");
-  const activeScenario = SCENARIOS[scenario];
+  const activeScenario = scenarios[scenario];
   const lines = activeScenario.lines;
 
   const [paused, setPaused] = React.useState(false);
   const [hovered, setHovered] = React.useState(false);
-  const [visible, setVisible] = React.useState(lines.length);
+  const [visible, setVisible] = React.useState(0);
   const [typed, setTyped] = React.useState("");
-  const [streaming, setStreaming] = React.useState(false);
+  const [streaming, setStreaming] = React.useState(true);
   const [copied, setCopied] = React.useState(false);
   const [runKey, setRunKey] = React.useState(0);
 
-  // Start smooth Koyeb-style auto-play after mount (respects prefers-reduced-motion)
+  // Smoothly replay staged line-by-line animation when host changes
   React.useEffect(() => {
-    const reduced =
-      typeof window !== "undefined" &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (!reduced) {
-      setStreaming(true);
-    }
-  }, []);
+    setRunKey((k) => k + 1);
+  }, [activeHost]);
 
+  // Smooth line-by-line staged CLI execution stream (command typed -> SHA-256 badge -> Written pill)
   React.useEffect(() => {
     if (!streaming || paused || hovered) return;
-
-    const reduced =
-      typeof window !== "undefined" &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reduced) {
-      setVisible(lines.length);
-      setTyped("");
-      setStreaming(false);
-      return;
-    }
 
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout>;
@@ -140,13 +183,6 @@ export function TerminalHero({
     const runLine = (index: number) => {
       if (cancelled) return;
       if (index >= lines.length) {
-        // Hold completed output briefly, then smoothly advance to next tab
-        timer = setTimeout(() => {
-          if (cancelled) return;
-          const nextIdx = (SCENARIO_ORDER.indexOf(scenario) + 1) % SCENARIO_ORDER.length;
-          setScenario(SCENARIO_ORDER[nextIdx]);
-          setRunKey((k) => k + 1);
-        }, 3200);
         return;
       }
 
@@ -158,7 +194,7 @@ export function TerminalHero({
           char += 1;
           setTyped(line.text.slice(0, char));
           if (char < line.text.length) {
-            timer = setTimeout(typeNext, 22);
+            timer = setTimeout(typeNext, 20);
           } else {
             timer = setTimeout(() => {
               if (cancelled) return;
@@ -168,13 +204,13 @@ export function TerminalHero({
             }, 220);
           }
         };
-        timer = setTimeout(typeNext, 120);
+        timer = setTimeout(typeNext, 110);
       } else {
         timer = setTimeout(() => {
           if (cancelled) return;
           setVisible(index + 1);
           runLine(index + 1);
-        }, line.delay ?? 200);
+        }, line.delay ?? 210);
       }
     };
 
@@ -202,15 +238,15 @@ export function TerminalHero({
   const copyCommand = () => {
     const cmd = lines.find((l) => l.kind === "cmd")?.text ?? "";
     if (!cmd) return;
-    navigator.clipboard.writeText(cmd);
+    navigator.clipboard?.writeText(cmd).catch(() => {});
     setCopied(true);
     setTimeout(() => setCopied(false), 1800);
   };
 
   const selectScenario = (id: ScenarioId) => {
     setScenario(id);
-    setVisible(SCENARIOS[id].lines.length);
-    setTyped("");
+    setPaused(false);
+    setStreaming(true);
     setRunKey((k) => k + 1);
   };
 
@@ -223,22 +259,48 @@ export function TerminalHero({
           ? "rounded-[calc(1.1rem-1px)]"
           : "rounded-2xl border border-white/10 shadow-[0_24px_70px_-20px_rgba(16,185,129,0.28)]"
       } ${className ?? ""}`}
-      aria-label="LiteSPM CLI preview"
+      aria-label="LiteSPM interactive CLI demo"
     >
-      {/* Clean macOS Titlebar */}
-      <div className="flex items-center justify-between gap-2 border-b border-white/[0.08] bg-white/[0.03] px-3.5 py-2.5 sm:px-4">
+      {/* Accessible static summary for screen readers (avoids announcing typed characters) */}
+      <span className="sr-only">
+        Simulated CLI demo for {hostSpec.name} ({hostSpec.format} config at {hostSpec.configPath}):{" "}
+        {lines.find((l) => l.kind === "cmd")?.text}
+      </span>
+
+      {/* Titlebar with explicit DEMO badge & live JSON/TOML format pill */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] bg-white/[0.03] px-3.5 py-2.5 sm:px-4">
         <div className="flex items-center gap-2">
           <span className="flex items-center gap-1.5" aria-hidden="true">
             <span className="h-2.5 w-2.5 rounded-full bg-white/20" />
             <span className="h-2.5 w-2.5 rounded-full bg-white/20" />
             <span className="h-2.5 w-2.5 rounded-full bg-white/20" />
           </span>
-          <span className="ml-1.5 hidden items-center gap-1.5 font-mono text-[11px] text-white/45 sm:inline-flex">
-            <Terminal className="h-3 w-3 text-emerald-400" /> litespm
+          <span className="ml-1 inline-flex items-center gap-1 rounded border border-amber-400/35 bg-amber-400/15 px-1.5 py-0.5 font-mono text-[9.5px] font-bold uppercase tracking-[0.12em] text-amber-300">
+            DEMO
+          </span>
+          <span className="hidden items-center gap-1 font-mono text-[11px] text-white/55 sm:inline-flex">
+            <Terminal className="h-3 w-3 text-emerald-400" aria-hidden="true" />
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.span
+                key={hostSpec.format}
+                layoutId="terminal-format-pill"
+                initial={{ opacity: 0, y: -3 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: 3 }}
+                transition={{ duration: 0.16 }}
+                className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
+                  hostSpec.format === "TOML"
+                    ? "bg-amber-400/15 text-amber-300 border border-amber-400/30"
+                    : "bg-emerald-500/15 text-emerald-300 border border-emerald-400/30"
+                }`}
+              >
+                {hostSpec.format}
+              </motion.span>
+            </AnimatePresence>
           </span>
         </div>
 
-        {/* 3 Clean Tabs */}
+        {/* 3 Clean Scenario Tabs + User-Controlled Replay/Pause/Copy */}
         <div className="flex items-center gap-1" role="tablist" aria-label="CLI demo scenarios">
           {SCENARIO_ORDER.map((id, idx) => (
             <button
@@ -274,7 +336,7 @@ export function TerminalHero({
                   aria-hidden="true"
                 />
               )}
-              <span className="relative">{SCENARIOS[id].title}</span>
+              <span className="relative">{scenarios[id].title}</span>
             </button>
           ))}
 
@@ -284,8 +346,8 @@ export function TerminalHero({
               setPaused((p) => !p);
               setStreaming(true);
             }}
-            aria-label={paused ? "Play preview" : "Pause preview"}
-            title={paused ? "Play preview" : "Pause preview"}
+            aria-label={paused ? "Play demo" : "Pause demo"}
+            title={paused ? "Play demo" : "Pause demo"}
             className="ml-1 inline-flex rounded-md p-1 text-white/60 transition-colors hover:bg-white/[0.06] hover:text-white"
           >
             {paused ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
@@ -294,11 +356,12 @@ export function TerminalHero({
             type="button"
             onClick={() => {
               setPaused(false);
+              setHovered(false);
               setStreaming(true);
               setRunKey((k) => k + 1);
             }}
-            aria-label="Replay animation"
-            title="Replay animation"
+            aria-label="Replay demo animation"
+            title="Replay demo animation"
             className="inline-flex rounded-md p-1 text-white/60 transition-colors hover:bg-white/[0.06] hover:text-white"
           >
             <RotateCcw className="h-3.5 w-3.5" />
@@ -306,8 +369,8 @@ export function TerminalHero({
           <button
             type="button"
             onClick={copyCommand}
-            aria-label="Copy command"
-            title="Copy command"
+            aria-label="Copy demo command"
+            title="Copy demo command"
             className="inline-flex rounded-md p-1 text-white/60 transition-colors hover:bg-white/[0.06] hover:text-white"
           >
             {copied ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
@@ -315,28 +378,29 @@ export function TerminalHero({
         </div>
       </div>
 
-      {/* Viewport with smooth crossfade between tabs */}
+      {/* Viewport with smooth host & tab crossfade */}
       <div
         tabIndex={0}
         role="region"
-        aria-label="Terminal output"
-        className="no-scrollbar flex h-[230px] flex-col justify-start overflow-x-auto overflow-y-auto px-4 py-4 font-mono text-[11px] leading-[1.85] sm:h-[256px] sm:px-5 sm:text-[12px]"
+        aria-label="Terminal demo output"
+        aria-live="off"
+        className="no-scrollbar flex h-[238px] flex-col justify-start overflow-x-auto overflow-y-auto px-4 py-4 font-mono text-[11px] leading-[1.85] sm:h-[260px] sm:px-5 sm:text-[12px]"
       >
         <AnimatePresence mode="wait">
           <motion.div
-            key={scenario}
-            initial={false}
+            key={`${activeHost}-${scenario}`}
+            initial={{ opacity: 0, y: 4 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -4 }}
             transition={{ duration: 0.18, ease: "easeOut" }}
-            className="flex flex-col gap-1"
+            className="flex flex-col gap-1.5"
           >
             {lines.slice(0, visible).map((line, i) => (
               <motion.div
-                key={`${scenario}-${i}`}
-                initial={streaming && !paused && !hovered ? { opacity: 0, y: 4 } : false}
+                key={`${activeHost}-${scenario}-${i}`}
+                initial={{ opacity: 0, y: 5 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.2, ease: "easeOut" }}
+                transition={{ duration: 0.22, ease: "easeOut" }}
                 className="whitespace-pre"
               >
                 <FormattedLine line={line} />

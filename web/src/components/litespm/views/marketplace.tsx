@@ -125,6 +125,12 @@ function InstalledTab() {
   const [rolledBackNotice, setRolledBackNotice] = React.useState<string | null>(null);
 
   React.useEffect(() => {
+    const host = typeof window !== "undefined" ? window.location.hostname : "";
+    const isLocalOrigin = host === "localhost" || host === "127.0.0.1" || host === "::1";
+    if (!isLocalOrigin) {
+      setState({ status: "unavailable", command: "litespm list --json" });
+      return;
+    }
     setState({ status: "loading" });
     fetch("/api/litespm/installed", { cache: "no-store" })
       .then((r) => r.json())
@@ -156,10 +162,11 @@ function InstalledTab() {
       <div className="rounded-xl border border-border/70 bg-card p-5">
         <h3 className="text-[14px] font-semibold">Installed capabilities live on your machine</h3>
         <p className="mt-1.5 text-[12.5px] leading-relaxed text-muted-foreground">
-          This page is served remotely, so it cannot read your local LiteSPM ledger. Run the
-          command below in the project where LiteSPM is installed — or run{" "}
-          <code className="font-mono text-foreground">litespm marketplace</code> locally to open
-          the same panel with the Installed tab wired to your ledger.
+          This hosted site cannot read your local LiteSPM ledger. Run{" "}
+          <code className="font-mono text-foreground">litespm list --json</code> in your terminal
+          to inspect installed capabilities on v0.6.0, or use the local{" "}
+          <code className="font-mono text-foreground">litespm marketplace</code> viewer (CLI main / next release)
+          to browse your ledger in the browser.
         </p>
         <InstallCommand command={state.command || "litespm list --json"} />
         <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-border/60 pt-4">

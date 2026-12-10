@@ -9,16 +9,13 @@ import {
   Flame,
   Search,
   ShieldCheck,
-  Sparkles,
   Star,
   Terminal,
-  TrendingUp,
   Zap,
 } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import { NavLink } from "../nav-link";
-import { shellArg } from "@/lib/litespm/shell";
 import { displayPackageName } from "@/lib/litespm/format";
 import TRENDING_DATA from "@/lib/litespm/trending-leaderboard.json";
 
@@ -79,8 +76,9 @@ export function TrendingLeaderboard() {
               Most Adopted Agent Skills & MCP Servers
             </h2>
             <p className="mt-1.5 max-w-2xl text-[13px] leading-relaxed text-muted-foreground">
-              Rankings verified directly from <strong className="text-foreground">skills.sh weekly installs</strong> and{" "}
-              <strong className="text-foreground">GitHub community stars</strong>. Install any capability across 52 AI agents with a single command.
+              Rankings sourced from <strong className="text-foreground">skills.sh weekly installs</strong> and{" "}
+              <strong className="text-foreground">GitHub stars</strong>. Install commands are shown only when the
+              exact publisher repository and package ID match the LiteSPM catalog (50 published MCP hosts, 52 on main).
             </p>
           </div>
 
@@ -93,7 +91,7 @@ export function TrendingLeaderboard() {
                 "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 transition-colors cursor-pointer",
                 activeTab === "skills"
                   ? "bg-brand text-brand-foreground shadow-xs"
-                  : "text-muted-foreground hover:text-foreground"
+                  : "text-muted-foreground hover:text-foreground",
               )}
             >
               <Zap className="h-3.5 w-3.5 fill-current" />
@@ -109,7 +107,7 @@ export function TrendingLeaderboard() {
                 "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 transition-colors cursor-pointer",
                 activeTab === "mcp"
                   ? "bg-brand text-brand-foreground shadow-xs"
-                  : "text-muted-foreground hover:text-foreground"
+                  : "text-muted-foreground hover:text-foreground",
               )}
             >
               <Star className="h-3.5 w-3.5 fill-current" />
@@ -136,7 +134,7 @@ export function TrendingLeaderboard() {
           <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
             <span className="flex h-2 w-2 rounded-full bg-brand animate-pulse" />
             <span>
-              Source: {activeTab === "skills" ? "skills.sh live registry telemetry" : "GitHub repository stars & official vendor authority"}
+              Source: {activeTab === "skills" ? "skills.sh registry telemetry (exact-publisher matched)" : "GitHub repository stars (exact-publisher matched)"}
             </span>
           </div>
         </div>
@@ -147,6 +145,8 @@ export function TrendingLeaderboard() {
         <div className="space-y-3">
           {skills.map((skill) => {
             const isTop3 = skill.rank <= 3;
+            const hasCanonicalMatch = Boolean(skill.matched && skill.linkKey && skill.installCommand);
+            const upstreamUrl = skill.upstreamUrl || `https://github.com/${skill.repo}`;
             const rankBadgeClass =
               skill.rank === 1
                 ? "bg-amber-500/20 text-amber-400 border border-amber-500/40 font-bold"
@@ -158,18 +158,17 @@ export function TrendingLeaderboard() {
 
             return (
               <div
-                key={skill.name}
+                key={`${skill.repo}/${skill.name}`}
                 className={cn(
                   "group relative flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-xl border border-border/70 bg-card p-4 transition-all hover:border-brand/40 hover:shadow-[0_2px_16px_-6px_rgba(16,185,129,0.2)]",
-                  isTop3 && "border-brand/30 bg-card/90"
+                  isTop3 && "border-brand/30 bg-card/90",
                 )}
               >
                 <div className="flex items-start gap-3.5 min-w-0">
-                  {/* Rank Badge */}
                   <span
                     className={cn(
                       "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg font-mono text-[12px]",
-                      rankBadgeClass
+                      rankBadgeClass,
                     )}
                   >
                     #{skill.rank}
@@ -177,19 +176,36 @@ export function TrendingLeaderboard() {
 
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <NavLink
-                        to={`/package/${encodeURIComponent(skill.linkKey)}`}
-                        className="truncate text-[15px] font-semibold tracking-tight text-foreground hover:text-brand transition-colors"
-                      >
-                        {displayPackageName(skill.name)}
-                      </NavLink>
-                      <span className="rounded-md border border-border/60 bg-muted/40 px-1.5 py-0.2 font-mono text-[10px] text-muted-foreground truncate max-w-[180px]">
+                      {hasCanonicalMatch && skill.linkKey ? (
+                        <NavLink
+                          to={`/package/${encodeURIComponent(skill.linkKey)}`}
+                          className="truncate text-[15px] font-semibold tracking-tight text-foreground hover:text-brand transition-colors"
+                        >
+                          {displayPackageName(skill.name)}
+                        </NavLink>
+                      ) : (
+                        <a
+                          href={upstreamUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="truncate text-[15px] font-semibold tracking-tight text-foreground hover:text-brand transition-colors"
+                        >
+                          {displayPackageName(skill.name)}
+                        </a>
+                      )}
+                      <span className="rounded-md border border-border/60 bg-muted/40 px-1.5 py-0.2 font-mono text-[10px] text-muted-foreground truncate max-w-[200px]">
                         {skill.repo}
                       </span>
-                      <span className="inline-flex items-center gap-1 text-[10.5px] font-medium text-emerald-400">
-                        <ShieldCheck className="h-3 w-3 text-emerald-400" />
-                        skills.sh
-                      </span>
+                      {hasCanonicalMatch ? (
+                        <span className="inline-flex items-center gap-1 text-[10.5px] font-medium text-emerald-500 dark:text-emerald-400">
+                          <ShieldCheck className="h-3 w-3" />
+                          Exact publisher match
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center rounded-md border border-border/60 bg-muted/50 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+                          Upstream only (no catalog install action)
+                        </span>
+                      )}
                     </div>
 
                     <p className="mt-1 line-clamp-1 text-[12.5px] text-muted-foreground">
@@ -208,14 +224,26 @@ export function TrendingLeaderboard() {
                     <span className="block font-mono text-[10px] text-muted-foreground">installs / week</span>
                   </div>
 
-                  <CopyInstallButton command={skill.installCommand} />
-
-                  <NavLink
-                    to={`/package/${encodeURIComponent(skill.linkKey)}`}
-                    className="inline-flex items-center gap-1 rounded-lg border border-border/70 px-2.5 py-1 text-[11px] font-medium text-muted-foreground hover:border-brand/40 hover:text-brand transition-colors"
-                  >
-                    Details <ArrowUpRight className="h-3 w-3" />
-                  </NavLink>
+                  {hasCanonicalMatch && skill.installCommand && skill.linkKey ? (
+                    <>
+                      <CopyInstallButton command={skill.installCommand} />
+                      <NavLink
+                        to={`/package/${encodeURIComponent(skill.linkKey)}`}
+                        className="inline-flex items-center gap-1 rounded-lg border border-border/70 px-2.5 py-1 text-[11px] font-medium text-muted-foreground hover:border-brand/40 hover:text-brand transition-colors"
+                      >
+                        Details <ArrowUpRight className="h-3 w-3" />
+                      </NavLink>
+                    </>
+                  ) : (
+                    <a
+                      href={upstreamUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 rounded-lg border border-border/70 px-2.5 py-1 text-[11px] font-medium text-muted-foreground hover:border-brand/40 hover:text-brand transition-colors"
+                    >
+                      Upstream repo <ExternalLink className="h-3 w-3" />
+                    </a>
+                  )}
                 </div>
               </div>
             );
@@ -225,6 +253,8 @@ export function TrendingLeaderboard() {
         <div className="space-y-3">
           {mcpServers.map((mcp) => {
             const isTop3 = mcp.rank <= 3;
+            const hasCanonicalMatch = Boolean(mcp.matched && mcp.linkKey && mcp.installCommand);
+            const upstreamUrl = mcp.upstreamUrl || `https://github.com/${mcp.repo}`;
             const rankBadgeClass =
               mcp.rank === 1
                 ? "bg-amber-500/20 text-amber-400 border border-amber-500/40 font-bold"
@@ -239,15 +269,14 @@ export function TrendingLeaderboard() {
                 key={mcp.slug}
                 className={cn(
                   "group relative flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-xl border border-border/70 bg-card p-4 transition-all hover:border-brand/40 hover:shadow-[0_2px_16px_-6px_rgba(16,185,129,0.2)]",
-                  isTop3 && "border-brand/30 bg-card/90"
+                  isTop3 && "border-brand/30 bg-card/90",
                 )}
               >
                 <div className="flex items-start gap-3.5 min-w-0">
-                  {/* Rank Badge */}
                   <span
                     className={cn(
                       "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg font-mono text-[12px]",
-                      rankBadgeClass
+                      rankBadgeClass,
                     )}
                   >
                     #{mcp.rank}
@@ -255,13 +284,24 @@ export function TrendingLeaderboard() {
 
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <NavLink
-                        to={`/package/${encodeURIComponent(mcp.linkKey)}`}
-                        className="truncate text-[15px] font-semibold tracking-tight text-foreground hover:text-brand transition-colors"
-                      >
-                        {mcp.name}
-                      </NavLink>
-                      <span className="rounded-md border border-border/60 bg-muted/40 px-1.5 py-0.2 font-mono text-[10px] text-muted-foreground truncate max-w-[180px]">
+                      {hasCanonicalMatch && mcp.linkKey ? (
+                        <NavLink
+                          to={`/package/${encodeURIComponent(mcp.linkKey)}`}
+                          className="truncate text-[15px] font-semibold tracking-tight text-foreground hover:text-brand transition-colors"
+                        >
+                          {mcp.name}
+                        </NavLink>
+                      ) : (
+                        <a
+                          href={upstreamUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="truncate text-[15px] font-semibold tracking-tight text-foreground hover:text-brand transition-colors"
+                        >
+                          {mcp.name}
+                        </a>
+                      )}
+                      <span className="rounded-md border border-border/60 bg-muted/40 px-1.5 py-0.2 font-mono text-[10px] text-muted-foreground truncate max-w-[200px]">
                         {mcp.repo}
                       </span>
                       <span className="rounded-md bg-muted px-1.5 py-0.2 text-[10px] text-muted-foreground font-medium">
@@ -270,6 +310,11 @@ export function TrendingLeaderboard() {
                       <span className="font-mono text-[10px] uppercase text-foreground/75">
                         {mcp.transport}
                       </span>
+                      {!hasCanonicalMatch && (
+                        <span className="inline-flex items-center rounded-md border border-border/60 bg-muted/50 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+                          Upstream only
+                        </span>
+                      )}
                     </div>
 
                     <p className="mt-1 line-clamp-1 text-[12.5px] text-muted-foreground">
@@ -288,14 +333,26 @@ export function TrendingLeaderboard() {
                     <span className="block font-mono text-[10px] text-muted-foreground">GitHub stars</span>
                   </div>
 
-                  <CopyInstallButton command={mcp.installCommand} />
-
-                  <NavLink
-                    to={`/package/${encodeURIComponent(mcp.linkKey)}`}
-                    className="inline-flex items-center gap-1 rounded-lg border border-border/70 px-2.5 py-1 text-[11px] font-medium text-muted-foreground hover:border-brand/40 hover:text-brand transition-colors"
-                  >
-                    Details <ArrowUpRight className="h-3 w-3" />
-                  </NavLink>
+                  {hasCanonicalMatch && mcp.installCommand && mcp.linkKey ? (
+                    <>
+                      <CopyInstallButton command={mcp.installCommand} />
+                      <NavLink
+                        to={`/package/${encodeURIComponent(mcp.linkKey)}`}
+                        className="inline-flex items-center gap-1 rounded-lg border border-border/70 px-2.5 py-1 text-[11px] font-medium text-muted-foreground hover:border-brand/40 hover:text-brand transition-colors"
+                      >
+                        Details <ArrowUpRight className="h-3 w-3" />
+                      </NavLink>
+                    </>
+                  ) : (
+                    <a
+                      href={upstreamUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 rounded-lg border border-border/70 px-2.5 py-1 text-[11px] font-medium text-muted-foreground hover:border-brand/40 hover:text-brand transition-colors"
+                    >
+                      Upstream repo <ExternalLink className="h-3 w-3" />
+                    </a>
+                  )}
                 </div>
               </div>
             );

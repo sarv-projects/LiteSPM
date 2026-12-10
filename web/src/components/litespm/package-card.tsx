@@ -54,11 +54,12 @@ export function PackageCard({
 
   return (
     <motion.article
-      initial={false}
+      initial={{ opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.16, delay: Math.min(index, 6) * 0.025, ease: "easeOut" }}
       onMouseEnter={() => prefetchPackage(hit.linkKey)}
       className={cn(
-        "group relative flex flex-col min-w-0 max-w-full overflow-hidden rounded-2xl border border-border/75 bg-card p-4 pt-5 transition-all hover:-translate-y-0.5 hover:border-brand/45 hover:shadow-[0_10px_28px_-14px_rgba(16,185,129,0.28)]",
+        "group relative flex flex-col min-w-0 max-w-full overflow-hidden rounded-2xl border border-border/75 bg-card p-4 pt-5 transition-all duration-150 hover:-translate-y-1 hover:border-brand/50 hover:shadow-[0_14px_30px_-14px_rgba(16,185,129,0.3)]",
         compact && "p-3.5 pt-4",
       )}
     >
@@ -94,17 +95,9 @@ export function PackageCard({
               <Star className="h-3 w-3 text-brand/80" /> {formatCompact(hit.stars)}
             </span>
           )}
-          {hit.installable ? (
-            <span
-              title="Installable via LiteSPM CLI"
-              className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-medium text-emerald-600 dark:text-emerald-400"
-            >
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-              Installable
-            </span>
-          ) : (
+          {!hit.installable && (
             <span className="inline-flex items-center rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
-              Manual
+              Discovery
             </span>
           )}
           {hit.repoUrl && (

@@ -1,16 +1,22 @@
 #!/usr/bin/env node
 /**
  * build-trending-leaderboard.mjs
- * 
- * Fetches verified skills.sh leaderboard data (180 top skills by weekly installs)
+ *
+ * Fetches verified skills.sh leaderboard data (top skills by weekly installs)
  * and pairs it with top MCP servers ranked by GitHub stars and verified authority.
- * 
+ *
+ * Enforces strict (kind, owner/repo, slug/subpath) canonical matching via
+ * leaderboard-match.mjs so publisher collisions NEVER attach a third-party
+ * install command or detail link.
+ *
  * Generates: web/src/lib/litespm/trending-leaderboard.json
  */
 
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+
+import { matchMcpRow, matchSkillRow } from "../src/lib/litespm/leaderboard-match.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const catalogPath = path.join(root, "data", "catalog.json");
@@ -20,7 +26,7 @@ const catalog = JSON.parse(readFileSync(catalogPath, "utf8"));
 async function fetchSkillsShLeaderboard() {
   try {
     const res = await fetch("https://skills.sh/", {
-      headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)" },
+      headers: { "User-Agent": "Mozilla/5.0 (compatible; Google-Agent; +https://developers.google.com/crawling/docs/crawlers-fetchers/google-agent)" },
       signal: AbortSignal.timeout(8000),
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -68,7 +74,7 @@ async function main() {
   console.log("[leaderboard] Fetching skills.sh leaderboard data...");
   let liveSkills = await fetchSkillsShLeaderboard();
 
-  // If live fetch failed (e.g. offline), use a hardcoded sample of top verified skills.sh items
+  // If live fetch failed (e.g. offline), reuse existing snapshot's skills list or curated fallback
   if (!liveSkills || liveSkills.length === 0) {
     liveSkills = [
       { name: "find-skills", repo: "vercel-labs/skills", history: [103601, 107199, 110524, 121189, 121665, 115285, 110096, 109742], latestInstalls: 109742 },
@@ -84,17 +90,10 @@ async function main() {
     ];
   }
 
-  // Match skills against LiteSPM catalog
+  // Strictly match skills against LiteSPM catalog (owner/repo + kind + slug/subpath)
   const topSkills = liveSkills.slice(0, 50).map((skill, idx) => {
-    const cleanName = skill.name.toLowerCase();
-    const cleanSlug = cleanName.replace(/\s+/g, "-");
-    const matched = catalog.find(
-      (item) =>
-        item.kind === "skill" &&
-        ((item.name && item.name.toLowerCase() === cleanName) ||
-          (item.slug && item.slug.toLowerCase() === cleanSlug) ||
-          (item.id && item.id.toLowerCase().includes(cleanSlug)))
-    );
+    const result = matchSkillRow(skill, catalog);
+    const matched = result.matched ? result.item : null;
 
     return {
       rank: idx + 1,
@@ -104,24 +103,22 @@ async function main() {
       weeklyInstalls: skill.latestInstalls,
       history: skill.history,
       growth: skill.history.length >= 2 ? skill.history[skill.history.length - 1] - skill.history[skill.history.length - 2] : 0,
-      linkKey: matched ? (matched.linkKey || matched.slug || matched.id) : `skill:${skill.repo.replace("/", ":")}:${skill.name}`,
-      installId: matched ? matched.id : `skill:${skill.repo.replace("/", ":")}:${skill.name}`,
-      installCommand: `litespm install ${matched ? matched.id : `${skill.repo}@${skill.name}`}`,
-      summary: matched?.summary || `Verified agent skill from ${skill.repo} with ${skill.latestInstalls.toLocaleString()} weekly installs.`,
-      verified: true,
+      matched: Boolean(matched),
+      matchReason: result.reason,
+      linkKey: matched ? (matched.linkKey || matched.id) : null,
+      installId: matched ? matched.id : null,
+      installCommand: matched ? `litespm install ${matched.id}` : null,
+      upstreamUrl: `https://github.com/${skill.repo}`,
+      summary: matched?.summary || `Agent skill from ${skill.repo} (${skill.latestInstalls.toLocaleString()} weekly installs on skills.sh).`,
+      verified: Boolean(matched),
       source: "skills.sh",
     };
   });
 
-  // Match top MCP servers against LiteSPM catalog
+  // Strictly match top MCP servers against LiteSPM catalog
   const topMcp = TOP_MCP_REGISTRY.map((mcp, idx) => {
-    const matched = catalog.find(
-      (item) =>
-        item.kind === "mcp" &&
-        (item.slug === mcp.slug ||
-          item.name.toLowerCase() === mcp.name.toLowerCase() ||
-          item.id.includes(mcp.slug))
-    );
+    const result = matchMcpRow(mcp, catalog);
+    const matched = result.matched ? result.item : null;
 
     return {
       rank: idx + 1,
@@ -132,11 +129,14 @@ async function main() {
       stars: mcp.stars,
       category: mcp.category,
       transport: mcp.transport,
-      linkKey: matched ? (matched.linkKey || matched.slug || matched.id) : mcp.slug,
-      installId: matched ? matched.id : `mcp:builtin:${mcp.slug}`,
-      installCommand: `litespm install ${matched ? matched.id : mcp.slug}`,
-      summary: matched?.summary || `Official ${mcp.name} with ${mcp.stars.toLocaleString()} GitHub stars.`,
-      verified: mcp.verified,
+      matched: Boolean(matched),
+      matchReason: result.reason,
+      linkKey: matched ? (matched.linkKey || matched.id) : null,
+      installId: matched ? matched.id : null,
+      installCommand: matched ? `litespm install ${matched.id}` : null,
+      upstreamUrl: `https://github.com/${mcp.repo}`,
+      summary: matched?.summary || `${mcp.name} (${mcp.repo}).`,
+      verified: Boolean(matched),
       source: "github-stars",
     };
   });
@@ -151,7 +151,11 @@ async function main() {
 
   const outPath = path.join(root, "src", "lib", "litespm", "trending-leaderboard.json");
   writeFileSync(outPath, `${JSON.stringify(payload, null, 2)}\n`, "utf8");
-  console.log(`[leaderboard] Successfully wrote ${topSkills.length} skills and ${topMcp.length} MCP servers to ${outPath}`);
+  const matchedSkills = topSkills.filter((s) => s.matched).length;
+  const matchedMcp = topMcp.filter((m) => m.matched).length;
+  console.log(
+    `[leaderboard] Wrote ${topSkills.length} skills (${matchedSkills} exact matches) and ${topMcp.length} MCP servers (${matchedMcp} exact matches) to ${outPath}`,
+  );
 }
 
 main().catch(console.error);

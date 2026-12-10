@@ -594,62 +594,60 @@ export function CatalogBrowser({ query, tab }: { query: ExploreQuery; tab: Marke
                 </div>
               )}
 
-              {query.q && page === 1 && data.items.length >= 2 && (() => {
-                const seenTop = new Set<string>();
-                const topUnique = data.items.filter((hit) => {
-                  const repoKey = (hit.repoUrl ?? "").trim().toLowerCase().replace(/\/+$/, "").replace(/\.git$/, "");
-                  const nameKey = `${hit.kind}:${hit.name.trim().toLowerCase()}`;
-                  const key = repoKey ? `${hit.kind}:${repoKey}` : nameKey;
-                  if (seenTop.has(key) || seenTop.has(nameKey)) return false;
-                  seenTop.add(key);
-                  seenTop.add(nameKey);
-                  return true;
-                }).slice(0, 3);
-                if (topUnique.length < 2) return null;
+              {(() => {
+                // WEB-06: Show at most one featured official/installable match on page 1
+                // and suppress that exact ID from the main grid so no card repeats.
+                const featuredHit =
+                  query.q && page === 1 && data.items.length >= 2
+                    ? data.items.find((hit) => hit.installable && hit.publisher?.verified) ??
+                      data.items.find((hit) => hit.installable) ??
+                      null
+                    : null;
+                const gridItems = featuredHit
+                  ? data.items.filter((hit) => hit.id !== featuredHit.id)
+                  : data.items;
+
                 return (
-                <section aria-label="Top recommendations" className="mb-5 rounded-2xl border border-brand/25 bg-brand-soft/30 p-3.5 sm:p-4">
-                  <div className="mb-2.5 flex items-center justify-between gap-2">
-                    <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-brand">
-                      Top {topUnique.length} recommended for &ldquo;{query.q}&rdquo;
-                    </p>
-                    <span className="text-[11px] text-muted-foreground">
-                      {selectedAgent ? `Target: ${selectedAgent}` : "Installable & best match first"}
-                    </span>
-                  </div>
-                  <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                    {topUnique.map((hit, i) => (
-                      <div key={`top-${hit.id}`} className="flex flex-col gap-1.5">
-                        <PackageCard hit={hit} index={i} compact />
-                        <p className="px-1 text-[11px] text-muted-foreground">
-                          {hit.installable ? "Ready to install" : "Listing-only metadata"}
-                          {hit.publisher?.verified ? " · Verified publisher" : ""}
-                          {selectedAgent ? ` · Target: ${selectedAgent}` : ""}
-                        </p>
-                      </div>
-                    ))}
-                  </div>
-                </section>
+                  <>
+                    {featuredHit && (
+                      <section
+                        aria-label="Top match"
+                        className="mb-5 rounded-2xl border border-brand/30 bg-brand-soft/25 p-3.5 sm:p-4"
+                      >
+                        <div className="mb-2.5 flex items-center justify-between gap-2">
+                          <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-brand">
+                            Top match for &ldquo;{query.q}&rdquo;
+                          </p>
+                          <span className="text-[11px] text-muted-foreground">
+                            {featuredHit.publisher?.verified ? "Verified publisher" : "Best installable match"}
+                            {selectedAgent ? ` · Target: ${selectedAgent}` : ""}
+                          </span>
+                        </div>
+                        <PackageCard hit={featuredHit} index={0} compact />
+                      </section>
+                    )}
+
+                    {failed && (
+                      <p className="mb-3 text-[12px] text-amber-700 dark:text-amber-400">
+                        This page could not be refreshed; showing the previous results.{" "}
+                        <button type="button" className="underline" onClick={() => setRetry((n) => n + 1)}>
+                          Retry
+                        </button>
+                      </p>
+                    )}
+                    <div
+                      className={cn(
+                        "grid gap-3 transition-opacity sm:grid-cols-2 xl:grid-cols-3",
+                        loading && "opacity-60",
+                      )}
+                    >
+                      {gridItems.map((hit, i) => (
+                        <PackageCard key={hit.id} hit={hit} index={i} />
+                      ))}
+                    </div>
+                  </>
                 );
               })()}
-
-              {failed && (
-                <p className="mb-3 text-[12px] text-amber-700 dark:text-amber-400">
-                  This page could not be refreshed; showing the previous results.{" "}
-                  <button type="button" className="underline" onClick={() => setRetry((n) => n + 1)}>
-                    Retry
-                  </button>
-                </p>
-              )}
-              <div
-                className={cn(
-                  "grid gap-3 transition-opacity sm:grid-cols-2 xl:grid-cols-3",
-                  loading && "opacity-60",
-                )}
-              >
-                {data.items.map((hit, i) => (
-                  <PackageCard key={hit.id} hit={hit} index={i} />
-                ))}
-              </div>
 
               {pageCount > 1 && (
                 <nav className="mt-8 flex items-center justify-center gap-2" aria-label="Pagination">

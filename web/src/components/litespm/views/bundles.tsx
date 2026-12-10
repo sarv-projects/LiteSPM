@@ -74,11 +74,13 @@ export function BundleCard({
   const forAgent = agent ? installable.filter((item) => item.hostIds.includes(agent)) : installable;
   const skipped = installable.length - forAgent.length;
   
-  const bundleCommand = `litespm install bundle:${bundle.id}${agent ? ` --agent ${shellArg(agent)}` : ""}`;
+  // WEB-02: Published npm v0.6.0 installs each canonical listing individually.
+  // Single-command `bundle:<id>` syntax is a preview feature on CLI main.
+  const previewBundleCommand = `litespm install bundle:${bundle.id}${agent ? ` --agent ${shellArg(agent)}` : ""}`;
   const commands = forAgent
     .map((item) => `litespm install ${shellArg(item.id)}${agent ? ` --agent ${shellArg(agent)}` : ""}`)
     .join("\n");
-  const primaryCommand = isFullSubset && skipped === 0 ? bundleCommand : commands;
+  const primaryCommand = commands;
 
   const copyBundleBar = () => {
     if (!primaryCommand) return;
@@ -180,15 +182,17 @@ export function BundleCard({
 
         <div className="mt-4 pt-4 border-t border-border/40">
           <div className="mb-2.5 flex items-center justify-between gap-2 rounded-lg border border-border/80 bg-muted/40 px-2.5 py-1.5 font-mono text-[11px]">
-            <span className="truncate text-foreground/90">
-              <span className="text-brand">$</span> {bundleCommand}
+            <span className="truncate text-foreground/90" title={commands || "Select an agent with compatible items"}>
+              <span className="text-brand">$</span> {forAgent[0] ? `litespm install ${shellArg(forAgent[0].id)}${agent ? ` --agent ${shellArg(agent)}` : ""}` : "No compatible items for this agent"}
+              {forAgent.length > 1 ? `  (+${forAgent.length - 1} more)` : ""}
             </span>
             <button
               type="button"
               onClick={copyBundleBar}
-              title="Copy one-command bundle install"
-              aria-label={`Copy bundle install command for ${bundle.title}`}
-              className="inline-flex shrink-0 items-center gap-1 text-[11px] font-medium text-brand hover:underline"
+              disabled={!primaryCommand}
+              title={`Copy ${forAgent.length} tested install commands for v0.6.0`}
+              aria-label={`Copy ${forAgent.length} install commands for ${bundle.title}`}
+              className="inline-flex shrink-0 items-center gap-1 text-[11px] font-medium text-brand hover:underline disabled:opacity-40"
             >
               {copiedBar ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : <Copy className="h-3.5 w-3.5" aria-hidden="true" />}
               {copiedBar ? "Copied" : "Copy"}
@@ -200,10 +204,11 @@ export function BundleCard({
             <button
               type="button"
               onClick={copyInstallBtn}
-              className="inline-flex h-8 w-[176px] justify-center items-center gap-1.5 whitespace-nowrap rounded-lg bg-brand px-3 text-[12px] font-semibold text-brand-foreground transition-opacity hover:opacity-90"
+              disabled={!primaryCommand}
+              className="inline-flex h-8 min-w-[176px] justify-center items-center gap-1.5 whitespace-nowrap rounded-lg bg-brand px-3 text-[12px] font-semibold text-brand-foreground transition-opacity hover:opacity-90 disabled:opacity-40"
             >
               {copiedInstall ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : <Copy className="h-3.5 w-3.5" aria-hidden="true" />}
-              {copiedInstall ? "Copied command!" : "Install bundle (1 command)"}
+              {copiedInstall ? "Copied commands!" : `Copy ${forAgent.length} commands (v0.6.0)`}
             </button>
             <button
               type="button"
@@ -253,8 +258,8 @@ export function BundleCard({
             </div>
           )}
           <p className="mt-2 text-[11.5px] text-muted-foreground">
-            Installs all {forAgent.length} capabilities with a single command.
-            {skipped > 0 ? ` (${skipped} item${skipped === 1 ? "" : "s"} left out for this agent).` : " Unified plan and preflight diff before write."}
+            Copies {forAgent.length} tested <code className="font-mono text-foreground">litespm install</code> commands for published v0.6.0.
+            {skipped > 0 ? ` (${skipped} item${skipped === 1 ? "" : "s"} left out for this agent).` : " Each item previews its diff and saves a backup before writing."}
           </p>
         </div>
       </article>
@@ -283,9 +288,9 @@ export function BundleCard({
                 <Wrench className="h-3.5 w-3.5 text-brand" /> Prerequisites & Environment
               </div>
               <ul className="list-disc pl-4 space-y-1 text-muted-foreground">
-                <li>Runtime: Node.js 22.22.2+ (or Python uv where needed for native Python MCPs)</li>
-                <li>LiteSPM CLI: <code className="font-mono text-foreground">npm install -g litespm</code></li>
-                <li>Common secrets: <code className="font-mono text-foreground">GITHUB_TOKEN</code> if interacting with GitHub repositories; service API tokens when configuring external database or monitoring tools.</li>
+                <li>LiteSPM CLI (recommended): standalone native binary for macOS, Linux, or Windows (no Node required)</li>
+                <li>Or via npm: <code className="font-mono text-foreground">npm install -g litespm</code> (Node 18+, tested on 22.22.2+)</li>
+                <li>Common secrets: <code className="font-mono text-foreground">GITHUB_TOKEN</code> for GitHub repos; service API tokens for external database or monitoring tools.</li>
               </ul>
             </div>
 
@@ -363,31 +368,17 @@ export function BundleCard({
               )}
             </div>
 
-            <div className="pt-2 border-t border-border/60">
-              <div className="mb-3 flex items-center justify-between gap-2 rounded-lg border border-border/80 bg-muted/40 px-3 py-2 font-mono text-[11.5px]">
-                <span className="truncate text-foreground/90">
-                  <span className="text-brand">$</span> {bundleCommand}
-                </span>
-                <button
-                  type="button"
-                  onClick={copyBundleBar}
-                  title="Copy one-command bundle install"
-                  className="inline-flex shrink-0 items-center gap-1 font-medium text-brand hover:underline"
-                >
-                  {copiedBar ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : <Copy className="h-3.5 w-3.5" aria-hidden="true" />}
-                  {copiedBar ? "Copied" : "Copy"}
-                </button>
-              </div>
-
+            <div className="pt-2 border-t border-border/60 space-y-2.5">
               <div className="flex flex-wrap items-center gap-2">
                 <TargetAgentPicker targets={targets} value={agent} onChange={setAgent} kindLabel="agents" />
                 <button
                   type="button"
                   onClick={copyInstallBtn}
-                  className="inline-flex h-8 min-w-[176px] justify-center items-center gap-1.5 whitespace-nowrap rounded-lg bg-brand px-3 text-[12px] font-semibold text-brand-foreground transition-opacity hover:opacity-90"
+                  disabled={!primaryCommand}
+                  className="inline-flex h-8 min-w-[176px] justify-center items-center gap-1.5 whitespace-nowrap rounded-lg bg-brand px-3 text-[12px] font-semibold text-brand-foreground transition-opacity hover:opacity-90 disabled:opacity-40"
                 >
                   {copiedInstall ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : <Copy className="h-3.5 w-3.5" aria-hidden="true" />}
-                  {copiedInstall ? "Copied command!" : "Install bundle (1 command)"}
+                  {copiedInstall ? "Copied commands!" : `Copy ${forAgent.length} commands (v0.6.0)`}
                 </button>
                 <button
                   type="button"
@@ -396,9 +387,12 @@ export function BundleCard({
                   className="inline-flex h-8 items-center gap-1 rounded-lg border border-border/70 bg-background px-2.5 text-[11.5px] font-medium text-muted-foreground transition-colors hover:border-brand/50 hover:text-foreground disabled:opacity-40"
                 >
                   {copiedAll ? <Check className="h-3.5 w-3.5 text-brand" /> : <Terminal className="h-3.5 w-3.5" />}
-                  {copiedAll ? "Copied" : `All ${forAgent.length} commands`}
+                  {copiedAll ? "Copied" : "Copy script"}
                 </button>
               </div>
+              <p className="text-[11px] text-muted-foreground">
+                Preview (CLI main / upcoming release): <code className="font-mono text-foreground/80">{previewBundleCommand}</code> — not yet in published npm v0.6.0.
+              </p>
             </div>
           </div>
         </DialogContent>
@@ -407,26 +401,55 @@ export function BundleCard({
   );
 }
 
-export function useBundles(initial?: BundlesResponse): { data: BundlesResponse | null; error: boolean; retry: () => void } {
+export function useBundles(initial?: BundlesResponse): {
+  data: BundlesResponse | null;
+  error: boolean;
+  timedOut: boolean;
+  retry: () => void;
+} {
   const [data, setData] = React.useState<BundlesResponse | null>(initial ?? null);
   const [error, setError] = React.useState(false);
+  const [timedOut, setTimedOut] = React.useState(false);
   const [attempt, setAttempt] = React.useState(0);
   const retry = React.useCallback(() => {
     setError(false);
+    setTimedOut(false);
     setAttempt((n) => n + 1);
   }, []);
   React.useEffect(() => {
     if (initial) return;
-    fetch("/api/litespm/bundles")
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error("bundles"))))
-      .then((response: BundlesResponse) => setData(response))
-      .catch(() => setError(true));
+    const controller = new AbortController();
+    let didTimeout = false;
+    const timeoutId = window.setTimeout(() => {
+      didTimeout = true;
+      controller.abort();
+    }, 10000);
+    fetch("/api/litespm/bundles", { signal: controller.signal })
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
+      .then((response: BundlesResponse) => {
+        setData(response);
+        setError(false);
+        setTimedOut(false);
+      })
+      .catch((err) => {
+        if (didTimeout) {
+          setTimedOut(true);
+          setError(true);
+        } else if (err?.name !== "AbortError") {
+          setError(true);
+        }
+      })
+      .finally(() => window.clearTimeout(timeoutId));
+    return () => {
+      window.clearTimeout(timeoutId);
+      controller.abort();
+    };
   }, [initial, attempt]);
-  return { data, error, retry };
+  return { data, error, timedOut, retry };
 }
 
 export function BundlesView({ initial }: { initial?: BundlesResponse } = {}) {
-  const { data, error, retry } = useBundles(initial);
+  const { data, error, timedOut, retry } = useBundles(initial);
   const [level, setLevel] = React.useState<BundleDifficulty | "all">("all");
 
   const shown = data?.bundles.filter((b) => level === "all" || b.difficulty === level) ?? [];
@@ -441,9 +464,9 @@ export function BundlesView({ initial }: { initial?: BundlesResponse } = {}) {
           Curated Tool Stacks.
         </h1>
         <p className="mt-3 text-[14.5px] leading-relaxed text-muted-foreground">
-          Pre-configured bundles of MCP servers and agent skills tailored for Web Development, DevOps, and Data Science. Install an
-          entire workflow in one command with <code className="font-mono text-foreground">litespm install bundle:&lt;id&gt;</code>,
-          or copy individual commands with full diff preview and backup.{" "}
+          Curated sets of installable MCP servers and agent skills for Web Development, DevOps, and Data Science. Copy tested
+          per-package <code className="font-mono text-foreground">litespm install &lt;id&gt;</code> commands for published v0.6.0
+          with diff preview and backup before every write.{" "}
           <NavLink to="/docs/methodology" className="font-medium text-brand hover:underline">
             How we rank and label
           </NavLink>
@@ -471,11 +494,20 @@ export function BundlesView({ initial }: { initial?: BundlesResponse } = {}) {
       </div>
 
       {error && (
-        <div className="mt-10 flex items-center gap-3 text-[14px] text-muted-foreground">
-          <span>Bundles are unavailable right now.</span>
-          <button type="button" onClick={retry} className="font-medium text-brand hover:underline">
-            Try again
-          </button>
+        <div className="mt-10 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/70 bg-card p-5 text-[13.5px] text-muted-foreground">
+          <span>
+            {timedOut
+              ? "Loading bundles timed out after 10 seconds."
+              : "Bundles could not be loaded right now."}
+          </span>
+          <div className="flex items-center gap-3">
+            <button type="button" onClick={retry} className="rounded-lg bg-brand px-3 py-1.5 text-[12px] font-semibold text-brand-foreground hover:opacity-90">
+              Retry
+            </button>
+            <NavLink to="/marketplace?installable=1" className="font-medium text-brand hover:underline">
+              Browse installable catalog
+            </NavLink>
+          </div>
         </div>
       )}
       {!data && !error && (
@@ -504,7 +536,17 @@ export function BundlesView({ initial }: { initial?: BundlesResponse } = {}) {
 
 /** Home page teaser: the first three bundles, linking to the full page. */
 export function PopularBundles({ embedded = false }: { embedded?: boolean }) {
-  const { data } = useBundles();
+  const { data, error, timedOut, retry } = useBundles();
+  if (error) {
+    return (
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/70 bg-card p-5 text-[13px] text-muted-foreground">
+        <span>{timedOut ? "Loading bundles timed out." : "Could not load curated bundles."}</span>
+        <button type="button" onClick={retry} className="font-medium text-brand hover:underline">
+          Retry
+        </button>
+      </div>
+    );
+  }
   if (!data || data.bundles.length === 0) return null;
   if (embedded) {
     return (

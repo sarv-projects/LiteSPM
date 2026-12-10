@@ -82,7 +82,8 @@ export function InsightsView({ initial }: { initial?: InsightsResponse } = {}) {
             <FactRow label="Created">{formatDate(data.release.createdAt)}</FactRow>
           </dl>
           <dl>
-            <FactRow label="Raw rows">{formatFull(data.release.itemCount)}</FactRow>
+            <FactRow label="Raw rows">{formatFull(t.raw)}</FactRow>
+            <FactRow label="Unique listings">{formatFull(t.unique)}</FactRow>
             <FactRow label="Manifest digest">
               <code className="font-mono text-[10.5px]">
                 {data.release.manifestDigest.slice(0, 24)}…

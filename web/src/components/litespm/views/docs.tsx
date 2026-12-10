@@ -54,11 +54,11 @@ const COMMANDS: Array<{ cmd: string; description: string; example?: string; grou
   { group: "Install & manage", cmd: "litespm lock", description: "Resolve litespm.yml into a deterministic litespm.lock. --check catches drift in CI; --sbom emits CycloneDX or SPDX; --verify re-checks the lock digest." },
   { group: "Install & manage", cmd: "litespm import <format> <path>", description: "Plan an import from skills-lock.json, server.json, a marketplace manifest or plugin.json into litespm.yml. Nothing is written without --apply." },
 
-  { group: "Connect", cmd: "litespm install bundle:<id>", description: "Install every listing in a curated bundle as one command. Each item keeps its own plan and approval; --dry-run previews all of them before anything is written.", example: "litespm install bundle:docs-grounded-coding --dry-run" },
+  { group: "Connect", cmd: "litespm install bundle:<id>", description: "Preview (CLI main / upcoming release; not yet in npm v0.6.0). Installs every listing in a curated bundle as one command. On v0.6.0, copy the tested per-package `litespm install <id>` commands from the Bundles page.", example: "litespm install bundle:docs-grounded-coding --dry-run" },
   { group: "Connect", cmd: "litespm", description: "Open the setup and management wizard. Finds agents on your machine, shows the exact file it will touch, and asks before writing. Its menu can update the catalog, find and install, remove, list, or connect another agent." },
   { group: "Connect", cmd: "litespm setup [--agent <host-id>]", description: "Connect one agent, or use --all for every detected host. Each host is previewed and backed up separately before it is written.", example: "litespm setup --agent codex" },
   { group: "Connect", cmd: "litespm host list|detect|setup|remove", description: "List every supported adapter and the file it writes, detect the ones on this machine, connect one (this also installs the agent's in-agent marketplace command), or remove LiteSPM's entry. host remove <id> removes that command too. In-agent marketplace commands ship in the repository's next release (0.6.1); npm currently serves 0.6.0.", example: "litespm host detect" },
-  { group: "Connect", cmd: "litespm marketplace", description: "Open the browser marketplace on this machine: MCP Servers, Skills, Plugins and Installed, with live search. --no-open prints the URL instead." },
+  { group: "Connect", cmd: "litespm marketplace", description: "Preview (CLI main / upcoming release; on v0.6.0 use `litespm list --json` for local ledger inspection). Opens the local browser marketplace wired to your machine's ledger." },
   { group: "Connect", cmd: "litespm marketplace rows --json", description: "Print the marketplace view model as JSON - the one thing every in-agent popup renders. Narrow it with --query <text>, --host <id>, --kind mcp|skill|plugin|installed, --limit <n> and --installable (0.6.1, unreleased)." },
   { group: "Connect", cmd: "litespm bridge stdio --host <id>", description: `Run the ${facts.bridgeTools}-tool MCP bridge a connected agent talks to. The bridge speaks stdio and forwards to the local daemon.`, example: "litespm bridge stdio --host codex" },
   { group: "Connect", cmd: "litespm daemon serve", description: "Run the single-writer background supervisor and local IPC engine in the foreground. Recovery runs before the listener binds." },
@@ -328,16 +328,19 @@ function Introduction() {
 }
 
 function GettingStarted() {
+  const origin = process.env.NEXT_PUBLIC_SITE_ORIGIN || "https://litespm-web.sarveshbh-2022.workers.dev";
   return (
     <DocSection title="Getting started">
       <P>
-        LiteSPM ships as an npm package that downloads the signed binary for your platform (Node
-        22.22.2+ is required). Alternatively, you can run LiteSPM on-demand via{" "}
-        <code className="rounded bg-muted/60 px-1 font-mono text-[12px]">npx litespm</code> without
-        a global install, or download standalone precompiled binaries from GitHub Releases (no Node
-        required).
+        Recommended: install the standalone native binary (no Node required) for macOS, Linux, or
+        Windows. If you prefer npm, <code className="rounded bg-muted/60 px-1 font-mono text-[12px]">npm install -g litespm</code>{" "}
+        downloads the signed binary for your platform (requires Node 18+, tested on Node 22.22.2+).
       </P>
-      <InstallBar command="npm install -g litespm" label="npm" />
+      <div className="space-y-2.5">
+        <InstallBar command={`curl -fsSL ${origin}/install.sh | sh`} label="macOS / Linux" />
+        <InstallBar command={`irm ${origin}/install.ps1 | iex`} label="Windows" />
+        <InstallBar command="npm install -g litespm" label="npm (Node 18+)" />
+      </div>
 
       <div className="rounded-xl border border-border/70 bg-card p-4 text-[12.5px]">
         <p className="font-semibold text-foreground">Version-specific setup &amp; compatibility</p>
@@ -1082,15 +1085,30 @@ const LEVELS: Array<{ id: string; label: string; meaning: string }> = [
 
 function Methodology() {
   const [stats, setStats] = React.useState<CatalogStatsResponse | null>(null);
+  const [statsFailed, setStatsFailed] = React.useState(false);
   React.useEffect(() => {
-    fetch("/api/litespm/stats")
-      .then((r) => r.json())
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 10000);
+    fetch("/api/litespm/stats", { signal: controller.signal })
+      .then((r) => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return r.json();
+      })
       .then((data: CatalogStatsResponse) => setStats(data))
-      .catch(() => {});
+      .catch(() => setStatsFailed(true))
+      .finally(() => window.clearTimeout(timer));
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
   }, []);
 
   const counts = stats?.counts;
-  const n = (value: number | undefined) => (value === undefined ? "…" : formatFull(value));
+  const n = (value: number | undefined, fallback?: number) => {
+    if (value !== undefined) return formatFull(value);
+    if (fallback !== undefined) return formatFull(fallback);
+    return statsFailed ? "Unavailable" : "Loading";
+  };
   const levelCount = (id: string) => counts?.byInstallability?.[id] ?? 0;
 
   return (
@@ -1187,12 +1205,12 @@ function Methodology() {
       <P>Three different numbers describe the size of the catalog. They answer different questions.</P>
       <ul className="space-y-2">
         <li className="rounded-xl border border-border/70 bg-card px-4 py-3 text-[12.5px] leading-relaxed text-muted-foreground">
-          <strong className="font-mono text-[14px] text-foreground">{n(counts?.catalogRows)}</strong>{" "}
+          <strong className="font-mono text-[14px] text-foreground">{n(counts?.catalogRows, facts.catalogRows)}</strong>{" "}
           <strong className="text-foreground">catalog rows</strong>: every row in the release file,
           before any merging. This is the release&apos;s own item count.
         </li>
         <li className="rounded-xl border border-border/70 bg-card px-4 py-3 text-[12.5px] leading-relaxed text-muted-foreground">
-          <strong className="font-mono text-[14px] text-foreground">{n(counts?.uniqueListings)}</strong>{" "}
+          <strong className="font-mono text-[14px] text-foreground">{n(counts?.uniqueListings, facts.listings)}</strong>{" "}
           <strong className="text-foreground">unique listings</strong>: rows left after exact
           duplicates are removed. This is what the banner, the home page and the introduction call
           &quot;listings&quot;.
@@ -1219,7 +1237,7 @@ function Methodology() {
 
       <h2 className="pt-2 text-[17px] font-semibold">Where the catalog comes from</h2>
       <P>
-        Release {stats?.release?.releaseId ?? "…"} is built from these sources and nothing else.
+        Release {stats?.release?.releaseId ?? facts.releaseId} is built from these sources and nothing else.
         Counts are unique listings per source.
       </P>
       <div className="overflow-x-auto rounded-xl border border-border/70">

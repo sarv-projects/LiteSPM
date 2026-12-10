@@ -24,6 +24,7 @@ import { formatFull } from "@/lib/litespm/format";
 import facts from "@/lib/litespm/site-facts.json";
 import type { AgentRow, AgentStats } from "@/lib/litespm/types";
 import { BrandMark } from "../brand-mark";
+import { NavLink } from "../nav-link";
 
 type AgentFilter = "all" | "configured" | "skills";
 
@@ -500,9 +501,8 @@ function websiteDomain(url: string): string {
 }
 
 export function AgentCard({ agent }: { agent: AgentRow }) {
-  const navigate = useApp((s) => s.navigate);
-  const href = `#/agent/${agent.pageId ?? agent.slug}`;
-  const open = React.useCallback(() => navigate(href), [navigate, href]);
+  const { navigate } = useApp();
+  const href = `/agent/${agent.pageId ?? agent.slug}`;
   const domain = agent.website ? websiteDomain(agent.website) : null;
   const hasAnyCount = Boolean(agent.hostId || agent.skill || agent.plugin);
 
@@ -516,13 +516,12 @@ export function AgentCard({ agent }: { agent: AgentRow }) {
           <BrandMark id={agent.hostId ?? agent.slug} name={agent.name} />
           <div className="min-w-0">
             <h3 id={`agent-name-${agent.slug}`} className="truncate text-[15.5px] font-semibold tracking-tight">
-              <button
-                type="button"
-                onClick={open}
-                className="max-w-full truncate text-left transition-colors hover:text-brand focus-visible:outline-2 focus-visible:outline-brand rounded-xs"
+              <NavLink
+                to={href}
+                className="block max-w-full truncate text-left transition-colors hover:text-brand focus-visible:outline-2 focus-visible:outline-brand rounded-xs"
               >
                 {agent.name}
-              </button>
+              </NavLink>
             </h3>
             <p className="mt-0.5 truncate text-[11.5px] text-muted-foreground">
               {agent.profileType ?? "Agent profile"}
@@ -661,13 +660,12 @@ export function AgentCard({ agent }: { agent: AgentRow }) {
         <span className="truncate font-mono text-[10px] uppercase tracking-[0.08em] text-muted-foreground/85">
           {domain ?? agent.slug}
         </span>
-        <button
-          type="button"
-          onClick={open}
+        <NavLink
+          to={href}
           className="ml-2 inline-flex shrink-0 items-center gap-1 rounded-xs text-[12px] font-medium text-muted-foreground transition-colors hover:text-brand focus-visible:outline-2 focus-visible:outline-brand"
         >
           Open setup guide <ArrowRight className="h-3 w-3" aria-hidden="true" />
-        </button>
+        </NavLink>
       </div>
     </article>
   );
