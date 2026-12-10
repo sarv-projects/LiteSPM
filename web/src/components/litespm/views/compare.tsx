@@ -397,7 +397,15 @@ export function CompareView({ keys }: { keys: string[] }) {
                   </code>
                 ))}
               </CompareRow>
-              <CompareRow label="Works with">
+              <CompareRow
+                label="Works with"
+                diffOnly={diffOnly}
+                values={columns.map((c) =>
+                  c.hosts.length > 0
+                    ? `${c.hosts.slice(0, 4).join(", ")}${c.hostCount > 4 ? ` +${c.hostCount - 4} more` : ""}`
+                    : "No hosts (discovery-only)",
+                )}
+              >
                 {columns.map((column) => (
                   <span key={column.linkKey} className="block text-[12px] leading-relaxed text-muted-foreground">
                     {column.hosts.length > 0
@@ -406,7 +414,11 @@ export function CompareView({ keys }: { keys: string[] }) {
                   </span>
                 ))}
               </CompareRow>
-              <CompareRow label="Source artifact">
+              <CompareRow
+                label="Source artifact"
+                diffOnly={diffOnly}
+                values={columns.map((c) => c.artifactRepo || "—")}
+              >
                 {columns.map((column) => (
                   <span key={column.linkKey} className="block text-[11.5px] leading-relaxed">
                     {column.artifactRepo ? (

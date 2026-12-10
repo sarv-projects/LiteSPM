@@ -142,8 +142,8 @@ export function CommandPalette() {
         /* a shortcut must never break the page */
       }
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
   }, [open, setPalette]);
 
   React.useEffect(() => {
@@ -267,7 +267,7 @@ export function CommandPalette() {
         className="w-full max-w-xl overflow-hidden rounded-2xl border border-border/70 bg-popover shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center gap-2.5 border-b border-border/60 px-4">
+        <div className="flex items-center gap-2.5 border-b border-border/60 px-4 focus-within:ring-2 focus-within:ring-inset focus-within:ring-brand/30">
           <Search className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
           <input
             ref={inputRef}
@@ -276,8 +276,27 @@ export function CommandPalette() {
               setQuery(e.target.value);
               setCursor(0);
             }}
+            onKeyDown={(e) => {
+              if (e.key === "ArrowDown") {
+                e.preventDefault();
+                e.stopPropagation();
+                setCursor((c) => (total === 0 ? 0 : (c + 1) % total));
+              } else if (e.key === "ArrowUp") {
+                e.preventDefault();
+                e.stopPropagation();
+                setCursor((c) => (total === 0 ? 0 : (c - 1 + total) % total));
+              } else if (e.key === "Enter") {
+                e.preventDefault();
+                e.stopPropagation();
+                choose(cursor);
+              } else if (e.key === "Escape") {
+                e.preventDefault();
+                e.stopPropagation();
+                setPalette(false);
+              }
+            }}
             placeholder="Search packages, or jump to a page…"
-            className="h-12 min-w-0 flex-1 bg-transparent text-[14px] outline-none placeholder:text-muted-foreground/70"
+            className="h-12 min-w-0 flex-1 bg-transparent text-[14px] outline-none focus:outline-none focus-visible:outline-none placeholder:text-muted-foreground/70"
             aria-label="Search packages or jump to a page"
             role="combobox"
             aria-expanded={total > 0}

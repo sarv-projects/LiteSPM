@@ -368,7 +368,7 @@ export function CatalogBrowser({ query, tab }: { query: ExploreQuery; tab: Marke
             <SlidersHorizontal className="h-3.5 w-3.5 text-muted-foreground" />
             <SelectValue />
           </SelectTrigger>
-          <SelectContent>
+          <SelectContent className="z-50 border border-border bg-popover text-popover-foreground shadow-xl">
             <SelectItem value="rank">
               <span className="inline-flex items-center gap-1.5">
                 Top ranked <RankExplainer />

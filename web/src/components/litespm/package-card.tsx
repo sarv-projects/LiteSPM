@@ -51,6 +51,10 @@ export function PackageCard({
   const [copied, setCopied] = React.useState(false);
   const inCompare = compareKeys.includes(hit.linkKey);
   const watched = isWatched(hit.linkKey);
+  const requiredPluginHost = getRequiredPluginHost(hit);
+  const incompatibleAgent = Boolean(
+    selectedAgent && requiredPluginHost && selectedAgent !== requiredPluginHost.id,
+  );
 
   return (
     <motion.article
@@ -179,9 +183,18 @@ export function PackageCard({
           </span>
         )}
         {hit.installable && (
-          <span className="ml-auto font-mono text-[10.5px] text-brand font-medium whitespace-nowrap">
-            {selectedAgent
+          <span
+            className={cn(
+              "ml-auto font-mono text-[10.5px] font-medium whitespace-nowrap",
+              incompatibleAgent ? "text-amber-500" : "text-brand",
+            )}
+          >
+            {incompatibleAgent && requiredPluginHost
+              ? `Requires ${requiredPluginHost.label}`
+              : selectedAgent
               ? `Ready for ${selectedAgent}`
+              : requiredPluginHost
+              ? `${requiredPluginHost.label} only`
               : hit.kind === "skill"
               ? "81 skill targets"
               : hit.kind === "plugin"
@@ -193,11 +206,17 @@ export function PackageCard({
         )}
       </div>
 
-      {hit.installable && (
+      {hit.installable && incompatibleAgent && requiredPluginHost && (
+        <div className="relative z-10 mt-3 flex min-h-[34px] w-full items-center justify-between gap-2 rounded-lg border border-amber-500/35 bg-amber-500/10 px-2.5 py-1.5 text-[11px] font-medium text-amber-600 dark:text-amber-300">
+          <span className="truncate">Requires {requiredPluginHost.label}</span>
+          <span className="shrink-0 font-mono text-[10.5px]">Open details →</span>
+        </div>
+      )}
+      {hit.installable && !incompatibleAgent && (
         <button
           type="button"
-          title={`Copy: litespm install ${shellArg(hit.linkKey)}`}
-          aria-label={`litespm install ${hit.linkKey} (${hit.name})`}
+          title={`Copy: litespm install ${shellArg(shortId(hit))}`}
+          aria-label={`litespm install ${shortId(hit)} (${hit.name})`}
           onClick={() => {
             const cmd = selectedAgent
               ? `litespm install ${shellArg(shortId(hit))} --agent ${shellArg(selectedAgent)}`
@@ -236,9 +255,31 @@ export function PackageCard({
   );
 }
 
-/** Use disambiguated linkKey so colliding slugs never copy an ambiguous id. */
+/** Detect host-specific plugins so cards never advertise an incompatible --agent flag. */
+function getRequiredPluginHost(hit: CatalogHit): { id: string; label: string } | null {
+  if (hit.kind !== "plugin") return null;
+  const id = (hit.id || "").toLowerCase();
+  const src = (hit.source || "").toLowerCase();
+  if (
+    id.startsWith("plugin:claude-") ||
+    id.startsWith("plugin:knowledge-work:") ||
+    src.includes("claude") ||
+    src.includes("knowledge-work")
+  ) {
+    return { id: "claude-code", label: "Claude Code" };
+  }
+  if (id.startsWith("plugin:cursor-") || src.includes("cursor")) {
+    return { id: "cursor", label: "Cursor" };
+  }
+  if (id.startsWith("plugin:openai-") || src.includes("openai")) {
+    return { id: "codex", label: "Codex" };
+  }
+  return null;
+}
+
+/** Use canonical package id so copied install commands always match the CLI. */
 function shortId(hit: CatalogHit): string {
-  return hit.linkKey || hit.id;
+  return hit.id || hit.linkKey;
 }
 
 export function formatHitCount(n: number): string {

@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-10T14:25:24.155Z",
+  "updatedAt": "2026-12-10T18:27:28.424Z",
   "skillsSource": "skills.sh leaderboard",
   "mcpSource": "GitHub stars & verified vendor authority",
   "topSkills": [
@@ -653,60 +653,6 @@
     },
     {
       "rank": 25,
-      "name": "lark-approval",
-      "repo": "open.feishu.cn",
-      "kind": "skill",
-      "weeklyInstalls": 19658,
-      "history": [
-        23625,
-        25421,
-        31731,
-        33803,
-        33757,
-        22832,
-        19382,
-        19658
-      ],
-      "growth": 276,
-      "matched": false,
-      "matchReason": "missing_identity",
-      "linkKey": null,
-      "installId": null,
-      "installCommand": null,
-      "upstreamUrl": "https://github.com/open.feishu.cn",
-      "summary": "Agent skill from open.feishu.cn (19,658 weekly installs on skills.sh).",
-      "verified": false,
-      "source": "skills.sh"
-    },
-    {
-      "rank": 26,
-      "name": "ai-video-generation",
-      "repo": "magentosh/superpowers",
-      "kind": "skill",
-      "weeklyInstalls": 4923,
-      "history": [
-        201265,
-        114502,
-        58114,
-        66822,
-        45463,
-        32488,
-        9318,
-        4923
-      ],
-      "growth": -4395,
-      "matched": true,
-      "matchReason": "exact_match",
-      "linkKey": "skill:magentosh:ai-video-generation",
-      "installId": "skill:magentosh:ai-video-generation",
-      "installCommand": "litespm install skill:magentosh:ai-video-generation",
-      "upstreamUrl": "https://github.com/magentosh/superpowers",
-      "summary": "Generate AI videos with Google Veo, Seedance 2.0, HappyHorse, Wan, Grok and 40+ models via inference.sh CLI. Models: Veo 3.1, Veo 3, Seedance 2.0, HappyHorse 1.0, Wan 2.5, Grok Imagine Video, OmniHuman, Fabric, HunyuanVideo. Capabilities: text-to-video, image-to-video, reference-to-video, video editing, lipsync, avatar animation, video upscaling, foley sound. Use for: social media videos, marketing content, explainer videos, product demos, AI avatars. Triggers: video generation, ai video, text to video, image to video, veo, animate image, video from image, ai animation, video generator, generate video, t2v, i2v, ai video maker, create video with ai, runway alternative, pika alternative, sora alternative, kling alternative, seedance, happyhorse",
-      "verified": true,
-      "source": "skills.sh"
-    },
-    {
-      "rank": 27,
       "name": "lark-contact",
       "repo": "open.feishu.cn",
       "kind": "skill",
@@ -733,7 +679,7 @@
       "source": "skills.sh"
     },
     {
-      "rank": 28,
+      "rank": 26,
       "name": "lark-task",
       "repo": "open.feishu.cn",
       "kind": "skill",
@@ -760,61 +706,34 @@
       "source": "skills.sh"
     },
     {
-      "rank": 29,
-      "name": "ai-avatar-video",
+      "rank": 27,
+      "name": "ai-video-generation",
       "repo": "magentosh/superpowers",
       "kind": "skill",
-      "weeklyInstalls": 4894,
+      "weeklyInstalls": 4923,
       "history": [
-        201238,
-        114482,
-        58098,
-        66808,
-        45450,
-        32461,
-        9303,
-        4894
+        201265,
+        114502,
+        58114,
+        66822,
+        45463,
+        32488,
+        9318,
+        4923
       ],
-      "growth": -4409,
+      "growth": -4395,
       "matched": true,
       "matchReason": "exact_match",
-      "linkKey": "skill:magentosh:ai-avatar-video",
-      "installId": "skill:magentosh:ai-avatar-video",
-      "installCommand": "litespm install skill:magentosh:ai-avatar-video",
+      "linkKey": "skill:magentosh:ai-video-generation",
+      "installId": "skill:magentosh:ai-video-generation",
+      "installCommand": "litespm install skill:magentosh:ai-video-generation",
       "upstreamUrl": "https://github.com/magentosh/superpowers",
-      "summary": "Create AI avatar and talking head videos via inference.sh CLI. Recommended: P-Video-Avatar (fastest, cheapest, built-in TTS). Also: OmniHuman, Fabric, PixVerse. Audio: Inworld TTS-2 (100+ languages, emotion steering for characters), ElevenLabs, Kokoro. Capabilities: audio-driven avatars, text-to-avatar, lipsync videos, talking head generation, virtual presenters, UGC content. Use for: AI presenters, explainer videos, virtual influencers, dubbing, marketing videos, UGC ads, gaming avatars, NPC dialogue. Triggers: ai avatar, talking head, lipsync, avatar video, virtual presenter, ai spokesperson, audio driven video, heygen alternative, synthesia alternative, talking avatar, lip sync, video avatar, ai presenter, digital human, ugc, ugc video, ugc ad, avatar ugc",
+      "summary": "Generate AI videos with Google Veo, Seedance 2.0, HappyHorse, Wan, Grok and 40+ models via inference.sh CLI. Models: Veo 3.1, Veo 3, Seedance 2.0, HappyHorse 1.0, Wan 2.5, Grok Imagine Video, OmniHuman, Fabric, HunyuanVideo. Capabilities: text-to-video, image-to-video, reference-to-video, video editing, lipsync, avatar animation, video upscaling, foley sound. Use for: social media videos, marketing content, explainer videos, product demos, AI avatars. Triggers: video generation, ai video, text to video, image to video, veo, animate image, video from image, ai animation, video generator, generate video, t2v, i2v, ai video maker, create video with ai, runway alternative, pika alternative, sora alternative, kling alternative, seedance, happyhorse",
       "verified": true,
       "source": "skills.sh"
     },
     {
-      "rank": 30,
-      "name": "twitter-automation",
-      "repo": "magentosh/superpowers",
-      "kind": "skill",
-      "weeklyInstalls": 4891,
-      "history": [
-        201236,
-        114481,
-        58096,
-        66802,
-        45447,
-        32459,
-        9300,
-        4891
-      ],
-      "growth": -4409,
-      "matched": true,
-      "matchReason": "exact_match",
-      "linkKey": "skill:magentosh:twitter-automation",
-      "installId": "skill:magentosh:twitter-automation",
-      "installCommand": "litespm install skill:magentosh:twitter-automation",
-      "upstreamUrl": "https://github.com/magentosh/superpowers",
-      "summary": "Automate Twitter/X with posting, engagement, and user management via inference.sh CLI. Apps: x/post-tweet, x/post-create (with media), x/post-like, x/post-retweet, x/dm-send, x/user-follow. Capabilities: post tweets, schedule content, like posts, retweet, send DMs, follow users, get profiles. Use for: social media automation, content scheduling, engagement bots, audience growth, X API. Triggers: twitter api, x api, tweet automation, post to twitter, twitter bot, social media automation, x automation, tweet scheduler, twitter integration, post tweet, twitter post, x post, send tweet",
-      "verified": true,
-      "source": "skills.sh"
-    },
-    {
-      "rank": 31,
+      "rank": 28,
       "name": "lark-slides",
       "repo": "open.feishu.cn",
       "kind": "skill",
@@ -841,7 +760,142 @@
       "source": "skills.sh"
     },
     {
+      "rank": 29,
+      "name": "lark-mail",
+      "repo": "open.feishu.cn",
+      "kind": "skill",
+      "weeklyInstalls": 19647,
+      "history": [
+        23610,
+        25389,
+        31736,
+        33785,
+        33737,
+        22827,
+        19365,
+        19647
+      ],
+      "growth": 282,
+      "matched": false,
+      "matchReason": "missing_identity",
+      "linkKey": null,
+      "installId": null,
+      "installCommand": null,
+      "upstreamUrl": "https://github.com/open.feishu.cn",
+      "summary": "Agent skill from open.feishu.cn (19,647 weekly installs on skills.sh).",
+      "verified": false,
+      "source": "skills.sh"
+    },
+    {
+      "rank": 30,
+      "name": "ai-avatar-video",
+      "repo": "magentosh/superpowers",
+      "kind": "skill",
+      "weeklyInstalls": 4894,
+      "history": [
+        201238,
+        114482,
+        58098,
+        66808,
+        45450,
+        32461,
+        9303,
+        4894
+      ],
+      "growth": -4409,
+      "matched": true,
+      "matchReason": "exact_match",
+      "linkKey": "skill:magentosh:ai-avatar-video",
+      "installId": "skill:magentosh:ai-avatar-video",
+      "installCommand": "litespm install skill:magentosh:ai-avatar-video",
+      "upstreamUrl": "https://github.com/magentosh/superpowers",
+      "summary": "Create AI avatar and talking head videos via inference.sh CLI. Recommended: P-Video-Avatar (fastest, cheapest, built-in TTS). Also: OmniHuman, Fabric, PixVerse. Audio: Inworld TTS-2 (100+ languages, emotion steering for characters), ElevenLabs, Kokoro. Capabilities: audio-driven avatars, text-to-avatar, lipsync videos, talking head generation, virtual presenters, UGC content. Use for: AI presenters, explainer videos, virtual influencers, dubbing, marketing videos, UGC ads, gaming avatars, NPC dialogue. Triggers: ai avatar, talking head, lipsync, avatar video, virtual presenter, ai spokesperson, audio driven video, heygen alternative, synthesia alternative, talking avatar, lip sync, video avatar, ai presenter, digital human, ugc, ugc video, ugc ad, avatar ugc",
+      "verified": true,
+      "source": "skills.sh"
+    },
+    {
+      "rank": 31,
+      "name": "lark-whiteboard",
+      "repo": "open.feishu.cn",
+      "kind": "skill",
+      "weeklyInstalls": 19671,
+      "history": [
+        23601,
+        25380,
+        31701,
+        33781,
+        33767,
+        22839,
+        19388,
+        19671
+      ],
+      "growth": 283,
+      "matched": false,
+      "matchReason": "missing_identity",
+      "linkKey": null,
+      "installId": null,
+      "installCommand": null,
+      "upstreamUrl": "https://github.com/open.feishu.cn",
+      "summary": "Agent skill from open.feishu.cn (19,671 weekly installs on skills.sh).",
+      "verified": false,
+      "source": "skills.sh"
+    },
+    {
       "rank": 32,
+      "name": "twitter-automation",
+      "repo": "magentosh/superpowers",
+      "kind": "skill",
+      "weeklyInstalls": 4891,
+      "history": [
+        201236,
+        114481,
+        58096,
+        66802,
+        45447,
+        32459,
+        9300,
+        4891
+      ],
+      "growth": -4409,
+      "matched": true,
+      "matchReason": "exact_match",
+      "linkKey": "skill:magentosh:twitter-automation",
+      "installId": "skill:magentosh:twitter-automation",
+      "installCommand": "litespm install skill:magentosh:twitter-automation",
+      "upstreamUrl": "https://github.com/magentosh/superpowers",
+      "summary": "Automate Twitter/X with posting, engagement, and user management via inference.sh CLI. Apps: x/post-tweet, x/post-create (with media), x/post-like, x/post-retweet, x/dm-send, x/user-follow. Capabilities: post tweets, schedule content, like posts, retweet, send DMs, follow users, get profiles. Use for: social media automation, content scheduling, engagement bots, audience growth, X API. Triggers: twitter api, x api, tweet automation, post to twitter, twitter bot, social media automation, x automation, tweet scheduler, twitter integration, post tweet, twitter post, x post, send tweet",
+      "verified": true,
+      "source": "skills.sh"
+    },
+    {
+      "rank": 33,
+      "name": "lark-event",
+      "repo": "open.feishu.cn",
+      "kind": "skill",
+      "weeklyInstalls": 19656,
+      "history": [
+        23580,
+        25379,
+        31696,
+        33799,
+        33743,
+        22833,
+        19380,
+        19656
+      ],
+      "growth": 276,
+      "matched": false,
+      "matchReason": "missing_identity",
+      "linkKey": null,
+      "installId": null,
+      "installCommand": null,
+      "upstreamUrl": "https://github.com/open.feishu.cn",
+      "summary": "Agent skill from open.feishu.cn (19,656 weekly installs on skills.sh).",
+      "verified": false,
+      "source": "skills.sh"
+    },
+    {
+      "rank": 34,
       "name": "vercel-react-best-practices",
       "repo": "vercel-labs/agent-skills",
       "kind": "skill",
@@ -868,7 +922,34 @@
       "source": "skills.sh"
     },
     {
-      "rank": 33,
+      "rank": 35,
+      "name": "lark-workflow-standup-report",
+      "repo": "open.feishu.cn",
+      "kind": "skill",
+      "weeklyInstalls": 19644,
+      "history": [
+        23524,
+        25336,
+        31650,
+        33756,
+        33713,
+        22804,
+        19360,
+        19644
+      ],
+      "growth": 284,
+      "matched": false,
+      "matchReason": "missing_identity",
+      "linkKey": null,
+      "installId": null,
+      "installCommand": null,
+      "upstreamUrl": "https://github.com/open.feishu.cn",
+      "summary": "Agent skill from open.feishu.cn (19,644 weekly installs on skills.sh).",
+      "verified": false,
+      "source": "skills.sh"
+    },
+    {
+      "rank": 36,
       "name": "lark-minutes",
       "repo": "open.feishu.cn",
       "kind": "skill",
@@ -895,7 +976,7 @@
       "source": "skills.sh"
     },
     {
-      "rank": 34,
+      "rank": 37,
       "name": "lark-vc",
       "repo": "open.feishu.cn",
       "kind": "skill",
@@ -922,7 +1003,7 @@
       "source": "skills.sh"
     },
     {
-      "rank": 35,
+      "rank": 38,
       "name": "web-design-guidelines",
       "repo": "vercel-labs/agent-skills",
       "kind": "skill",
@@ -949,7 +1030,7 @@
       "source": "skills.sh"
     },
     {
-      "rank": 36,
+      "rank": 39,
       "name": "lark-okr",
       "repo": "open.feishu.cn",
       "kind": "skill",
@@ -976,7 +1057,7 @@
       "source": "skills.sh"
     },
     {
-      "rank": 37,
+      "rank": 40,
       "name": "implement",
       "repo": "mattpocock/skills",
       "kind": "skill",
@@ -1003,7 +1084,7 @@
       "source": "skills.sh"
     },
     {
-      "rank": 38,
+      "rank": 41,
       "name": "ai-avatar-video",
       "repo": "qu-skills/superpowers",
       "kind": "skill",
@@ -1030,7 +1111,7 @@
       "source": "skills.sh"
     },
     {
-      "rank": 39,
+      "rank": 42,
       "name": "lark-markdown",
       "repo": "open.feishu.cn",
       "kind": "skill",
@@ -1057,7 +1138,7 @@
       "source": "skills.sh"
     },
     {
-      "rank": 40,
+      "rank": 43,
       "name": "ai-image-generation",
       "repo": "skills-shell/superpowers",
       "kind": "skill",
@@ -1084,7 +1165,7 @@
       "source": "skills.sh"
     },
     {
-      "rank": 41,
+      "rank": 44,
       "name": "ask-matt",
       "repo": "mattpocock/skills",
       "kind": "skill",
@@ -1111,7 +1192,7 @@
       "source": "skills.sh"
     },
     {
-      "rank": 42,
+      "rank": 45,
       "name": "hyperframes-core",
       "repo": "heygen-com/hyperframes",
       "kind": "skill",
@@ -1138,7 +1219,7 @@
       "source": "skills.sh"
     },
     {
-      "rank": 43,
+      "rank": 46,
       "name": "hyperframes-creative",
       "repo": "heygen-com/hyperframes",
       "kind": "skill",
@@ -1165,7 +1246,7 @@
       "source": "skills.sh"
     },
     {
-      "rank": 44,
+      "rank": 47,
       "name": "ai-music",
       "repo": "gencraft-labs/skills",
       "kind": "skill",
@@ -1192,7 +1273,7 @@
       "source": "skills.sh"
     },
     {
-      "rank": 45,
+      "rank": 48,
       "name": "video-edit",
       "repo": "gencraft-labs/skills",
       "kind": "skill",
@@ -1219,7 +1300,7 @@
       "source": "skills.sh"
     },
     {
-      "rank": 46,
+      "rank": 49,
       "name": "ai-image-generation",
       "repo": "gencraft-labs/skills",
       "kind": "skill",
@@ -1246,7 +1327,7 @@
       "source": "skills.sh"
     },
     {
-      "rank": 47,
+      "rank": 50,
       "name": "lark-vc-agent",
       "repo": "open.feishu.cn",
       "kind": "skill",
@@ -1270,87 +1351,6 @@
       "upstreamUrl": "https://github.com/open.feishu.cn",
       "summary": "Agent skill from open.feishu.cn (19,471 weekly installs on skills.sh).",
       "verified": false,
-      "source": "skills.sh"
-    },
-    {
-      "rank": 48,
-      "name": "ai-video-generation",
-      "repo": "gencraft-labs/skills",
-      "kind": "skill",
-      "weeklyInstalls": 101042,
-      "history": [
-        96894,
-        104041,
-        105574,
-        98332,
-        96525,
-        105179,
-        99662,
-        101042
-      ],
-      "growth": 1380,
-      "matched": true,
-      "matchReason": "exact_match",
-      "linkKey": "skill:gencraft-labs:ai-video-generation",
-      "installId": "skill:gencraft-labs:ai-video-generation",
-      "installCommand": "litespm install skill:gencraft-labs:ai-video-generation",
-      "upstreamUrl": "https://github.com/gencraft-labs/skills",
-      "summary": "Generate AI videos on RunComfy via the `runcomfy` CLI — a smart router across the full video-model catalog: HappyHorse 1.0 (Arena #1, native in-pass audio), Wan-AI Wan 2-7 (open weights, audio-driven lip-sync), ByteDance Seedance v2 / 1-5 / 1-0 (multi-modal cinematic), Kling 3.0 / 2-6, Google Veo 3-1, MiniMax Hailuo 2-3, ByteDance Dreamina 3-0. Covers text-to-video (t2v), image-to-video (i2v), and Veo's video-extend endpoint. The skill picks the right model for the user's intent (Arena-#1 quality, multi-shot character identity, in-pass audio, cinematic motion, fastest path, sub-15s clip, longest duration) and ships each model's documented prompting patterns plus the minimal `runcomfy run` invoke. Triggers on \"generate video\", \"make a video\", \"text to video\", \"t2v\", \"image to video\", \"i2v\", \"animate\", \"AI video\", \"make X move\", \"video from prompt\", \"video from image\", or any explicit ask to produce a video clip from prompt or still.",
-      "verified": true,
-      "source": "skills.sh"
-    },
-    {
-      "rank": 49,
-      "name": "image-to-video",
-      "repo": "gencraft-labs/skills",
-      "kind": "skill",
-      "weeklyInstalls": 101209,
-      "history": [
-        96803,
-        103765,
-        105083,
-        98428,
-        96597,
-        105317,
-        99679,
-        101209
-      ],
-      "growth": 1530,
-      "matched": true,
-      "matchReason": "exact_match",
-      "linkKey": "skill:gencraft-labs:image-to-video",
-      "installId": "skill:gencraft-labs:image-to-video",
-      "installCommand": "litespm install skill:gencraft-labs:image-to-video",
-      "upstreamUrl": "https://github.com/gencraft-labs/skills",
-      "summary": "Animate any still image on RunComfy — this skill is a smart router that matches the user's intent to the right i2v model in the RunComfy catalog. Picks HappyHorse 1.0 I2V (Arena #1, native audio, identity preservation) for general animations, Wan 2.7 with `audio_url` for custom-voiceover lip-sync, or Seedance 2.0 Pro for multi-modal animation from image + reference video + reference audio. Bundles each model's documented prompting patterns so the caller gets sharper output without burning iterations on the wrong model. Calls `runcomfy run <vendor>/<model>/image-to-video` (or endpoint variant) through the local RunComfy CLI. Triggers on \"image to video\", \"image-to-video\", \"i2v\", \"animate image\", \"make this move\", or any explicit ask to turn a still into video.",
-      "verified": true,
-      "source": "skills.sh"
-    },
-    {
-      "rank": 50,
-      "name": "to-spec",
-      "repo": "mattpocock/skills",
-      "kind": "skill",
-      "weeklyInstalls": 26235,
-      "history": [
-        38781,
-        34900,
-        32683,
-        31231,
-        27333,
-        26274,
-        27910,
-        26235
-      ],
-      "growth": -1675,
-      "matched": true,
-      "matchReason": "exact_match",
-      "linkKey": "skill:mattpocock:to-spec",
-      "installId": "skill:mattpocock:to-spec",
-      "installCommand": "litespm install skill:mattpocock:to-spec",
-      "upstreamUrl": "https://github.com/mattpocock/skills",
-      "summary": "Turn the current conversation into a spec and publish it to the project issue tracker: no interview, just synthesis of what you've already discussed.",
-      "verified": true,
       "source": "skills.sh"
     }
   ],

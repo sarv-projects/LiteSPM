@@ -1,6 +1,7 @@
 package catalog
 
 import (
+	"math"
 	"sort"
 	"strings"
 	"sync"
@@ -267,11 +268,14 @@ func (idx *SearchIndex) Search(query string, opts SearchOptions) []*SearchResult
 		}
 	}
 
-	// Sort descending by Score, then ascending by Name, then by ID. The ID
-	// tie-break matters: dozens of rows share a name ("GitHub"), and map
-	// iteration order made their order change on every run.
+	// Sort descending by Score, then descending by GitHub stars, then ascending
+	// by Name, then by ID. The stars + ID tie-break matters: dozens of rows share
+	// a name ("GitHub"), and popular official repos should outrank zero-star clones.
 	sort.Slice(results, func(i, j int) bool {
 		if results[i].Score == results[j].Score {
+			if results[i].Listing.VerificationSummary.ScoreStars != results[j].Listing.VerificationSummary.ScoreStars {
+				return results[i].Listing.VerificationSummary.ScoreStars > results[j].Listing.VerificationSummary.ScoreStars
+			}
 			if results[i].Listing.Name == results[j].Listing.Name {
 				return results[i].Listing.ID < results[j].Listing.ID
 			}
@@ -356,7 +360,7 @@ func scoreListing(l *domain.Listing, queryNorm string, queryTokens []string, cor
 		}
 	}
 
-	// Verification and source/slug quality bonus (only when the query matched).
+	// Verification, GitHub stars, and source/slug quality bonus (only when the query matched).
 	if score > 0 {
 		switch l.VerificationSummary.Level {
 		case "security_audited":
@@ -365,6 +369,7 @@ func scoreListing(l *domain.Listing, queryNorm string, queryTokens []string, cor
 			score += 5.0
 		}
 		score += scoreSourceAndIDBoost(idLower, coreSlug, l.Kind, preferredKind)
+		score += scoreStarsBoost(l.VerificationSummary.ScoreStars)
 		if !strings.Contains(queryNorm, "test") && !strings.Contains(queryNorm, "hello") && looksLikeTestSpam(idLower, nameLower) {
 			score -= 40.0
 		}
@@ -374,6 +379,13 @@ func scoreListing(l *domain.Listing, queryNorm string, queryTokens []string, cor
 	}
 
 	return score, matchedFields
+}
+
+func scoreStarsBoost(stars int) float64 {
+	if stars <= 0 {
+		return 0
+	}
+	return math.Log10(float64(stars)+1) * 10.0
 }
 
 var flagshipNamespaces = []string{

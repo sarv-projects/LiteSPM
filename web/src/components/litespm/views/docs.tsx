@@ -252,7 +252,7 @@ function Introduction() {
       <div className="grid gap-3 sm:grid-cols-3">
         {[
           { value: totalListings, label: "unique listings" },
-          { value: hostsCount, label: "agent hosts for MCP" },
+          { value: "50", label: `published MCP hosts (${hostsCount} on main)` },
           { value: installableCount, label: "one-command installs" },
         ].map((stat) => (
           <div key={stat.label} className="rounded-xl border border-border/60 bg-card px-4 py-3.5 text-center">

@@ -50,7 +50,7 @@ import (
 
 // diskIndexSchema is bumped whenever the table layout or the scoring changes;
 // an index with another value is rebuilt.
-const diskIndexSchema = 4 // 2: gzip documents; 3: summary column; 4: hay column
+const diskIndexSchema = 5 // 2: gzip documents; 3: summary column; 4: hay column; 5: stars column
 
 const fieldSep = "\x1f"
 
@@ -199,6 +199,7 @@ func writeDiskIndex(cacheDir, path string, current *catalogbuild.CurrentPointer,
 			lsummary TEXT NOT NULL, lcats TEXT NOT NULL, lkws TEXT NOT NULL,
 			cats_exact TEXT NOT NULL,
 			verify TEXT NOT NULL,
+			stars INTEGER NOT NULL DEFAULT 0,
 			summary BLOB NOT NULL,
 			hay TEXT NOT NULL,
 			doc BLOB NOT NULL)`,
@@ -212,7 +213,7 @@ func writeDiskIndex(cacheDir, path string, current *catalogbuild.CurrentPointer,
 	if err != nil {
 		return err
 	}
-	insL, err := tx.Prepare(`INSERT OR REPLACE INTO listings(id, kind, status, name, lid, lname, ltitle, lsummary, lcats, lkws, cats_exact, verify, summary, hay, doc) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+	insL, err := tx.Prepare(`INSERT OR REPLACE INTO listings(id, kind, status, name, lid, lname, ltitle, lsummary, lcats, lkws, cats_exact, verify, stars, summary, hay, doc) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
 	if err != nil {
 		_ = tx.Rollback()
 		return err
@@ -236,7 +237,7 @@ func writeDiskIndex(cacheDir, path string, current *catalogbuild.CurrentPointer,
 			strings.ToLower(l.ID), strings.ToLower(l.Name), strings.ToLower(l.Title), strings.ToLower(l.Summary),
 			strings.Join(cats, fieldSep), strings.Join(lowerAll(l.Keywords), fieldSep),
 			fieldSep+strings.Join(cats, fieldSep)+fieldSep,
-			l.VerificationSummary.Level, sum,
+			l.VerificationSummary.Level, l.VerificationSummary.ScoreStars, sum,
 			strings.Join([]string{strings.ToLower(l.Name), strings.ToLower(l.Title), strings.ToLower(l.Summary),
 				strings.Join(cats, fieldSep), strings.Join(lowerAll(l.Keywords), fieldSep)}, fieldSep), doc); err != nil {
 			_ = tx.Rollback()
@@ -442,7 +443,7 @@ func (d *diskIndex) search(query string, opts SearchOptions) ([]*SearchResult, e
 		args = append(args, queryNorm, queryNorm)
 		where = append(where, "("+strings.Join(ors, " OR ")+")")
 	}
-	q := `SELECT rid, id, name, kind, lid, lname, ltitle, lsummary, lcats, lkws, verify FROM listings WHERE ` + strings.Join(where, " AND ")
+	q := `SELECT rid, id, name, kind, lid, lname, ltitle, lsummary, lcats, lkws, verify, stars FROM listings WHERE ` + strings.Join(where, " AND ")
 	rows, err := d.db.Query(q, args...)
 	if err != nil {
 		return nil, err
@@ -450,19 +451,21 @@ func (d *diskIndex) search(query string, opts SearchOptions) ([]*SearchResult, e
 	type cand struct {
 		rid      int64
 		id, name string
+		stars    int
 		score    float64
 	}
 	var cands []cand
 	for rows.Next() {
 		var rid int64
 		var id, name, kind, lid, lname, ltitle, lsummary, lcats, lkws, verify string
-		if err := rows.Scan(&rid, &id, &name, &kind, &lid, &lname, &ltitle, &lsummary, &lcats, &lkws, &verify); err != nil {
+		var stars int
+		if err := rows.Scan(&rid, &id, &name, &kind, &lid, &lname, &ltitle, &lsummary, &lcats, &lkws, &verify, &stars); err != nil {
 			rows.Close()
 			return nil, err
 		}
-		score := scoreColumns(queryNorm, tokens, coreSlug, domain.ListingKind(kind), preferredKind, lid, lname, ltitle, lsummary, lcats, lkws, verify)
+		score := scoreColumns(queryNorm, tokens, coreSlug, domain.ListingKind(kind), preferredKind, lid, lname, ltitle, lsummary, lcats, lkws, verify, stars)
 		if score > 0 {
-			cands = append(cands, cand{rid: rid, id: id, name: name, score: score})
+			cands = append(cands, cand{rid: rid, id: id, name: name, stars: stars, score: score})
 		}
 	}
 	rows.Close()
@@ -471,6 +474,9 @@ func (d *diskIndex) search(query string, opts SearchOptions) ([]*SearchResult, e
 	}
 	sort.Slice(cands, func(i, j int) bool {
 		if cands[i].score == cands[j].score {
+			if cands[i].stars != cands[j].stars {
+				return cands[i].stars > cands[j].stars
+			}
 			if cands[i].name == cands[j].name {
 				return cands[i].id < cands[j].id
 			}
@@ -557,7 +563,7 @@ func (d *diskIndex) getManyByRID(rids []int64, summary bool) (map[int64]*domain.
 
 // scoreColumns is scoreListing over the index's lowercased columns. It must
 // stay rule-for-rule identical (TestDiskIndexMatchesInMemorySearch pins it).
-func scoreColumns(queryNorm string, tokens []string, coreSlug string, kind, preferredKind domain.ListingKind, lid, lname, ltitle, lsummary, lcats, lkws, verify string) float64 {
+func scoreColumns(queryNorm string, tokens []string, coreSlug string, kind, preferredKind domain.ListingKind, lid, lname, ltitle, lsummary, lcats, lkws, verify string, stars int) float64 {
 	var score float64
 	if lid == queryNorm {
 		score += 100
@@ -594,6 +600,7 @@ func scoreColumns(queryNorm string, tokens []string, coreSlug string, kind, pref
 			score += 5
 		}
 		score += scoreSourceAndIDBoost(lid, coreSlug, kind, preferredKind)
+		score += scoreStarsBoost(stars)
 		if !strings.Contains(queryNorm, "test") && !strings.Contains(queryNorm, "hello") && looksLikeTestSpam(lid, lname) {
 			score -= 40
 		}
@@ -661,6 +668,7 @@ func summaryOf(l *domain.Listing) *domain.Listing {
 		Installability: l.Installability,
 	}
 	s.VerificationSummary.Level = l.VerificationSummary.Level
+	s.VerificationSummary.ScoreStars = l.VerificationSummary.ScoreStars
 	if len(l.Versions) > 0 {
 		s.Versions = l.Versions[:1]
 	}

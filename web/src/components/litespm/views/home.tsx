@@ -774,22 +774,6 @@ export function HomeView() {
               role="tablist"
               aria-label="Product workflow"
               className="inline-flex flex-wrap gap-1 rounded-xl border border-white/10 bg-white/[0.04] p-1"
-              onKeyDown={(e) => {
-                const order = ["connect", "preview", "undo"] as const;
-                const currentIdx = order.indexOf(showcaseTab);
-                let nextIdx: number | null = null;
-                if (e.key === "ArrowRight") nextIdx = (currentIdx + 1) % order.length;
-                else if (e.key === "ArrowLeft") nextIdx = (currentIdx - 1 + order.length) % order.length;
-                else if (e.key === "Home") nextIdx = 0;
-                else if (e.key === "End") nextIdx = order.length - 1;
-                if (nextIdx !== null) {
-                  e.preventDefault();
-                  const nextId = order[nextIdx];
-                  setShowcaseTab(nextId);
-                  const nextEl = e.currentTarget.querySelector<HTMLButtonElement>(`[data-workflow-tab="${nextId}"]`);
-                  nextEl?.focus();
-                }
-              }}
             >
               {(
                 [
@@ -797,7 +781,7 @@ export function HomeView() {
                   { id: "preview", label: "Preview before write" },
                   { id: "undo", label: "Restore from backup" },
                 ] as const
-              ).map((tab) => {
+              ).map((tab, idx, arr) => {
                 const active = showcaseTab === tab.id;
                 return (
                   <button
@@ -808,8 +792,24 @@ export function HomeView() {
                     aria-selected={active}
                     tabIndex={active ? 0 : -1}
                     onClick={() => setShowcaseTab(tab.id)}
+                    onKeyDown={(e) => {
+                      let nextIdx: number | null = null;
+                      if (e.key === "ArrowRight") nextIdx = (idx + 1) % arr.length;
+                      else if (e.key === "ArrowLeft") nextIdx = (idx - 1 + arr.length) % arr.length;
+                      else if (e.key === "Home") nextIdx = 0;
+                      else if (e.key === "End") nextIdx = arr.length - 1;
+                      if (nextIdx !== null) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        const nextId = arr[nextIdx].id;
+                        setShowcaseTab(nextId);
+                        const tablist = e.currentTarget.parentElement;
+                        const nextEl = tablist?.querySelector<HTMLButtonElement>(`[data-workflow-tab="${nextId}"]`);
+                        nextEl?.focus();
+                      }
+                    }}
                     className={cn(
-                      "relative rounded-lg px-3.5 py-2 text-[13px] font-medium transition-colors",
+                      "relative whitespace-nowrap rounded-lg px-3.5 py-2 text-[13px] font-medium transition-colors",
                       active
                         ? "text-zinc-950 font-semibold"
                         : "text-zinc-400 hover:bg-white/[0.06] hover:text-zinc-100",
@@ -823,7 +823,7 @@ export function HomeView() {
                         aria-hidden="true"
                       />
                     )}
-                    <span className="relative">{tab.label}</span>
+                    <span className="relative z-10">{tab.label}</span>
                   </button>
                 );
               })}
@@ -1485,14 +1485,15 @@ export function HomeView() {
 
           {/* Animated SVG connection lines (stroke-dashoffset / pathLength on viewport entry) */}
           <div className="mt-8 rounded-2xl border border-border/70 bg-card/70 p-5 sm:p-6">
-            <div className="grid items-center gap-4 lg:grid-cols-[200px_1fr_260px]">
+            <div className="grid items-center gap-4 lg:grid-cols-[200px_1fr_260px] lg:gap-0">
               <div className="flex items-center justify-center rounded-xl border border-brand/40 bg-brand-soft/60 px-4 py-3 font-mono text-[13px] font-semibold text-brand shadow-xs">
-                <Terminal className="mr-2 h-4 w-4" aria-hidden="true" />
+                <Terminal className="mr-2 h-4 w-4 shrink-0" aria-hidden="true" />
                 litespm install
               </div>
 
               <svg
                 viewBox="0 0 360 120"
+                preserveAspectRatio="none"
                 className="hidden h-[112px] w-full overflow-visible lg:block"
                 aria-hidden="true"
               >

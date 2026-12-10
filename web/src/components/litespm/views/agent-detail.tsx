@@ -417,7 +417,7 @@ export function AgentDetailView({ id, initial }: { id: string; initial?: AgentDe
                 )}
                 {platformPath && (
                   <FactRow label={setup.projectOnly ? "Project config" : `Config (${platformLabel})`}>
-                    <code className="break-all font-mono text-[10.5px]">{platformPath}</code>
+                    <code className="break-words [overflow-wrap:anywhere] font-mono text-[10.5px]">{platformPath}</code>
                   </FactRow>
                 )}
                 {!setup.projectOnly && setup.projectPath && (

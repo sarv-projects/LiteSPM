@@ -1789,6 +1789,19 @@ func searchStatusLabel(l *domain.Listing, unicode bool) string {
 	}
 }
 
+func formatCompactStars(n int) string {
+	if n <= 0 {
+		return "—"
+	}
+	if n >= 1_000_000 {
+		return fmt.Sprintf("%.1fM", float64(n)/1_000_000)
+	}
+	if n >= 1_000 {
+		return fmt.Sprintf("%.1fk", float64(n)/1_000)
+	}
+	return strconv.Itoa(n)
+}
+
 // writeSearchTable renders the human result table. Rows are already in final
 // order. The full id stays on its own line: it is the only string
 // `litespm install` accepts, so it is printed whole.
@@ -1800,16 +1813,20 @@ func writeSearchTable(w io.Writer, results []*catalog.SearchResult, unicode bool
 		}
 	}
 	fmt.Fprintf(w, "Found %d capabilities (%d installable):\n\n", len(results), installable)
-	fmt.Fprintf(w, "%-32s %-8s %-16s %-15s %s\n", "NAME / ID", "KIND", "PUBLISHER", "STATUS", "SUMMARY")
-	fmt.Fprintln(w, strings.Repeat("-", 96))
+	fmt.Fprintf(w, "%-28s %-7s %-15s %-8s %-15s %s\n", "NAME / ID", "KIND", "PUBLISHER", "STARS", "STATUS", "SUMMARY")
+	fmt.Fprintln(w, strings.Repeat("-", 104))
 	for _, res := range results {
 		publisher := res.Listing.PublisherClaim.Name
 		if publisher == "" {
 			publisher = "community"
 		}
-		fmt.Fprintf(w, "%-32s %-8s %-16s %-15s %s\n", truncate(res.Listing.Name, 32),
-			strings.ToUpper(string(res.Listing.Kind)), truncate(publisher, 16),
-			searchStatusLabel(res.Listing, unicode), truncate(res.Listing.Summary, 40))
+		starsCol := formatCompactStars(res.Listing.VerificationSummary.ScoreStars)
+		if res.Listing.VerificationSummary.ScoreStars > 0 && unicode {
+			starsCol = "★ " + starsCol
+		}
+		fmt.Fprintf(w, "%-28s %-7s %-15s %-8s %-15s %s\n", truncate(res.Listing.Name, 28),
+			strings.ToUpper(string(res.Listing.Kind)), truncate(publisher, 15),
+			starsCol, searchStatusLabel(res.Listing, unicode), truncate(res.Listing.Summary, 38))
 		fmt.Fprintf(w, "  %s\n", res.Listing.ID)
 	}
 	if installable < len(results) {

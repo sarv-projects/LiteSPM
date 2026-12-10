@@ -205,7 +205,7 @@ export function BundleCard({
               type="button"
               onClick={copyInstallBtn}
               disabled={!primaryCommand}
-              className="inline-flex h-8 min-w-[176px] justify-center items-center gap-1.5 whitespace-nowrap rounded-lg bg-brand px-3 text-[12px] font-semibold text-brand-foreground transition-opacity hover:opacity-90 disabled:opacity-40"
+              className="inline-flex h-8 min-w-[204px] shrink-0 justify-center items-center gap-1.5 whitespace-nowrap rounded-lg bg-brand px-3 text-[12px] font-semibold text-brand-foreground transition-opacity hover:opacity-90 disabled:opacity-40"
             >
               {copiedInstall ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : <Copy className="h-3.5 w-3.5" aria-hidden="true" />}
               {copiedInstall ? "Copied commands!" : `Copy ${forAgent.length} commands (v0.6.0)`}
@@ -265,10 +265,10 @@ export function BundleCard({
       </article>
 
       <Dialog open={detailsOpen} onOpenChange={setDetailsOpen}>
-        <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
-          <DialogHeader>
-            <div className="flex items-center justify-between gap-3 pr-6">
-              <DialogTitle className="text-[18px] font-bold tracking-tight">
+        <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto overflow-x-hidden">
+          <DialogHeader className="min-w-0">
+            <div className="flex min-w-0 items-center justify-between gap-3 pr-6">
+              <DialogTitle className="min-w-0 truncate text-[18px] font-bold tracking-tight">
                 {bundle.title}
               </DialogTitle>
               <DifficultyPill level={bundle.difficulty} />
@@ -278,7 +278,7 @@ export function BundleCard({
             </DialogDescription>
           </DialogHeader>
 
-          <div className="space-y-4 pt-2">
+          <div className="min-w-0 space-y-4 pt-2">
             <p className="text-[13.5px] leading-relaxed text-foreground/90">
               {bundle.blurb}
             </p>

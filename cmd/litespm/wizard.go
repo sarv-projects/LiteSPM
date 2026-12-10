@@ -1584,7 +1584,13 @@ func (w *Wizard) pickCatalogResult(results []*catalog.SearchResult, query string
 			}
 			hint := l.PublisherClaim.Name
 			if hint == "" {
-				hint = string(l.Installability.Effective())
+				hint = "community"
+			}
+			if l.VerificationSummary.ScoreStars > 0 {
+				hint += " · ★ " + formatCompactStars(l.VerificationSummary.ScoreStars)
+			}
+			if !l.IsInstallable() {
+				hint += " · listing only"
 			}
 			items = append(items, promptItem{
 				ID:     l.ID,
@@ -1707,10 +1713,14 @@ func (w *Wizard) actionFindAndInstall(ctx context.Context, db *state.DB) error {
 		return nil
 	}
 
-	results := catClient.Search(query, catalog.SearchOptions{Limit: 25})
+	results := catClient.Search(query, catalog.SearchOptions{Limit: 100})
 	if len(results) == 0 {
 		fmt.Fprintf(w.out, "Nothing in the catalog matches %q.\n", query)
 		return nil
+	}
+	results = partitionInstallableWithClient(results, catClient)
+	if len(results) > 25 {
+		results = results[:25]
 	}
 	listing, err := w.pickCatalogResult(results, query)
 	if err != nil {
@@ -1897,6 +1907,42 @@ func (w *Wizard) actionFindAndInstall(ctx context.Context, db *state.DB) error {
 			listing, versionOrLatest(""), scope, agents, grant.Plan)
 		if ierr != nil {
 			grant.refund(grantCtx, db)
+			if strings.Contains(ierr.Error(), "destination already exists") {
+				fmt.Fprintf(w.out, "\n%v\n", ierr)
+				overwriteOK, oerr := w.askYesNo("Overwrite existing skill directories (backups are saved)?", false)
+				if oerr != nil {
+					return oerr
+				}
+				if !overwriteOK {
+					fmt.Fprintln(w.out, "Not installed. Nothing was changed.")
+					return nil
+				}
+				forceBinding := &skillInstallBinding{AllDetected: true, Force: true}
+				forceGrant, _, fgerr := authorizeHumanInstall(ctx, db, catClient, listing, "", scope, projectRoot, nil, forceBinding, nil)
+				if fgerr != nil {
+					fmt.Fprintf(w.out, "Install refused before anything was changed: %v\n", fgerr)
+					return nil
+				}
+				forceCtx := forceGrant.context(ctx)
+				forceAgents, faerr := skillAgentsFromPlan(forceGrant.Plan)
+				if faerr != nil {
+					forceGrant.refund(forceCtx, db)
+					printInstallFailure(w.out, faerr)
+					fmt.Fprintln(w.out, "Nothing was changed.")
+					return nil
+				}
+				outcome, ierr = installSkillFromListing(forceCtx, db, w.paths.DataRoot, projectRoot, home,
+					listing, versionOrLatest(""), scope, forceAgents, forceGrant.Plan)
+				if ierr != nil {
+					forceGrant.refund(forceCtx, db)
+					printInstallFailure(w.out, ierr)
+					fmt.Fprintln(w.out, "Nothing was left behind: any partial write was rolled back.")
+					return nil
+				}
+				fmt.Fprintln(w.out, skillInstallCompletionBox(outcome))
+				fmt.Fprintln(w.out)
+				return nil
+			}
 			printInstallFailure(w.out, ierr)
 			fmt.Fprintln(w.out, "Nothing was left behind: any partial write was rolled back.")
 			return nil

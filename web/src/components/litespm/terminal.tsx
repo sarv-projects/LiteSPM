@@ -280,23 +280,15 @@ export function TerminalHero({
           </span>
           <span className="hidden items-center gap-1 font-mono text-[11px] text-white/55 sm:inline-flex">
             <Terminal className="h-3 w-3 text-emerald-400" aria-hidden="true" />
-            <AnimatePresence mode="wait" initial={false}>
-              <motion.span
-                key={hostSpec.format}
-                layoutId="terminal-format-pill"
-                initial={{ opacity: 0, y: -3 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: 3 }}
-                transition={{ duration: 0.16 }}
-                className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
-                  hostSpec.format === "TOML"
-                    ? "bg-amber-400/15 text-amber-300 border border-amber-400/30"
-                    : "bg-emerald-500/15 text-emerald-300 border border-emerald-400/30"
-                }`}
-              >
-                {hostSpec.format}
-              </motion.span>
-            </AnimatePresence>
+            <span
+              className={`rounded px-1.5 py-0.5 text-[10px] font-semibold transition-colors duration-150 ${
+                hostSpec.format === "TOML"
+                  ? "bg-amber-400/15 text-amber-300 border border-amber-400/30"
+                  : "bg-emerald-500/15 text-emerald-300 border border-emerald-400/30"
+              }`}
+            >
+              {hostSpec.format}
+            </span>
           </span>
         </div>
 
@@ -369,11 +361,22 @@ export function TerminalHero({
           <button
             type="button"
             onClick={copyCommand}
-            aria-label="Copy demo command"
-            title="Copy demo command"
-            className="inline-flex rounded-md p-1 text-white/60 transition-colors hover:bg-white/[0.06] hover:text-white"
+            aria-label={copied ? `Copied for ${hostSpec.name}` : `Copy ${hostSpec.name} demo command`}
+            title={copied ? `Copied for ${hostSpec.name}` : `Copy ${hostSpec.name} demo command`}
+            className={`inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-white/60 transition-colors hover:bg-white/[0.06] hover:text-white ${
+              copied ? "bg-emerald-500/15 text-emerald-300" : ""
+            }`}
           >
-            {copied ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
+            {copied ? (
+              <>
+                <Check className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
+                <span className="hidden font-mono text-[10px] font-semibold text-emerald-300 sm:inline">
+                  Copied for {hostSpec.name}
+                </span>
+              </>
+            ) : (
+              <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+            )}
           </button>
         </div>
       </div>
@@ -427,8 +430,8 @@ export function TerminalHero({
       </div>
 
       {/* Footer Status Bar */}
-      <div className="flex items-center justify-between gap-3 bg-white/[0.02] px-4 py-2 font-mono text-[10.5px] text-white/55">
-        <span className="truncate">{activeScenario.description}</span>
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 bg-white/[0.02] px-4 py-2 font-mono text-[10.5px] text-white/60">
+        <span>{activeScenario.description}</span>
         <span className="flex shrink-0 items-center gap-1.5 font-medium text-emerald-400/90">
           <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
           {hostsLabel ?? `50 published hosts (${hostsCount} on main)`}

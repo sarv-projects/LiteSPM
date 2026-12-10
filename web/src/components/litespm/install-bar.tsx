@@ -35,14 +35,25 @@ export function InstallBar({
 
   const copy = React.useCallback(async () => {
     try {
-      await navigator.clipboard.writeText(command);
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(command);
+      } else {
+        throw new Error("Clipboard API unavailable");
+      }
     } catch {
-      const area = document.createElement("textarea");
-      area.value = command;
-      document.body.appendChild(area);
-      area.select();
-      document.execCommand("copy");
-      document.body.removeChild(area);
+      try {
+        const area = document.createElement("textarea");
+        area.value = command;
+        area.setAttribute("readonly", "");
+        area.style.position = "fixed";
+        area.style.opacity = "0";
+        document.body.appendChild(area);
+        area.select();
+        document.execCommand("copy");
+        document.body.removeChild(area);
+      } catch {
+        // Fallback no-op in restricted clipboard environments
+      }
     }
     setCopied(true);
     window.setTimeout(() => setCopied(false), 1800);
@@ -67,7 +78,7 @@ export function InstallBar({
       </span>
       <code
         className={cn(
-          "min-w-0 flex-1 whitespace-pre-wrap break-all px-3.5 py-2.5 font-mono text-[11.5px] leading-relaxed sm:text-[12.5px] text-[oklch(0.93_0.01_163)]",
+          "min-w-0 flex-1 whitespace-pre-wrap break-words [overflow-wrap:anywhere] px-3.5 py-2.5 font-mono text-[11.5px] leading-relaxed sm:text-[12.5px] text-[oklch(0.93_0.01_163)]",
           compact && "px-3 py-2 text-[11.5px]",
         )}
         title={command}

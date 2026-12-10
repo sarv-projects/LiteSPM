@@ -152,8 +152,7 @@ func executeSync(ctx context.Context, out io.Writer, opts syncOptions) (*syncRep
 	}
 
 	if !opts.jsonOut {
-		fmt.Fprintln(out, uiCompactHeader("synchronize all agents"))
-		fmt.Fprintf(out, "%s LiteSPM %s  ·  cross-agent auto-sync\n", uiAccentS.Render("◆"), Version)
+		fmt.Fprintf(out, "%s LiteSPM %s  ·  synchronize all agents\n", uiAccentS.Render("◆"), Version)
 		fmt.Fprintln(out, uiDim.Render("─────────────────────────────────────────────────────────────"))
 	}
 
