@@ -345,28 +345,40 @@ export function SourceDocSection({
 
   const d = state.data;
   if (!d.found || !markdown.trim()) {
-    const href = d.sourceUrl ?? fallbackSourceUrl ?? null;
+    const expectedFile = kind === "skill" ? "SKILL.md" : "README.md";
+    const deriveFileUrl = (rawUrl: string | null | undefined): string | null => {
+      if (!rawUrl) return null;
+      if (/\.md(?:$|[?#])/i.test(rawUrl)) return rawUrl;
+      const treeMatch = /^(https:\/\/(?:www\.)?github\.com\/[^/]+\/[^/]+)\/tree\/([^/]+)(?:\/(.+?))?\/?$/.exec(rawUrl);
+      if (treeMatch) {
+        const sub = treeMatch[3] ? `${treeMatch[3]}/${expectedFile}` : expectedFile;
+        return `${treeMatch[1]}/blob/${treeMatch[2]}/${sub}`;
+      }
+      const repoMatch = /^(https:\/\/(?:www\.)?github\.com\/[^/]+\/[^/]+?)\/?$/.exec(rawUrl);
+      if (repoMatch) {
+        return `${repoMatch[1].replace(/\.git$/, "")}/blob/HEAD/${expectedFile}`;
+      }
+      return rawUrl;
+    };
+    const href = deriveFileUrl(d.sourceUrl) ?? deriveFileUrl(fallbackSourceUrl);
     return (
       <section className="rounded-2xl border border-border/70 bg-card p-5" aria-labelledby="srcdoc-title">
         <h2 id="srcdoc-title" className="flex items-center gap-2 text-[15px] font-semibold">
           <FileText className="h-4 w-4 text-brand" /> {title}
         </h2>
-        <p className="mt-2 text-[12.5px] leading-relaxed text-muted-foreground">
-          {d.reason ?? `The ${title} could not be loaded from the source.`}
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[12.5px] leading-relaxed text-muted-foreground">
+          <p>{d.reason ?? `The ${title} could not be loaded from the source.`}</p>
           {href && (
-            <>
-              {" "}
-              <a
-                href={href}
-                target="_blank"
-                rel="noopener noreferrer nofollow"
-                className="inline-flex items-center gap-1 font-medium text-brand hover:underline"
-              >
-                View the source <ExternalLink className="h-3 w-3" />
-              </a>
-            </>
+            <a
+              href={href}
+              target="_blank"
+              rel="noopener noreferrer nofollow"
+              className="inline-flex shrink-0 items-center gap-1 rounded-md border border-border/70 bg-muted/30 px-2.5 py-1 font-medium text-brand transition-colors hover:border-brand/40 hover:underline"
+            >
+              Open {expectedFile} on GitHub <ExternalLink className="h-3 w-3" />
+            </a>
           )}
-        </p>
+        </div>
       </section>
     );
   }

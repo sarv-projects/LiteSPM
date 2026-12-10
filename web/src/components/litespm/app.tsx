@@ -26,14 +26,57 @@ import { HomeView } from "./views/home";
  * does not ship PackageView, AgentsView, InsightsView, or BundlesView.
  */
 const viewLoading = () => (
-  <div className="mx-auto min-h-[60vh] w-full max-w-6xl space-y-4 px-6 py-10" aria-busy="true" aria-label="Loading view">
-    <div className="h-8 w-64 animate-pulse rounded-lg bg-muted/60" />
-    <div className="h-4 w-96 max-w-full animate-pulse rounded bg-muted/40" />
+  <div className="mx-auto min-h-[70vh] w-full max-w-6xl space-y-6 px-4 py-8 sm:px-6" aria-busy="true" aria-label="Loading view">
+    <div className="space-y-2.5 border-b border-border/50 pb-6">
+      <div className="h-4 w-28 animate-pulse rounded bg-muted/50" />
+      <div className="h-8 w-72 max-w-full animate-pulse rounded-lg bg-muted/60" />
+      <div className="h-4 w-[32rem] max-w-full animate-pulse rounded bg-muted/40" />
+    </div>
+    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {Array.from({ length: 6 }).map((_, i) => (
+        <div key={i} className="h-44 animate-pulse rounded-2xl border border-border/50 bg-muted/25" />
+      ))}
+    </div>
   </div>
 );
-const MarketplaceView = dynamic(() => import("./views/marketplace").then((m) => m.MarketplaceView), { loading: viewLoading });
+const marketplaceLoading = () => (
+  <div className="mx-auto min-h-[75vh] w-full max-w-6xl px-4 py-8 sm:px-6" aria-busy="true" aria-label="Loading marketplace">
+    <div className="space-y-3 border-b border-border/50 pb-5">
+      <div className="h-7 w-48 animate-pulse rounded-lg bg-muted/60" />
+      <div className="h-11 w-full animate-pulse rounded-xl bg-muted/40" />
+    </div>
+    <div className="mt-6 grid gap-6 lg:grid-cols-[240px_minmax(0,1fr)]">
+      <div className="hidden space-y-3 lg:block">
+        <div className="h-64 animate-pulse rounded-2xl border border-border/50 bg-muted/25" />
+        <div className="h-48 animate-pulse rounded-2xl border border-border/50 bg-muted/25" />
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        {Array.from({ length: 9 }).map((_, i) => (
+          <div key={i} className="h-[196px] animate-pulse rounded-xl border border-border/50 bg-muted/25" />
+        ))}
+      </div>
+    </div>
+  </div>
+);
+const packageLoading = () => (
+  <div className="mx-auto min-h-[75vh] w-full max-w-5xl px-4 py-8 sm:px-6" aria-busy="true" aria-label="Loading package">
+    <div className="h-4 w-56 animate-pulse rounded bg-muted/40" />
+    <div className="mt-4 space-y-2.5">
+      <div className="h-8 w-72 max-w-full animate-pulse rounded-lg bg-muted/60" />
+      <div className="h-4 w-[34rem] max-w-full animate-pulse rounded bg-muted/40" />
+    </div>
+    <div className="mt-7 grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+      <div className="space-y-6">
+        <div className="h-56 animate-pulse rounded-2xl border border-border/50 bg-muted/25" />
+        <div className="h-72 animate-pulse rounded-2xl border border-border/50 bg-muted/25" />
+      </div>
+      <div className="h-80 animate-pulse rounded-2xl border border-border/50 bg-muted/25" />
+    </div>
+  </div>
+);
+const MarketplaceView = dynamic(() => import("./views/marketplace").then((m) => m.MarketplaceView), { loading: marketplaceLoading });
 const DocsView = dynamic(() => import("./views/docs").then((m) => m.DocsView), { loading: viewLoading });
-const PackageView = dynamic(() => import("./views/package-detail").then((m) => m.PackageView), { loading: viewLoading });
+const PackageView = dynamic(() => import("./views/package-detail").then((m) => m.PackageView), { loading: packageLoading });
 const AgentsView = dynamic(() => import("./views/agents").then((m) => m.AgentsView), { loading: viewLoading });
 const AgentDetailView = dynamic(() => import("./views/agent-detail").then((m) => m.AgentDetailView), { loading: viewLoading });
 const InsightsView = dynamic(() => import("./views/insights").then((m) => m.InsightsView), { loading: viewLoading });

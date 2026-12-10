@@ -536,11 +536,11 @@ export function HomeView() {
                 title="Agent hosts LiteSPM can configure"
               >
                 <dt className="order-2 mt-0.5 text-[11.5px] font-medium text-muted-foreground">
-                  Agent hosts
-                  <span className="block text-[10px] text-muted-foreground/85">CLI, IDE & desktop</span>
+                  MCP hosts
+                  <span className="block text-[10px] text-muted-foreground/85">Published ({stats?.hosts ?? facts.hosts} on main)</span>
                 </dt>
                 <dd className="order-1 font-mono text-[clamp(1.5rem,3vw,2rem)] font-semibold tracking-tight text-foreground">
-                  {stats ? <CountUp value={stats.hosts} format={(n) => String(n)} /> : String(facts.hosts)}
+                  50
                 </dd>
               </NavLink>
               <NavLink
@@ -581,7 +581,11 @@ export function HomeView() {
               <span aria-hidden="true" className="pointer-events-none absolute -bottom-2 -left-2 h-3 w-3 border-b border-l border-brand/45" />
               <span aria-hidden="true" className="pointer-events-none absolute -bottom-2 -right-2 h-3 w-3 border-b border-r border-brand/45" />
               <div className="glow-frame shadow-[0_30px_90px_-30px_rgba(16,185,129,0.35)]">
-                <TerminalHero framed hostsCount={stats?.hosts ?? facts.hosts} />
+                <TerminalHero
+                  framed
+                  hostsCount={stats?.hosts ?? facts.hosts}
+                  hostsLabel={`50 published hosts (${stats?.hosts ?? facts.hosts} on main)`}
+                />
               </div>
             </div>
           </div>
@@ -615,12 +619,28 @@ export function HomeView() {
               role="tablist"
               aria-label="Product workflow"
               className="inline-flex flex-wrap gap-1 rounded-xl border border-white/10 bg-white/[0.04] p-1"
+              onKeyDown={(e) => {
+                const order = ["connect", "preview", "undo"] as const;
+                const currentIdx = order.indexOf(showcaseTab);
+                let nextIdx: number | null = null;
+                if (e.key === "ArrowRight") nextIdx = (currentIdx + 1) % order.length;
+                else if (e.key === "ArrowLeft") nextIdx = (currentIdx - 1 + order.length) % order.length;
+                else if (e.key === "Home") nextIdx = 0;
+                else if (e.key === "End") nextIdx = order.length - 1;
+                if (nextIdx !== null) {
+                  e.preventDefault();
+                  const nextId = order[nextIdx];
+                  setShowcaseTab(nextId);
+                  const nextEl = e.currentTarget.querySelector<HTMLButtonElement>(`[data-workflow-tab="${nextId}"]`);
+                  nextEl?.focus();
+                }
+              }}
             >
               {(
                 [
                   { id: "connect", label: "Connect once" },
                   { id: "preview", label: "Preview before write" },
-                  { id: "undo", label: "Undo anytime" },
+                  { id: "undo", label: "Restore from backup" },
                 ] as const
               ).map((tab) => {
                 const active = showcaseTab === tab.id;
@@ -629,7 +649,9 @@ export function HomeView() {
                     key={tab.id}
                     type="button"
                     role="tab"
+                    data-workflow-tab={tab.id}
                     aria-selected={active}
+                    tabIndex={active ? 0 : -1}
                     onClick={() => setShowcaseTab(tab.id)}
                     className={cn(
                       "rounded-lg px-3.5 py-2 text-[13px] font-medium transition-colors",
@@ -718,13 +740,13 @@ export function HomeView() {
                   <>
                     <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/25 bg-emerald-400/10 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-emerald-300">
                       <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                      Instant rollback
+                      Backed-up restore
                     </span>
                     <h3 className="mt-4 text-[24px] font-semibold leading-tight tracking-tight text-white">
-                      Try new tools fearlessly. Roll back in one command.
+                      Try new tools safely. Restore from a saved backup.
                     </h3>
                     <p className="mt-3 text-[15px] leading-relaxed text-zinc-400">
-                      Every install automatically snapshots your previous config first. Don&apos;t like a server or broke a workflow? Remove just that entry or restore the exact file you had before.
+                      Every install snapshots your previous config first. You can remove a tracked entry or restore a saved backup — restore requires an existing backup and is blocked if later manual edits changed the file.
                     </p>
                     <ul className="mt-5 space-y-2.5 text-[13.5px] text-zinc-300">
                       <li className="flex items-center gap-2.5">
@@ -845,7 +867,7 @@ export function HomeView() {
                           <span className="font-mono text-[11px] text-zinc-500">2h ago</span>
                         </div>
                         <p className="mt-1 text-[12px] text-zinc-400">
-                          2 files snapshotted · ready to restore anytime
+                          2 files snapshotted · restore requires backup &amp; no later edits
                         </p>
                       </div>
                     </div>
@@ -874,13 +896,34 @@ export function HomeView() {
           </Button>
         </div>
 
-        <div role="tablist" aria-label="Explore views" className="mt-6 flex flex-wrap gap-2 border-b border-border/60 pb-3">
+        <div
+          role="tablist"
+          aria-label="Explore views"
+          className="mt-6 flex flex-wrap gap-2 border-b border-border/60 pb-3"
+          onKeyDown={(e) => {
+            const currentIdx = EXPLORE_TABS.findIndex((t) => t.id === exploreTab);
+            let nextIdx: number | null = null;
+            if (e.key === "ArrowRight") nextIdx = (currentIdx + 1) % EXPLORE_TABS.length;
+            else if (e.key === "ArrowLeft") nextIdx = (currentIdx - 1 + EXPLORE_TABS.length) % EXPLORE_TABS.length;
+            else if (e.key === "Home") nextIdx = 0;
+            else if (e.key === "End") nextIdx = EXPLORE_TABS.length - 1;
+            if (nextIdx !== null) {
+              e.preventDefault();
+              const nextId = EXPLORE_TABS[nextIdx].id;
+              setExploreTab(nextId);
+              const nextEl = e.currentTarget.querySelector<HTMLButtonElement>(`[data-explore-tab="${nextId}"]`);
+              nextEl?.focus();
+            }
+          }}
+        >
           {EXPLORE_TABS.map((tab) => (
             <button
               key={tab.id}
               type="button"
               role="tab"
+              data-explore-tab={tab.id}
               aria-selected={exploreTab === tab.id}
+              tabIndex={exploreTab === tab.id ? 0 : -1}
               onClick={() => setExploreTab(tab.id)}
               className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[13px] font-medium transition-colors ${exploreTab === tab.id ? "bg-brand-soft text-brand" : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"}`}
             >
@@ -1211,8 +1254,8 @@ export function HomeView() {
             <h2 className="mt-1.5 text-[24px] font-semibold tracking-tight sm:text-[27px]">
               Give every AI agent superpowers.
             </h2>
-            <p className="mt-1.5 max-w-[52ch] text-[13.5px] text-muted-foreground">
-              Install the CLI once, pick your tools from {counts ? `${formatCompact(counts.all)}+` : "68,000+"} verified listings, and roll back anytime.
+            <p className="mt-1.5 max-w-[56ch] text-[13.5px] text-muted-foreground">
+              Install the CLI once, pick from {counts ? formatFull(counts.all) : "68,933"} indexed listings ({stats ? formatFull(stats.installable) : "55,113"} installable) across 50 published MCP hosts ({stats?.hosts ?? facts.hosts} on main), and restore from a saved backup unless later edits block it.
             </p>
           </div>
           <div className="flex flex-col gap-3">

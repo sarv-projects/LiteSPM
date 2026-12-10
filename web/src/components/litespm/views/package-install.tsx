@@ -43,6 +43,8 @@ export function InstallSection({
   data,
   host,
   setHost,
+  selectedAgent,
+  onSwitchAgent,
   installCommand,
   cursorInstallUri,
   litespmInstallUri,
@@ -54,6 +56,8 @@ export function InstallSection({
   data: PackageDetailData;
   host: string;
   setHost: (id: string) => void;
+  selectedAgent?: string | null;
+  onSwitchAgent?: (id: string) => void;
   installCommand: string | null;
   cursorInstallUri: string | null;
   litespmInstallUri?: string | null;
@@ -96,6 +100,51 @@ export function InstallSection({
               </div>
             </div>
           )}
+        </div>
+      </section>
+    );
+  }
+
+  const incompatibleSelectedAgent = Boolean(
+    selectedAgent && !data.installTargets.some((t) => t.id === selectedAgent),
+  );
+  if (incompatibleSelectedAgent) {
+    const requiredTarget = data.installTargets[0];
+    const kindWord = data.kind === "plugin" ? "plugin" : data.kind === "skill" ? "skill" : "MCP server";
+    const heading =
+      data.installTargets.length === 1 && requiredTarget
+        ? `This ${kindWord} requires ${requiredTarget.name}`
+        : `${selectedAgent} is not supported for this ${kindWord}`;
+    return (
+      <section className="rounded-2xl border border-amber-500/35 bg-card p-5" aria-labelledby="install-title">
+        <div className="space-y-3">
+          <div className="flex items-center gap-2">
+            <AlertTriangle className="h-4 w-4 text-amber-500" />
+            <h2 id="install-title" className="text-[15px] font-semibold text-foreground">
+              {heading}
+            </h2>
+          </div>
+          <p className="text-[13px] leading-relaxed text-muted-foreground">
+            Your active agent is currently <span className="font-mono text-foreground">{selectedAgent}</span>.{" "}
+            {data.installTargets.length === 1 && requiredTarget
+              ? `Switch your target agent to ${requiredTarget.name} before copying or running the install command.`
+              : `Switch to one of the supported targets below before copying or running an install command.`}
+          </p>
+          <div className="flex flex-wrap items-center gap-2 pt-1">
+            {data.installTargets.slice(0, 6).map((target) => (
+              <button
+                key={target.id}
+                type="button"
+                onClick={() => {
+                  if (onSwitchAgent) onSwitchAgent(target.id);
+                  else setHost(target.id);
+                }}
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-brand px-3.5 text-[12.5px] font-semibold text-brand-foreground transition-opacity hover:opacity-90"
+              >
+                Switch to {target.name}
+              </button>
+            ))}
+          </div>
         </div>
       </section>
     );
@@ -216,20 +265,30 @@ export function InstallSection({
               <p className="mb-1 text-[11px] font-medium text-muted-foreground">
                 1. Preview diff &amp; backup path (dry run, makes no changes):
               </p>
-              <InstallBar command={`${installCommand!} --dry-run`} />
+              <InstallBar
+                command={`${installCommand!} --dry-run`}
+                label="Preview"
+                copyLabel="Copy preview command"
+                copiedLabel="Copied preview command"
+              />
             </div>
             <div>
               <p className="mb-1 text-[11px] font-medium text-foreground">
-                2. Install into <span className="font-mono">{host}</span>:
+                2. Apply install into <span className="font-mono">{host}</span>:
               </p>
-              <InstallBar command={installCommand!} />
+              <InstallBar
+                command={installCommand!}
+                label="Apply"
+                copyLabel="Copy apply command"
+                copiedLabel="Copied apply command"
+              />
             </div>
           </div>
           <p className="mt-2.5 text-[12px] leading-relaxed text-muted-foreground">
             Writes <span className="font-mono text-[11px]">{host}</span>&apos;s own config —
             previewed, backed up, and recorded in the ledger. Works with {data.installTargets.length}{" "}
-            {targetKindLabel}
-            {isRemote ? ` (remote entries are accepted by ${data.installTargets.length} hosts)` : ""}.
+            {data.installTargets.length === 1 ? targetKindLabel.replace(/s$/, "") : targetKindLabel}
+            {isRemote ? ` (remote entries are accepted by ${data.installTargets.length} ${data.installTargets.length === 1 ? "host" : "hosts"})` : ""}.
           </p>
           {data.kind === "mcp" && data.availability.id === "local" && data.command && (
             <p className="mt-2 rounded-lg border border-border/60 bg-muted/30 px-3 py-2 font-mono text-[11.5px] text-muted-foreground">

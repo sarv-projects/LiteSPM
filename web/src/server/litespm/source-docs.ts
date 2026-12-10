@@ -156,8 +156,18 @@ async function fetchLimited(
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), FETCH_TIMEOUT_MS);
   try {
-    const res = await fetch(url, { ...init, signal: ctrl.signal, redirect: "error", cache: "no-store" });
+    const res = await fetch(url, { ...init, signal: ctrl.signal, redirect: "follow" });
     if (!res.ok) return { status: res.status, text: "", truncated: false };
+    if (res.url) {
+      try {
+        const finalHost = new URL(res.url).hostname;
+        if (finalHost !== "raw.githubusercontent.com" && finalHost !== "api.github.com" && finalHost !== "github.com") {
+          return null;
+        }
+      } catch {
+        return null;
+      }
+    }
     if (textOnly) {
       const type = (res.headers.get("content-type") ?? "").toLowerCase();
       if (type && !type.startsWith("text/") && !type.includes("json")) return null;
@@ -390,7 +400,8 @@ export async function getSourceDocs(key: string): Promise<SourceDocsResponse> {
       token ? fetchRepoMeta(loc, token) : Promise.resolve({} as { repo?: SourceDocsRepoMeta; lastCommitAt?: string }),
     ]);
 
-    const sourceUrl = githubPageUrl(loc, doc?.file);
+    const defaultFile = /\.md$/i.test(loc.path) ? undefined : (kind === "skill-md" ? "SKILL.md" : "README.md");
+    const sourceUrl = githubPageUrl(loc, doc?.file ?? defaultFile);
     if (!doc) {
       const miss: SourceDocsResponse = {
         found: false,

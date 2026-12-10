@@ -47,8 +47,8 @@ const SCENARIOS: Record<
     ],
   },
   undo: {
-    title: "Undo Safely",
-    description: "Automatic backup for instant byte-exact rollback",
+    title: "Restore Backup",
+    description: "Restore from backup (blocked if the file was edited later)",
     lines: [
       { kind: "cmd", text: "litespm restore inst_user_mcp_context7", delay: 220 },
       { kind: "dim", text: "  Verifying pre-image backup hash...", delay: 180 },
@@ -83,12 +83,19 @@ function FormattedLine({ line }: { line: ScriptLine }) {
 export function TerminalHero({
   className,
   hostsCount = 52,
+  hostsLabel,
   framed = false,
 }: {
   className?: string;
   hostsCount?: number;
+  hostsLabel?: string;
   framed?: boolean;
 }) {
+  const tabRefs = React.useRef<Record<ScenarioId, HTMLButtonElement | null>>({
+    mcp: null,
+    skills: null,
+    undo: null,
+  });
   const [scenario, setScenario] = React.useState<ScenarioId>("mcp");
   const activeScenario = SCENARIOS[scenario];
   const lines = activeScenario.lines;
@@ -232,13 +239,29 @@ export function TerminalHero({
         </div>
 
         {/* 3 Clean Tabs */}
-        <div className="flex items-center gap-1">
-          {SCENARIO_ORDER.map((id) => (
+        <div className="flex items-center gap-1" role="tablist" aria-label="CLI demo scenarios">
+          {SCENARIO_ORDER.map((id, idx) => (
             <button
               key={id}
+              ref={(el) => { tabRefs.current[id] = el; }}
               type="button"
-              aria-pressed={scenario === id}
+              role="tab"
+              aria-selected={scenario === id}
+              tabIndex={scenario === id ? 0 : -1}
               onClick={() => selectScenario(id)}
+              onKeyDown={(e) => {
+                let nextIdx: number | null = null;
+                if (e.key === "ArrowRight") nextIdx = (idx + 1) % SCENARIO_ORDER.length;
+                else if (e.key === "ArrowLeft") nextIdx = (idx - 1 + SCENARIO_ORDER.length) % SCENARIO_ORDER.length;
+                else if (e.key === "Home") nextIdx = 0;
+                else if (e.key === "End") nextIdx = SCENARIO_ORDER.length - 1;
+                if (nextIdx !== null) {
+                  e.preventDefault();
+                  const nextId = SCENARIO_ORDER[nextIdx];
+                  selectScenario(nextId);
+                  tabRefs.current[nextId]?.focus();
+                }
+              }}
               className={`relative whitespace-nowrap rounded-md px-2 py-1 font-mono text-[10.5px] transition-colors sm:px-2.5 sm:text-[11px] ${
                 scenario === id ? "font-semibold text-emerald-300" : "text-white/60 hover:text-white/90"
               }`}
@@ -344,7 +367,7 @@ export function TerminalHero({
         <span className="truncate">{activeScenario.description}</span>
         <span className="flex shrink-0 items-center gap-1.5 font-medium text-emerald-400/90">
           <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-          {hostsCount} agents supported
+          {hostsLabel ?? `50 published hosts (${hostsCount} on main)`}
         </span>
       </div>
     </div>

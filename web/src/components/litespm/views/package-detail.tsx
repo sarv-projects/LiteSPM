@@ -169,6 +169,7 @@ function PackageDetailBody({ data }: { data: PackageDetailData }) {
   const compareKeys = useApp((s) => s.compareKeys);
   const toggleCompare = useApp((s) => s.toggleCompare);
   const selectedAgent = useApp((s) => s.selectedAgent);
+  const setSelectedAgent = useApp((s) => s.setSelectedAgent);
   const { isWatched, toggle } = useWatchlist();
 
   const defaultHost = selectedAgent && data.installTargets.some((t) => t.id === selectedAgent)
@@ -187,7 +188,10 @@ function PackageDetailBody({ data }: { data: PackageDetailData }) {
   const watched = isWatched(data.linkKey);
   const inCompare = compareKeys.includes(data.linkKey);
 
-  const installCommand = data.installable
+  const incompatibleAgent = Boolean(
+    selectedAgent && data.installable && !data.installTargets.some((t) => t.id === selectedAgent),
+  );
+  const installCommand = data.installable && !incompatibleAgent
     ? `litespm install ${shellArg(data.id)}${host ? ` --agent ${shellArg(host)}` : ""}`
     : null;
 
@@ -468,6 +472,11 @@ function PackageDetailBody({ data }: { data: PackageDetailData }) {
         data={data}
         host={host}
         setHost={setHost}
+        selectedAgent={selectedAgent}
+        onSwitchAgent={(id) => {
+          setSelectedAgent(id);
+          setHost(id);
+        }}
         installCommand={installCommand}
         cursorInstallUri={cursorInstallUri}
         litespmInstallUri={litespmInstallUri}
@@ -483,9 +492,9 @@ function PackageDetailBody({ data }: { data: PackageDetailData }) {
         fallbackSourceUrl={data.skillSource ?? data.repoUrl ?? null}
       />
 
-      <CheckItWorks data={data} host={host} />
+      {!incompatibleAgent && <CheckItWorks data={data} host={host} />}
 
-      {data.installable && (
+      {data.installable && !incompatibleAgent && (
         <section className="rounded-2xl border border-border/70 bg-card p-5" aria-labelledby="verify-flow-title">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 id="verify-flow-title" className="flex items-center gap-2 text-[14.5px] font-semibold">

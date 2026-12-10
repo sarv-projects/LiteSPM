@@ -110,7 +110,12 @@ export function CatalogBrowser({ query, tab }: { query: ExploreQuery; tab: Marke
   const lastPushed = React.useRef(query.q ?? "");
 
   const initialFacetKey = paramsFor(query).toString();
-  const [data, setData] = React.useState<CatalogListResponse | null>(null);
+  const [loaded, setLoaded] = React.useState<{
+    key: string;
+    queryText: string;
+    response: CatalogListResponse;
+  } | null>(null);
+  const data = loaded?.response ?? null;
   const [facets, setFacets] = React.useState<CatalogFacets | null>(() => {
     return FACET_CACHE.get(initialFacetKey) ?? (initialFacetKey === "" ? (DEFAULT_FACETS as unknown as CatalogFacets) : null);
   });
@@ -151,10 +156,11 @@ export function CatalogBrowser({ query, tab }: { query: ExploreQuery; tab: Marke
     params.set("facets", "0");
     const cacheKey = params.toString();
 
+    const committedQuery = query.q ?? "";
     // Instant paint from cache if available (0ms transition)
     const cached = CATALOG_QUERY_CACHE.get(cacheKey);
     if (cached) {
-      setData(cached);
+      setLoaded({ key: cacheKey, queryText: committedQuery, response: cached });
       setLoading(false);
     } else {
       setLoading(true);
@@ -169,7 +175,7 @@ export function CatalogBrowser({ query, tab }: { query: ExploreQuery; tab: Marke
       .then((response) => {
         window.clearTimeout(timer);
         CATALOG_QUERY_CACHE.set(cacheKey, response);
-        setData(response);
+        setLoaded({ key: cacheKey, queryText: committedQuery, response });
         setLoading(false);
       })
       .catch((err: unknown) => {
@@ -260,16 +266,24 @@ export function CatalogBrowser({ query, tab }: { query: ExploreQuery; tab: Marke
     !query.host &&
     !query.installable;
 
+  const pendingQuery = searchText.trim();
+  const isSearchTransitioning =
+    loading ||
+    pendingQuery !== (query.q ?? "") ||
+    (loaded !== null && loaded.queryText !== (query.q ?? ""));
+
   const status = failed
     ? "The catalog could not be searched."
-    : loading && !data
-      ? "Searching the catalog…"
-      : data
-        ? `${formatFull(data.total)} distinct tool${data.total === 1 ? "" : "s"}${
+    : isSearchTransitioning
+      ? pendingQuery
+        ? `Searching for “${pendingQuery}”…`
+        : "Searching the catalog…"
+      : loaded
+        ? `${formatFull(loaded.response.total)} distinct tool${loaded.response.total === 1 ? "" : "s"}${
             isUnfiltered && tab === "all"
-              ? ` (from ${formatFull(data.uniqueListings ?? 69311)} unique catalog listings)`
+              ? ` (from ${formatFull(loaded.response.uniqueListings ?? 69311)} unique catalog listings)`
               : ""
-          }${query.q ? ` for “${query.q}”` : ""} · page ${formatFull(page)} of ${formatFull(pageCount)}`
+          }${loaded.queryText ? ` for “${loaded.queryText}”` : ""} · page ${formatFull(page)} of ${formatFull(pageCount)}`
         : "";
 
   return (
@@ -519,7 +533,7 @@ export function CatalogBrowser({ query, tab }: { query: ExploreQuery; tab: Marke
                 Try again
               </Button>
             </div>
-          ) : loading && !data ? (
+          ) : isSearchTransitioning && (!loaded || loaded.queryText !== pendingQuery) ? (
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
               {Array.from({ length: 9 }).map((_, i) => (
                 <div

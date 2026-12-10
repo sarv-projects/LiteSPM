@@ -13,14 +13,20 @@ import { cn } from "@/lib/utils";
 export function InstallBar({
   command,
   label = "Install",
+  copyLabel,
+  copiedLabel,
   className,
   compact,
 }: {
   command: string;
   label?: string;
+  copyLabel?: string;
+  copiedLabel?: string;
   className?: string;
   compact?: boolean;
 }) {
+  const resolvedCopyLabel = copyLabel ?? `Copy ${label.toLowerCase()} command`;
+  const resolvedCopiedLabel = copiedLabel ?? `Copied ${label.toLowerCase()} command`;
   const [copied, setCopied] = React.useState(false);
 
   const copy = React.useCallback(async () => {
