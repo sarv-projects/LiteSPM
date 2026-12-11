@@ -95,9 +95,9 @@ func DetectDrift(
 		}
 	}
 
-	// 2. Local CAS Tree Code Drift Check
-	if grant.CASTreeDigest != "" && currentCASTreeDigest != "" {
-		if grant.CASTreeDigest != currentCASTreeDigest {
+	// 2. Local CAS Tree Code Drift Check (fail-closed when grant pins a CAS digest)
+	if grant.CASTreeDigest != "" {
+		if currentCASTreeDigest == "" || grant.CASTreeDigest != currentCASTreeDigest {
 			return DriftReport{
 				HasDrift: DriftCode,
 				Details:  fmt.Sprintf("CAS tree digest changed: expected %s, got %s", grant.CASTreeDigest, currentCASTreeDigest),
@@ -114,9 +114,9 @@ func DetectDrift(
 		}
 	}
 
-	// 3. Remote Endpoint / Server Version Drift Check
-	if grant.EndpointOrigin != "" && currentEndpointOrigin != "" {
-		if grant.EndpointOrigin != currentEndpointOrigin {
+	// 3. Remote Endpoint / Server Version Drift Check (fail-closed when grant pins origin or version)
+	if grant.EndpointOrigin != "" {
+		if currentEndpointOrigin == "" || grant.EndpointOrigin != currentEndpointOrigin {
 			return DriftReport{
 				HasDrift: DriftEndpoint,
 				Details:  fmt.Sprintf("endpoint origin changed: expected %s, got %s", grant.EndpointOrigin, currentEndpointOrigin),
@@ -133,8 +133,8 @@ func DetectDrift(
 		}
 	}
 
-	if grant.ServerVersionDigest != "" && currentServerVersionDigest != "" {
-		if grant.ServerVersionDigest != currentServerVersionDigest {
+	if grant.ServerVersionDigest != "" {
+		if currentServerVersionDigest == "" || grant.ServerVersionDigest != currentServerVersionDigest {
 			return DriftReport{
 				HasDrift: DriftEndpoint,
 				Details:  fmt.Sprintf("remote server version changed: expected %s, got %s", grant.ServerVersionDigest, currentServerVersionDigest),

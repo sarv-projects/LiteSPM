@@ -19,6 +19,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/sarv-projects/litespm/internal/auth"
 	"github.com/sarv-projects/litespm/internal/domain"
@@ -80,6 +81,13 @@ func remoteAuthHeaders(ctx context.Context, db *state.DB, spec ProviderSpec, o *
 				spec.ComponentName, profileID, prof.Status), details)
 		return nil, e
 	}
+	if expired, expAt := authProfileExpired(prof.MetadataJSON); expired {
+		details["expiresAt"] = expAt.Format(time.RFC3339)
+		e := domain.NewError(CodeAuthProfileRevoked,
+			fmt.Sprintf("provider %q authenticates with profile %q, which has expired; the request was refused rather than made anonymously",
+				spec.ComponentName, profileID), details)
+		return nil, e
+	}
 	if o == nil || o.secrets == nil {
 		e := domain.NewError(CodeAuthProfileRevoked,
 			fmt.Sprintf("provider %q authenticates with profile %q, but no credential vault is available; the request was refused rather than made anonymously",
@@ -107,10 +115,46 @@ func remoteAuthHeaders(ctx context.Context, db *state.DB, spec ProviderSpec, o *
 		e.Cause = err
 		return nil, e
 	}
+	if token.ExpiresIn > 0 && !prof.UpdatedAt.IsZero() {
+		expAt := prof.UpdatedAt.Add(time.Duration(token.ExpiresIn) * time.Second)
+		if time.Now().UTC().After(expAt) {
+			details["expiresAt"] = expAt.UTC().Format(time.RFC3339)
+			e := domain.NewError(CodeAuthProfileRevoked,
+				fmt.Sprintf("the credential for profile %q has expired; the request was refused rather than made anonymously", profileID), details)
+			return nil, e
+		}
+	}
 	if strings.TrimSpace(token.AccessToken) == "" {
 		e := domain.NewError(CodeAuthProfileRevoked,
 			fmt.Sprintf("the credential for profile %q carries no access token; the request was refused rather than made anonymously", profileID), details)
 		return nil, e
 	}
 	return map[string]string{"Authorization": "Bearer " + token.AccessToken}, nil
+}
+
+// authProfileExpired checks whether an auth profile's metadata JSON records an
+// expiration timestamp (expiresAt or expires_at in RFC3339) that is in the past.
+func authProfileExpired(metadataJSON string) (bool, time.Time) {
+	if strings.TrimSpace(metadataJSON) == "" {
+		return false, time.Time{}
+	}
+	var meta struct {
+		ExpiresAt    string `json:"expiresAt"`
+		ExpiresAtSnk string `json:"expires_at"`
+	}
+	if err := json.Unmarshal([]byte(metadataJSON), &meta); err != nil {
+		return false, time.Time{}
+	}
+	raw := strings.TrimSpace(meta.ExpiresAt)
+	if raw == "" {
+		raw = strings.TrimSpace(meta.ExpiresAtSnk)
+	}
+	if raw == "" {
+		return false, time.Time{}
+	}
+	exp, err := time.Parse(time.RFC3339, raw)
+	if err != nil {
+		return false, time.Time{}
+	}
+	return time.Now().UTC().After(exp), exp
 }

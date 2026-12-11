@@ -97,6 +97,10 @@ func issueCapabilityGrant(ctx context.Context, db *state.DB, capabilityID string
 //	grant list                  show recorded grants
 //	grant revoke <capabilityId> revoke a grant
 func runGrant(args []string) {
+	if hasFlag(args, "--help") || hasFlag(args, "-h") {
+		fmt.Println("Usage: litespm grant <capabilityId> | litespm grant list | litespm grant revoke <capabilityId>")
+		return
+	}
 	if len(args) == 0 {
 		fmt.Fprintln(os.Stderr, "Usage: litespm grant <capabilityId> | `litespm grant list` | litespm grant revoke <capabilityId>")
 		os.Exit(2)

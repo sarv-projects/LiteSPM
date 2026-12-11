@@ -725,7 +725,7 @@ var verifiedBridgeTargets = []BridgeTarget{
 		DetectPaths:    []string{".config/zed", ".local/share/zed"},
 		DetectBinaries: []string{"zed"},
 		DocsURL:        "https://zed.dev/docs/ai/mcp",
-		Note:           "Key is \"context_servers\" (NOT mcpServers). settings.json is JSONC; comments are preserved on write. macOS reads ~/Library/Application Support/Zed/settings.json. Remote (URL) entries are a bare url member (streamable-http only; sse is not documented and is refused); verified against DocsURL 2026-10-08.",
+		Note:           "Key is \"context_servers\" (NOT mcpServers). settings.json is JSONC; comments are preserved on write. macOS and Linux both read ~/.config/zed/settings.json. Remote (URL) entries are a bare url member (streamable-http only; sse is not documented and is refused); verified against DocsURL 2026-10-08.",
 	},
 	{
 		ID: "bob", Name: "IBM Bob", Format: FormatJSON,

@@ -28,10 +28,13 @@ function CopyInstallButton({ command }: { command: string }) {
       title="Copy install command"
       aria-label={`Copy: ${command}`}
       onClick={() => {
-        navigator.clipboard?.writeText(command).then(() => {
-          setCopied(true);
-          window.setTimeout(() => setCopied(false), 1400);
-        });
+        navigator.clipboard
+          ?.writeText(command)
+          .then(() => {
+            setCopied(true);
+            window.setTimeout(() => setCopied(false), 1400);
+          })
+          .catch(() => {});
       }}
       className="inline-flex items-center gap-1.5 rounded-lg border border-border/70 bg-muted/40 px-2.5 py-1 font-mono text-[11px] text-muted-foreground transition-colors hover:border-brand/40 hover:text-foreground"
     >

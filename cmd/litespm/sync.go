@@ -185,7 +185,7 @@ func executeSync(ctx context.Context, out io.Writer, opts syncOptions) (*syncRep
 			info   *update.ReleaseInfo
 		}
 		var checkRes updateCheckResult
-		_, checkErr := runWithSpinner(ctx, os.Stdin, out, "Checking for LiteSPM updates", func() (bool, error) {
+		_, checkErr := runWithSpinner(ctx, interactiveStdin(), out, "Checking for LiteSPM updates", func() (bool, error) {
 			checkCtx, cancel := context.WithTimeout(ctx, 6*time.Second)
 			defer cancel()
 			s, inf, err := upgrader.CheckForUpdate(checkCtx, Version)
@@ -209,9 +209,14 @@ func executeSync(ctx context.Context, out io.Writer, opts syncOptions) (*syncRep
 			} else {
 				binName := update.TargetBinaryName()
 				downloadURL, checksum, relErr := releaseDownloadTarget(info, binName)
-				if relErr == nil {
+				if relErr != nil {
+					report.Errors = append(report.Errors, fmt.Sprintf("update release metadata: %v", relErr))
+					if !opts.jsonOut {
+						fmt.Fprintf(out, "%s  binary upgrade skipped: %v\n", uiYellowS.Render("▲"), relErr)
+					}
+				} else {
 					var updatePayload []byte
-					_, applyErr := runWithSpinner(ctx, os.Stdin, out, fmt.Sprintf("Downloading and verifying LiteSPM %s", status.LatestVersion), func() (bool, error) {
+					_, applyErr := runWithSpinner(ctx, interactiveStdin(), out, fmt.Sprintf("Downloading and verifying LiteSPM %s", status.LatestVersion), func() (bool, error) {
 						dlCtx, dlCancel := context.WithTimeout(ctx, 30*time.Second)
 						defer dlCancel()
 						payload, dlErr := downloadUpdatePayload(dlCtx, nil, downloadURL, int64(defaultUpdateDownloadLimit))
@@ -225,7 +230,12 @@ func executeSync(ctx context.Context, out io.Writer, opts syncOptions) (*syncRep
 						updatePayload = payload
 						return true, upgrader.ApplyUpdate(ctx, payload, checksum, execPath, cacheDir)
 					})
-					if applyErr == nil {
+					if applyErr != nil {
+						report.Errors = append(report.Errors, fmt.Sprintf("binary upgrade: %v", applyErr))
+						if !opts.jsonOut {
+							fmt.Fprintf(out, "%s  binary upgrade failed: %v\n", uiYellowS.Render("▲"), applyErr)
+						}
+					} else {
 						report.Upgraded = true
 						report.Details = append(report.Details, fmt.Sprintf("Upgraded LiteSPM to %s", status.LatestVersion))
 						if !opts.jsonOut {
@@ -279,7 +289,7 @@ func executeSync(ctx context.Context, out io.Writer, opts syncOptions) (*syncRep
 			}
 		} else {
 			client := catalog.NewClientWithTimeout(registryURLOf(cfg), paths.DataRoot, catalogSyncTimeout(cfg), nil)
-			syncRes, syncErr := runWithSpinner(ctx, os.Stdin, out, "Syncing capability catalog", func() (*catalog.SyncResult, error) {
+			syncRes, syncErr := runWithSpinner(ctx, interactiveStdin(), out, "Syncing capability catalog", func() (*catalog.SyncResult, error) {
 				return client.Sync(ctx)
 			})
 			if syncErr != nil {
@@ -307,7 +317,7 @@ func executeSync(ctx context.Context, out io.Writer, opts syncOptions) (*syncRep
 		type scanResult struct {
 			adapters []host.HostAdapter
 		}
-		scanRes, _ := runWithSpinner(ctx, os.Stdin, out, "Scanning AI coding agent configurations", func() (*scanResult, error) {
+		scanRes, _ := runWithSpinner(ctx, interactiveStdin(), out, "Scanning AI coding agent configurations", func() (*scanResult, error) {
 			return &scanResult{adapters: host.ListAdapters()}, nil
 		})
 		adapters := scanRes.adapters
@@ -382,14 +392,29 @@ func executeSync(ctx context.Context, out io.Writer, opts syncOptions) (*syncRep
 		homeDir, _ := os.UserHomeDir()
 		projectDir, _ := os.Getwd()
 
+		if opts.skipAgents && len(detectedHostIDs) == 0 {
+			for _, adapter := range host.ListAdapters() {
+				desc := adapter.Descriptor()
+				cfgPath, detErr := adapter.DetectConfig(ctx, domain.ScopeUser)
+				if detErr != nil || cfgPath == "" {
+					continue
+				}
+				if _, statErr := os.Stat(cfgPath); statErr != nil {
+					continue
+				}
+				detectedHostIDs = append(detectedHostIDs, desc.HostID)
+			}
+		}
+
 		ledger, lErr := skills.OpenLedger(skills.LedgerPath(paths.DataRoot))
 		if lErr == nil {
 			type skillsRecResult struct {
 				installedCount int
 				newEntries     []skills.LedgerEntry
+				copyErrors     []string
 			}
 
-			recRes, _ := runWithSpinner(ctx, os.Stdin, out, "Reconciling skills across detected agent trees", func() (*skillsRecResult, error) {
+			recRes, _ := runWithSpinner(ctx, interactiveStdin(), out, "Reconciling skills across detected agent trees", func() (*skillsRecResult, error) {
 				entries, _ := ledger.All()
 				installedSkillsByName := make(map[string]skills.LedgerEntry)
 				for _, e := range entries {
@@ -404,6 +429,7 @@ func executeSync(ctx context.Context, out io.Writer, opts syncOptions) (*syncRep
 				}
 
 				var newLedgerEntries []skills.LedgerEntry
+				var copyErrors []string
 				for _, hostID := range detectedHostIDs {
 					agentTarget, ok := skills.LookupAgent(hostID)
 					if !ok {
@@ -421,7 +447,9 @@ func executeSync(ctx context.Context, out io.Writer, opts syncOptions) (*syncRep
 						}
 
 						if !opts.dryRun {
-							if copyErr := skills.CopySkillDir(entry.DestDir, skillDest); copyErr == nil {
+							if copyErr := skills.CopySkillDir(entry.DestDir, skillDest); copyErr != nil {
+								copyErrors = append(copyErrors, fmt.Sprintf("copy skill %s to %s: %v", skillName, agentTarget.ID, copyErr))
+							} else {
 								prov, _ := skills.CaptureProvenance(skillDest)
 								newLedgerEntries = append(newLedgerEntries, skills.LedgerEntry{
 									SkillName:     skillName,
@@ -442,12 +470,24 @@ func executeSync(ctx context.Context, out io.Writer, opts syncOptions) (*syncRep
 				return &skillsRecResult{
 					installedCount: len(installedSkillsByName),
 					newEntries:     newLedgerEntries,
+					copyErrors:     copyErrors,
 				}, nil
 			})
 
 			if recRes != nil {
+				for _, ce := range recRes.copyErrors {
+					report.Errors = append(report.Errors, ce)
+					if !opts.jsonOut {
+						fmt.Fprintf(out, "%s  %s\n", uiYellowS.Render("▲"), ce)
+					}
+				}
 				if len(recRes.newEntries) > 0 {
-					_ = ledger.Add(recRes.newEntries)
+					if addErr := ledger.Add(recRes.newEntries); addErr != nil {
+						report.Errors = append(report.Errors, fmt.Sprintf("skills ledger update: %v", addErr))
+						if !opts.jsonOut {
+							fmt.Fprintf(out, "%s  skills ledger update failed: %v\n", uiYellowS.Render("▲"), addErr)
+						}
+					}
 				}
 				report.SkillsReconciled = recRes.installedCount
 			}
@@ -468,7 +508,11 @@ func executeSync(ctx context.Context, out io.Writer, opts syncOptions) (*syncRep
 
 	if !opts.jsonOut {
 		fmt.Fprintln(out, uiDim.Render("─────────────────────────────────────────────────────────────"))
-		fmt.Fprintf(out, "%s All agent configurations, catalog, and capabilities are in sync.\n\n", uiGreenS.Render("◆"))
+		if len(report.Errors) > 0 {
+			fmt.Fprintf(out, "%s Sync completed with %d warning(s)/error(s); review the messages above.\n\n", uiYellowS.Render("▲"), len(report.Errors))
+		} else {
+			fmt.Fprintf(out, "%s All agent configurations, catalog, and capabilities are in sync.\n\n", uiGreenS.Render("◆"))
+		}
 	}
 
 	return report, nil

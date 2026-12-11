@@ -18,7 +18,7 @@
     "src/server/litespm/config-snippet.ts": "5e1f6b5bf6f4296574a2095d79cbe9d7b709ae599e53bb79a833630b54b518b8",
     "src/server/litespm/dataset.ts": "48d0309ecda4186a980d7da4e4dd2edd954781333bc4378216212510fb246f69",
     "src/server/litespm/discovery.ts": "e4ca6b81b9fdf3e710c955ea7726e6705c6a0cb3dba42157e9fef721a3176dcd",
-    "src/server/litespm/ranking.ts": "360efdb1faded5e59133f2857b5f2317ade83ab07d59e656e2d1b8cde26bf8f6",
+    "src/server/litespm/ranking.ts": "0a8d6b0f1af4732b9d28246328642f795e0a2632ff9d96ed1d655a82f9b6dc16",
     "src/server/litespm/text.ts": "6f3ec4522b419dca62a9f505cb5ffebb59390761aa79bd0e7c6be6f39b97b617",
     "src/server/litespm/types.ts": "015c12fbdd0926dd4fb719e40790a3fa68035a74183dfa4ef59275bb40a1f952"
   }

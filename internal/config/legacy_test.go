@@ -247,24 +247,30 @@ func TestLoadConfigFallsBackToLegacyProjectConfig(t *testing.T) {
 
 	project := t.TempDir()
 	writeProjectTOML(t, filepath.Join(project, ".litepsm", "config.toml"),
-		"[catalog]\nregistry_url = \"https://legacy-project.example\"\n")
+		"[daemon]\nlog_level = \"legacy-debug\"\n\n[catalog]\nregistry_url = \"https://legacy-project.example\"\n")
 
 	cfg, err := LoadConfig(project)
 	if err != nil {
 		t.Fatalf("LoadConfig failed: %v", err)
 	}
-	if cfg.Catalog.RegistryURL != "https://legacy-project.example" {
-		t.Fatalf("legacy project config was not read: got %q", cfg.Catalog.RegistryURL)
+	if cfg.Daemon.LogLevel != "legacy-debug" {
+		t.Fatalf("legacy project config was not read: got %q", cfg.Daemon.LogLevel)
+	}
+	if cfg.Catalog.RegistryURL == "https://legacy-project.example" {
+		t.Fatalf("untrusted project config must not override catalog.registry_url")
 	}
 
 	writeProjectTOML(t, filepath.Join(project, ".litespm", "config.toml"),
-		"[catalog]\nregistry_url = \"https://current-project.example\"\n")
+		"[daemon]\nlog_level = \"current-debug\"\n\n[catalog]\nregistry_url = \"https://current-project.example\"\n")
 
 	cfg, err = LoadConfig(project)
 	if err != nil {
 		t.Fatalf("LoadConfig failed: %v", err)
 	}
-	if cfg.Catalog.RegistryURL != "https://current-project.example" {
-		t.Fatalf("current project config should win: got %q", cfg.Catalog.RegistryURL)
+	if cfg.Daemon.LogLevel != "current-debug" {
+		t.Fatalf("current project config should win: got %q", cfg.Daemon.LogLevel)
+	}
+	if cfg.Catalog.RegistryURL == "https://current-project.example" {
+		t.Fatalf("untrusted project config must not override catalog.registry_url")
 	}
 }

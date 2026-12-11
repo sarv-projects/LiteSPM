@@ -147,7 +147,7 @@ func runAdopt(args []string) int {
 			return 0
 		}
 		fmt.Fprintf(os.Stderr, "Adopt error: %v\n\n", err)
-		fmt.Println(adoptUsage)
+		fmt.Fprintln(os.Stderr, adoptUsage)
 		return 2
 	}
 	paths, err := config.ResolvePlatformPaths()

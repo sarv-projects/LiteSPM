@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-10T18:27:28.424Z",
+  "updatedAt": "2026-12-11T15:43:01.902Z",
   "skillsSource": "skills.sh leaderboard",
   "mcpSource": "GitHub stars & verified vendor authority",
   "topSkills": [
@@ -302,6 +302,33 @@
     },
     {
       "rank": 12,
+      "name": "handoff",
+      "repo": "mattpocock/skills",
+      "kind": "skill",
+      "weeklyInstalls": 27060,
+      "history": [
+        43967,
+        39160,
+        35344,
+        32356,
+        27123,
+        25991,
+        27151,
+        27060
+      ],
+      "growth": -91,
+      "matched": true,
+      "matchReason": "exact_match",
+      "linkKey": "skill:mattpocock:handoff",
+      "installId": "skill:mattpocock:handoff",
+      "installCommand": "litespm install skill:mattpocock:handoff",
+      "upstreamUrl": "https://github.com/mattpocock/skills",
+      "summary": "Compact the current conversation into a handoff document for another agent to pick up.",
+      "verified": true,
+      "source": "skills.sh"
+    },
+    {
+      "rank": 13,
       "name": "prototype",
       "repo": "mattpocock/skills",
       "kind": "skill",
@@ -328,7 +355,7 @@
       "source": "skills.sh"
     },
     {
-      "rank": 13,
+      "rank": 14,
       "name": "ui-taste",
       "repo": "uizze.sh",
       "kind": "skill",
@@ -349,13 +376,13 @@
       "linkKey": null,
       "installId": null,
       "installCommand": null,
-      "upstreamUrl": "https://github.com/uizze.sh",
+      "upstreamUrl": null,
       "summary": "Agent skill from uizze.sh (1,437 weekly installs on skills.sh).",
       "verified": false,
       "source": "skills.sh"
     },
     {
-      "rank": 14,
+      "rank": 15,
       "name": "triage",
       "repo": "mattpocock/skills",
       "kind": "skill",
@@ -382,7 +409,7 @@
       "source": "skills.sh"
     },
     {
-      "rank": 15,
+      "rank": 16,
       "name": "ai-video-generation",
       "repo": "101-skills/superpowers",
       "kind": "skill",
@@ -409,7 +436,7 @@
       "source": "skills.sh"
     },
     {
-      "rank": 16,
+      "rank": 17,
       "name": "domain-modeling",
       "repo": "mattpocock/skills",
       "kind": "skill",
@@ -436,7 +463,7 @@
       "source": "skills.sh"
     },
     {
-      "rank": 17,
+      "rank": 18,
       "name": "codebase-design",
       "repo": "mattpocock/skills",
       "kind": "skill",
@@ -463,7 +490,7 @@
       "source": "skills.sh"
     },
     {
-      "rank": 18,
+      "rank": 19,
       "name": "remotion-best-practices",
       "repo": "remotion-dev/skills",
       "kind": "skill",
@@ -490,7 +517,7 @@
       "source": "skills.sh"
     },
     {
-      "rank": 19,
+      "rank": 20,
       "name": "teach",
       "repo": "mattpocock/skills",
       "kind": "skill",
@@ -517,7 +544,7 @@
       "source": "skills.sh"
     },
     {
-      "rank": 20,
+      "rank": 21,
       "name": "diagnosing-bugs",
       "repo": "mattpocock/skills",
       "kind": "skill",
@@ -544,7 +571,7 @@
       "source": "skills.sh"
     },
     {
-      "rank": 21,
+      "rank": 22,
       "name": "hyperframes-animation",
       "repo": "heygen-com/hyperframes",
       "kind": "skill",
@@ -571,7 +598,7 @@
       "source": "skills.sh"
     },
     {
-      "rank": 22,
+      "rank": 23,
       "name": "code-review",
       "repo": "mattpocock/skills",
       "kind": "skill",
@@ -598,7 +625,7 @@
       "source": "skills.sh"
     },
     {
-      "rank": 23,
+      "rank": 24,
       "name": "lark-doc",
       "repo": "open.feishu.cn",
       "kind": "skill",
@@ -619,13 +646,13 @@
       "linkKey": null,
       "installId": null,
       "installCommand": null,
-      "upstreamUrl": "https://github.com/open.feishu.cn",
+      "upstreamUrl": null,
       "summary": "Agent skill from open.feishu.cn (20,329 weekly installs on skills.sh).",
       "verified": false,
       "source": "skills.sh"
     },
     {
-      "rank": 24,
+      "rank": 25,
       "name": "ai-image-generation",
       "repo": "magentosh/superpowers",
       "kind": "skill",
@@ -652,57 +679,30 @@
       "source": "skills.sh"
     },
     {
-      "rank": 25,
-      "name": "lark-contact",
-      "repo": "open.feishu.cn",
-      "kind": "skill",
-      "weeklyInstalls": 19670,
-      "history": [
-        23617,
-        25390,
-        31711,
-        33808,
-        33761,
-        22849,
-        19391,
-        19670
-      ],
-      "growth": 279,
-      "matched": false,
-      "matchReason": "missing_identity",
-      "linkKey": null,
-      "installId": null,
-      "installCommand": null,
-      "upstreamUrl": "https://github.com/open.feishu.cn",
-      "summary": "Agent skill from open.feishu.cn (19,670 weekly installs on skills.sh).",
-      "verified": false,
-      "source": "skills.sh"
-    },
-    {
       "rank": 26,
-      "name": "lark-task",
-      "repo": "open.feishu.cn",
+      "name": "vercel-react-best-practices",
+      "repo": "vercel-labs/agent-skills",
       "kind": "skill",
-      "weeklyInstalls": 19676,
+      "weeklyInstalls": 21834,
       "history": [
-        23662,
-        25451,
-        31754,
-        33794,
-        33745,
-        22835,
-        19385,
-        19676
+        25064,
+        23623,
+        22802,
+        20702,
+        20633,
+        21289,
+        20421,
+        21834
       ],
-      "growth": 291,
-      "matched": false,
-      "matchReason": "missing_identity",
-      "linkKey": null,
-      "installId": null,
-      "installCommand": null,
-      "upstreamUrl": "https://github.com/open.feishu.cn",
-      "summary": "Agent skill from open.feishu.cn (19,676 weekly installs on skills.sh).",
-      "verified": false,
+      "growth": 1413,
+      "matched": true,
+      "matchReason": "exact_match",
+      "linkKey": "skill:vercel-labs:vercel-react-best-practices",
+      "installId": "skill:vercel-labs:vercel-react-best-practices",
+      "installCommand": "litespm install skill:vercel-labs:vercel-react-best-practices",
+      "upstreamUrl": "https://github.com/vercel-labs/agent-skills",
+      "summary": "React and Next.js performance optimization guidelines from Vercel Engineering. This skill should be used when writing, reviewing, or refactoring React/Next.js code to ensure optimal performance patterns. Triggers on tasks involving React components, Next.js pages, data fetching, bundle optimization, or performance improvements.",
+      "verified": true,
       "source": "skills.sh"
     },
     {
@@ -734,60 +734,6 @@
     },
     {
       "rank": 28,
-      "name": "lark-slides",
-      "repo": "open.feishu.cn",
-      "kind": "skill",
-      "weeklyInstalls": 19638,
-      "history": [
-        23614,
-        25403,
-        31722,
-        33778,
-        33748,
-        22811,
-        19369,
-        19638
-      ],
-      "growth": 269,
-      "matched": false,
-      "matchReason": "missing_identity",
-      "linkKey": null,
-      "installId": null,
-      "installCommand": null,
-      "upstreamUrl": "https://github.com/open.feishu.cn",
-      "summary": "Agent skill from open.feishu.cn (19,638 weekly installs on skills.sh).",
-      "verified": false,
-      "source": "skills.sh"
-    },
-    {
-      "rank": 29,
-      "name": "lark-mail",
-      "repo": "open.feishu.cn",
-      "kind": "skill",
-      "weeklyInstalls": 19647,
-      "history": [
-        23610,
-        25389,
-        31736,
-        33785,
-        33737,
-        22827,
-        19365,
-        19647
-      ],
-      "growth": 282,
-      "matched": false,
-      "matchReason": "missing_identity",
-      "linkKey": null,
-      "installId": null,
-      "installCommand": null,
-      "upstreamUrl": "https://github.com/open.feishu.cn",
-      "summary": "Agent skill from open.feishu.cn (19,647 weekly installs on skills.sh).",
-      "verified": false,
-      "source": "skills.sh"
-    },
-    {
-      "rank": 30,
       "name": "ai-avatar-video",
       "repo": "magentosh/superpowers",
       "kind": "skill",
@@ -814,34 +760,7 @@
       "source": "skills.sh"
     },
     {
-      "rank": 31,
-      "name": "lark-whiteboard",
-      "repo": "open.feishu.cn",
-      "kind": "skill",
-      "weeklyInstalls": 19671,
-      "history": [
-        23601,
-        25380,
-        31701,
-        33781,
-        33767,
-        22839,
-        19388,
-        19671
-      ],
-      "growth": 283,
-      "matched": false,
-      "matchReason": "missing_identity",
-      "linkKey": null,
-      "installId": null,
-      "installCommand": null,
-      "upstreamUrl": "https://github.com/open.feishu.cn",
-      "summary": "Agent skill from open.feishu.cn (19,671 weekly installs on skills.sh).",
-      "verified": false,
-      "source": "skills.sh"
-    },
-    {
-      "rank": 32,
+      "rank": 29,
       "name": "twitter-automation",
       "repo": "magentosh/superpowers",
       "kind": "skill",
@@ -868,142 +787,7 @@
       "source": "skills.sh"
     },
     {
-      "rank": 33,
-      "name": "lark-event",
-      "repo": "open.feishu.cn",
-      "kind": "skill",
-      "weeklyInstalls": 19656,
-      "history": [
-        23580,
-        25379,
-        31696,
-        33799,
-        33743,
-        22833,
-        19380,
-        19656
-      ],
-      "growth": 276,
-      "matched": false,
-      "matchReason": "missing_identity",
-      "linkKey": null,
-      "installId": null,
-      "installCommand": null,
-      "upstreamUrl": "https://github.com/open.feishu.cn",
-      "summary": "Agent skill from open.feishu.cn (19,656 weekly installs on skills.sh).",
-      "verified": false,
-      "source": "skills.sh"
-    },
-    {
-      "rank": 34,
-      "name": "vercel-react-best-practices",
-      "repo": "vercel-labs/agent-skills",
-      "kind": "skill",
-      "weeklyInstalls": 21834,
-      "history": [
-        25064,
-        23623,
-        22802,
-        20702,
-        20633,
-        21289,
-        20421,
-        21834
-      ],
-      "growth": 1413,
-      "matched": true,
-      "matchReason": "exact_match",
-      "linkKey": "skill:vercel-labs:vercel-react-best-practices",
-      "installId": "skill:vercel-labs:vercel-react-best-practices",
-      "installCommand": "litespm install skill:vercel-labs:vercel-react-best-practices",
-      "upstreamUrl": "https://github.com/vercel-labs/agent-skills",
-      "summary": "React and Next.js performance optimization guidelines from Vercel Engineering. This skill should be used when writing, reviewing, or refactoring React/Next.js code to ensure optimal performance patterns. Triggers on tasks involving React components, Next.js pages, data fetching, bundle optimization, or performance improvements.",
-      "verified": true,
-      "source": "skills.sh"
-    },
-    {
-      "rank": 35,
-      "name": "lark-workflow-standup-report",
-      "repo": "open.feishu.cn",
-      "kind": "skill",
-      "weeklyInstalls": 19644,
-      "history": [
-        23524,
-        25336,
-        31650,
-        33756,
-        33713,
-        22804,
-        19360,
-        19644
-      ],
-      "growth": 284,
-      "matched": false,
-      "matchReason": "missing_identity",
-      "linkKey": null,
-      "installId": null,
-      "installCommand": null,
-      "upstreamUrl": "https://github.com/open.feishu.cn",
-      "summary": "Agent skill from open.feishu.cn (19,644 weekly installs on skills.sh).",
-      "verified": false,
-      "source": "skills.sh"
-    },
-    {
-      "rank": 36,
-      "name": "lark-minutes",
-      "repo": "open.feishu.cn",
-      "kind": "skill",
-      "weeklyInstalls": 19490,
-      "history": [
-        23375,
-        25187,
-        31417,
-        33001,
-        32689,
-        21793,
-        18698,
-        19490
-      ],
-      "growth": 792,
-      "matched": false,
-      "matchReason": "missing_identity",
-      "linkKey": null,
-      "installId": null,
-      "installCommand": null,
-      "upstreamUrl": "https://github.com/open.feishu.cn",
-      "summary": "Agent skill from open.feishu.cn (19,490 weekly installs on skills.sh).",
-      "verified": false,
-      "source": "skills.sh"
-    },
-    {
-      "rank": 37,
-      "name": "lark-vc",
-      "repo": "open.feishu.cn",
-      "kind": "skill",
-      "weeklyInstalls": 19479,
-      "history": [
-        23358,
-        25169,
-        31413,
-        32982,
-        32690,
-        21793,
-        18680,
-        19479
-      ],
-      "growth": 799,
-      "matched": false,
-      "matchReason": "missing_identity",
-      "linkKey": null,
-      "installId": null,
-      "installCommand": null,
-      "upstreamUrl": "https://github.com/open.feishu.cn",
-      "summary": "Agent skill from open.feishu.cn (19,479 weekly installs on skills.sh).",
-      "verified": false,
-      "source": "skills.sh"
-    },
-    {
-      "rank": 38,
+      "rank": 30,
       "name": "web-design-guidelines",
       "repo": "vercel-labs/agent-skills",
       "kind": "skill",
@@ -1030,7 +814,61 @@
       "source": "skills.sh"
     },
     {
-      "rank": 39,
+      "rank": 31,
+      "name": "lark-minutes",
+      "repo": "open.feishu.cn",
+      "kind": "skill",
+      "weeklyInstalls": 19490,
+      "history": [
+        23375,
+        25187,
+        31417,
+        33001,
+        32689,
+        21793,
+        18698,
+        19490
+      ],
+      "growth": 792,
+      "matched": false,
+      "matchReason": "missing_identity",
+      "linkKey": null,
+      "installId": null,
+      "installCommand": null,
+      "upstreamUrl": null,
+      "summary": "Agent skill from open.feishu.cn (19,490 weekly installs on skills.sh).",
+      "verified": false,
+      "source": "skills.sh"
+    },
+    {
+      "rank": 32,
+      "name": "lark-vc",
+      "repo": "open.feishu.cn",
+      "kind": "skill",
+      "weeklyInstalls": 19479,
+      "history": [
+        23358,
+        25169,
+        31413,
+        32982,
+        32690,
+        21793,
+        18680,
+        19479
+      ],
+      "growth": 799,
+      "matched": false,
+      "matchReason": "missing_identity",
+      "linkKey": null,
+      "installId": null,
+      "installCommand": null,
+      "upstreamUrl": null,
+      "summary": "Agent skill from open.feishu.cn (19,479 weekly installs on skills.sh).",
+      "verified": false,
+      "source": "skills.sh"
+    },
+    {
+      "rank": 33,
       "name": "lark-okr",
       "repo": "open.feishu.cn",
       "kind": "skill",
@@ -1051,13 +889,13 @@
       "linkKey": null,
       "installId": null,
       "installCommand": null,
-      "upstreamUrl": "https://github.com/open.feishu.cn",
+      "upstreamUrl": null,
       "summary": "Agent skill from open.feishu.cn (19,640 weekly installs on skills.sh).",
       "verified": false,
       "source": "skills.sh"
     },
     {
-      "rank": 40,
+      "rank": 34,
       "name": "implement",
       "repo": "mattpocock/skills",
       "kind": "skill",
@@ -1084,7 +922,7 @@
       "source": "skills.sh"
     },
     {
-      "rank": 41,
+      "rank": 35,
       "name": "ai-avatar-video",
       "repo": "qu-skills/superpowers",
       "kind": "skill",
@@ -1111,7 +949,7 @@
       "source": "skills.sh"
     },
     {
-      "rank": 42,
+      "rank": 36,
       "name": "lark-markdown",
       "repo": "open.feishu.cn",
       "kind": "skill",
@@ -1132,13 +970,13 @@
       "linkKey": null,
       "installId": null,
       "installCommand": null,
-      "upstreamUrl": "https://github.com/open.feishu.cn",
+      "upstreamUrl": null,
       "summary": "Agent skill from open.feishu.cn (19,683 weekly installs on skills.sh).",
       "verified": false,
       "source": "skills.sh"
     },
     {
-      "rank": 43,
+      "rank": 37,
       "name": "ai-image-generation",
       "repo": "skills-shell/superpowers",
       "kind": "skill",
@@ -1165,7 +1003,7 @@
       "source": "skills.sh"
     },
     {
-      "rank": 44,
+      "rank": 38,
       "name": "ask-matt",
       "repo": "mattpocock/skills",
       "kind": "skill",
@@ -1192,7 +1030,7 @@
       "source": "skills.sh"
     },
     {
-      "rank": 45,
+      "rank": 39,
       "name": "hyperframes-core",
       "repo": "heygen-com/hyperframes",
       "kind": "skill",
@@ -1219,7 +1057,7 @@
       "source": "skills.sh"
     },
     {
-      "rank": 46,
+      "rank": 40,
       "name": "hyperframes-creative",
       "repo": "heygen-com/hyperframes",
       "kind": "skill",
@@ -1246,7 +1084,7 @@
       "source": "skills.sh"
     },
     {
-      "rank": 47,
+      "rank": 41,
       "name": "ai-music",
       "repo": "gencraft-labs/skills",
       "kind": "skill",
@@ -1273,7 +1111,7 @@
       "source": "skills.sh"
     },
     {
-      "rank": 48,
+      "rank": 42,
       "name": "video-edit",
       "repo": "gencraft-labs/skills",
       "kind": "skill",
@@ -1300,7 +1138,7 @@
       "source": "skills.sh"
     },
     {
-      "rank": 49,
+      "rank": 43,
       "name": "ai-image-generation",
       "repo": "gencraft-labs/skills",
       "kind": "skill",
@@ -1327,7 +1165,7 @@
       "source": "skills.sh"
     },
     {
-      "rank": 50,
+      "rank": 44,
       "name": "lark-vc-agent",
       "repo": "open.feishu.cn",
       "kind": "skill",
@@ -1348,9 +1186,171 @@
       "linkKey": null,
       "installId": null,
       "installCommand": null,
-      "upstreamUrl": "https://github.com/open.feishu.cn",
+      "upstreamUrl": null,
       "summary": "Agent skill from open.feishu.cn (19,471 weekly installs on skills.sh).",
       "verified": false,
+      "source": "skills.sh"
+    },
+    {
+      "rank": 45,
+      "name": "ai-video-generation",
+      "repo": "gencraft-labs/skills",
+      "kind": "skill",
+      "weeklyInstalls": 101042,
+      "history": [
+        96894,
+        104041,
+        105574,
+        98332,
+        96525,
+        105179,
+        99662,
+        101042
+      ],
+      "growth": 1380,
+      "matched": true,
+      "matchReason": "exact_match",
+      "linkKey": "skill:gencraft-labs:ai-video-generation",
+      "installId": "skill:gencraft-labs:ai-video-generation",
+      "installCommand": "litespm install skill:gencraft-labs:ai-video-generation",
+      "upstreamUrl": "https://github.com/gencraft-labs/skills",
+      "summary": "Generate AI videos on RunComfy via the `runcomfy` CLI — a smart router across the full video-model catalog: HappyHorse 1.0 (Arena #1, native in-pass audio), Wan-AI Wan 2-7 (open weights, audio-driven lip-sync), ByteDance Seedance v2 / 1-5 / 1-0 (multi-modal cinematic), Kling 3.0 / 2-6, Google Veo 3-1, MiniMax Hailuo 2-3, ByteDance Dreamina 3-0. Covers text-to-video (t2v), image-to-video (i2v), and Veo's video-extend endpoint. The skill picks the right model for the user's intent (Arena-#1 quality, multi-shot character identity, in-pass audio, cinematic motion, fastest path, sub-15s clip, longest duration) and ships each model's documented prompting patterns plus the minimal `runcomfy run` invoke. Triggers on \"generate video\", \"make a video\", \"text to video\", \"t2v\", \"image to video\", \"i2v\", \"animate\", \"AI video\", \"make X move\", \"video from prompt\", \"video from image\", or any explicit ask to produce a video clip from prompt or still.",
+      "verified": true,
+      "source": "skills.sh"
+    },
+    {
+      "rank": 46,
+      "name": "image-to-video",
+      "repo": "gencraft-labs/skills",
+      "kind": "skill",
+      "weeklyInstalls": 101209,
+      "history": [
+        96803,
+        103765,
+        105083,
+        98428,
+        96597,
+        105317,
+        99679,
+        101209
+      ],
+      "growth": 1530,
+      "matched": true,
+      "matchReason": "exact_match",
+      "linkKey": "skill:gencraft-labs:image-to-video",
+      "installId": "skill:gencraft-labs:image-to-video",
+      "installCommand": "litespm install skill:gencraft-labs:image-to-video",
+      "upstreamUrl": "https://github.com/gencraft-labs/skills",
+      "summary": "Animate any still image on RunComfy — this skill is a smart router that matches the user's intent to the right i2v model in the RunComfy catalog. Picks HappyHorse 1.0 I2V (Arena #1, native audio, identity preservation) for general animations, Wan 2.7 with `audio_url` for custom-voiceover lip-sync, or Seedance 2.0 Pro for multi-modal animation from image + reference video + reference audio. Bundles each model's documented prompting patterns so the caller gets sharper output without burning iterations on the wrong model. Calls `runcomfy run <vendor>/<model>/image-to-video` (or endpoint variant) through the local RunComfy CLI. Triggers on \"image to video\", \"image-to-video\", \"i2v\", \"animate image\", \"make this move\", or any explicit ask to turn a still into video.",
+      "verified": true,
+      "source": "skills.sh"
+    },
+    {
+      "rank": 47,
+      "name": "to-spec",
+      "repo": "mattpocock/skills",
+      "kind": "skill",
+      "weeklyInstalls": 26235,
+      "history": [
+        38781,
+        34900,
+        32683,
+        31231,
+        27333,
+        26274,
+        27910,
+        26235
+      ],
+      "growth": -1675,
+      "matched": true,
+      "matchReason": "exact_match",
+      "linkKey": "skill:mattpocock:to-spec",
+      "installId": "skill:mattpocock:to-spec",
+      "installCommand": "litespm install skill:mattpocock:to-spec",
+      "upstreamUrl": "https://github.com/mattpocock/skills",
+      "summary": "Turn the current conversation into a spec and publish it to the project issue tracker: no interview, just synthesis of what you've already discussed.",
+      "verified": true,
+      "source": "skills.sh"
+    },
+    {
+      "rank": 48,
+      "name": "lark-apps",
+      "repo": "open.feishu.cn",
+      "kind": "skill",
+      "weeklyInstalls": 19649,
+      "history": [
+        23751,
+        25532,
+        31857,
+        33809,
+        33748,
+        22836,
+        19374,
+        19649
+      ],
+      "growth": 275,
+      "matched": false,
+      "matchReason": "missing_identity",
+      "linkKey": null,
+      "installId": null,
+      "installCommand": null,
+      "upstreamUrl": null,
+      "summary": "Agent skill from open.feishu.cn (19,649 weekly installs on skills.sh).",
+      "verified": false,
+      "source": "skills.sh"
+    },
+    {
+      "rank": 49,
+      "name": "design-taste-frontend",
+      "repo": "leonxlnx/taste-skill",
+      "kind": "skill",
+      "weeklyInstalls": 28875,
+      "history": [
+        41181,
+        42584,
+        39089,
+        34196,
+        32522,
+        31009,
+        29576,
+        28875
+      ],
+      "growth": -701,
+      "matched": true,
+      "matchReason": "exact_match",
+      "linkKey": "skill:leonxlnx:design-taste-frontend",
+      "installId": "skill:leonxlnx:design-taste-frontend",
+      "installCommand": "litespm install skill:leonxlnx:design-taste-frontend",
+      "upstreamUrl": "https://github.com/leonxlnx/taste-skill",
+      "summary": "Anti-slop frontend skill for landing pages, portfolios, and redesigns. The agent reads the brief, infers the right design direction, and ships interfaces that do not look templated. Real design systems when applicable, audit-first on redesigns, strict pre-flight check.",
+      "verified": true,
+      "source": "skills.sh"
+    },
+    {
+      "rank": 50,
+      "name": "microsoft-foundry",
+      "repo": "microsoft/azure-skills",
+      "kind": "skill",
+      "weeklyInstalls": 34457,
+      "history": [
+        9841,
+        7630,
+        8608,
+        75545,
+        56233,
+        53598,
+        22187,
+        34457
+      ],
+      "growth": 12270,
+      "matched": true,
+      "matchReason": "exact_match",
+      "linkKey": "skill:microsoft:microsoft-foundry",
+      "installId": "skill:microsoft:microsoft-foundry",
+      "installCommand": "litespm install skill:microsoft:microsoft-foundry",
+      "upstreamUrl": "https://github.com/microsoft/azure-skills",
+      "summary": "Build, deploy, evaluate, optimize, fine-tune, and manage Microsoft Foundry agents, models, and resources end to end. USE FOR: foundry, azd ai agent, azd provision/deploy, hosted agent scaffold/develop/run/deploy/troubleshoot, prompt agent create, create agent, update agent, add tool to agent, invoke agent, agent.yaml, agent insights, pull agent insights, evaluate agent, batch eval, continuous eval, continuous monitoring, agent CI/CD, optimize prompt, improve prompt, prompt optimizer, optimize agent instructions, Agent Optimizer scaffold, dataset curation from traces, deploy model, model fine-tuning (SFT/DPO/RFT), Foundry project, RBAC, role assignment, permissions, quota, capacity, region, deployment failure, AI Services, create Foundry resource, knowledge index, customize deployment, onboard, availability, training-data, grader, distillation, large file upload. DO NOT USE FOR: Azure Functions, App Service, general Azure deploy (use azure-deploy), general Azure prep (use azure-prepare).",
+      "verified": true,
       "source": "skills.sh"
     }
   ],

@@ -18,12 +18,24 @@ export async function POST(request: NextRequest) {
         { status: 429, headers: { "Retry-After": String(limit.retryAfterSeconds) } },
       );
     }
-    const body = (await readJsonBody(request, 16 * 1024)) as {
-      kind?: string;
-      name?: string;
-      email?: string;
-      listing?: string;
-      message?: string;
+    let rawBody: unknown;
+    try {
+      rawBody = await readJsonBody(request, 16 * 1024);
+    } catch (error) {
+      if (error instanceof RequestBodyTooLargeError) {
+        return NextResponse.json({ errors: { form: "Request body is too large." } }, { status: 413 });
+      }
+      return NextResponse.json({ errors: { form: "Invalid JSON request body." } }, { status: 400 });
+    }
+    if (!rawBody || typeof rawBody !== "object" || Array.isArray(rawBody)) {
+      return NextResponse.json({ errors: { form: "Request body must be a JSON object." } }, { status: 400 });
+    }
+    const body = rawBody as {
+      kind?: unknown;
+      name?: unknown;
+      email?: unknown;
+      listing?: unknown;
+      message?: unknown;
     };
     const rawName = typeof body.name === "string" ? body.name.trim() : "";
     const rawEmail = typeof body.email === "string" ? body.email.trim() : "";
@@ -42,18 +54,36 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ errors }, { status: 400 });
     }
 
-    const kind = KINDS.has(body.kind ?? "") ? body.kind! : "general";
+    const kind = typeof body.kind === "string" && KINDS.has(body.kind) ? body.kind : "general";
     const name = rawName;
     const email = rawEmail;
     const listing = rawListing || null;
     const message = rawMessage;
 
     if (!databaseConfigured()) {
+      const baseUrl = "https://github.com/sarv-projects/LiteSPM/issues/new";
       const issueTitle = encodeURIComponent(`[Publish/Feedback] ${listing || kind}: ${name}`);
-      const issueBody = encodeURIComponent(
-        `### Submission Details\n\n- **Kind:** ${kind}\n- **Name:** ${name}\n- **Contact Email:** [Redacted for privacy — public GitHub Issue]\n- **Listing:** ${listing || "None"}\n\n### Details\n${message}\n\n---\n*Submitted via LiteSPM web form (storage unconfigured fallback)*`
-      );
-      const fallbackUrl = `https://github.com/sarv-projects/LiteSPM/issues/new?title=${issueTitle}&body=${issueBody}`;
+      const maxUrlChars = 5800;
+      const prefix = `${baseUrl}?title=${issueTitle}&body=`;
+      const buildBody = (msg: string) =>
+        `### Submission Details\n\n- **Kind:** ${kind}\n- **Name:** ${name}\n- **Contact Email:** [Redacted for privacy — public GitHub Issue]\n- **Listing:** ${listing || "None"}\n\n### Details\n${msg}\n\n---\n*Submitted via LiteSPM web form (storage unconfigured fallback)*`;
+      let cappedMessage = message;
+      let issueBody = encodeURIComponent(buildBody(cappedMessage));
+      const budget = Math.max(0, maxUrlChars - prefix.length);
+      if (issueBody.length > budget) {
+        const suffix = "\n\n[Truncated to fit URL length limit]";
+        let lo = 0;
+        let hi = message.length;
+        while (lo < hi) {
+          const mid = Math.ceil((lo + hi) / 2);
+          const candidate = encodeURIComponent(buildBody(message.slice(0, mid) + suffix));
+          if (candidate.length <= budget) lo = mid;
+          else hi = mid - 1;
+        }
+        cappedMessage = message.slice(0, lo) + suffix;
+        issueBody = encodeURIComponent(buildBody(cappedMessage));
+      }
+      const fallbackUrl = `${prefix}${issueBody}`;
       return NextResponse.json({
         ok: true,
         id: `gh_${Date.now().toString(36)}`,
@@ -91,8 +121,8 @@ export async function POST(request: NextRequest) {
     }
     console.error("litespm feedback failed", error);
     return NextResponse.json(
-      { errors: { form: "Unable to process submission. Please verify your entries and try again." } },
-      { status: 400 },
+      { errors: { form: "Unable to process submission right now. Please try again later." } },
+      { status: 500 },
     );
   }
 }

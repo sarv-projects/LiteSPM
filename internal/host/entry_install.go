@@ -655,6 +655,17 @@ func joinTOMLPairs(keys []string, env map[string]string) (string, error) {
 	return strings.Join(parts, ", "), nil
 }
 
+// unquoteTOMLString decodes a TOML single-quoted literal string ('...') or
+// double-quoted basic string ("..."). TOML literal strings have no escape
+// processing; basic strings fall back to strconv.Unquote.
+func unquoteTOMLString(raw string) (string, error) {
+	s := strings.TrimSpace(raw)
+	if len(s) >= 2 && s[0] == '\'' && s[len(s)-1] == '\'' {
+		return s[1 : len(s)-1], nil
+	}
+	return strconv.Unquote(s)
+}
+
 // parseTOMLStringArray reads a TOML array of quoted strings, such as
 // `["-y", "demo"]` or `["GITHUB_TOKEN"]`.
 //
@@ -669,7 +680,7 @@ func parseTOMLStringArray(value string) []string {
 	}
 	var out []string
 	for _, item := range splitTOMLPairs(body[1 : len(body)-1]) {
-		if s, err := strconv.Unquote(item); err == nil {
+		if s, err := unquoteTOMLString(item); err == nil {
 			out = append(out, s)
 		}
 	}
@@ -685,19 +696,22 @@ func parseTOMLStringArray(value string) []string {
 func splitTOMLPairs(body string) []string {
 	var out []string
 	var cur strings.Builder
-	inQuote, escaped := false, false
+	inDouble, inSingle, escaped := false, false, false
 	for _, r := range body {
 		switch {
 		case escaped:
 			cur.WriteRune(r)
 			escaped = false
-		case r == '\\' && inQuote:
+		case r == '\\' && inDouble:
 			cur.WriteRune(r)
 			escaped = true
-		case r == '"':
-			inQuote = !inQuote
+		case r == '"' && !inSingle:
+			inDouble = !inDouble
 			cur.WriteRune(r)
-		case r == ',' && !inQuote:
+		case r == '\'' && !inDouble:
+			inSingle = !inSingle
+			cur.WriteRune(r)
+		case r == ',' && !inDouble && !inSingle:
 			if s := strings.TrimSpace(cur.String()); s != "" {
 				out = append(out, s)
 			}
@@ -1228,7 +1242,7 @@ func tomlServerEntries(spec entrySpec, content string) []HostServerEntry {
 		if strings.HasPrefix(trimmed, prefix) && strings.HasSuffix(trimmed, "]") {
 			flush()
 			name := strings.TrimSuffix(strings.TrimPrefix(trimmed, prefix), "]")
-			if name == litespmServerName || name == legacyServerName {
+			if name == "" || tomlHasUnquotedDot(name) || name == litespmServerName || name == legacyServerName {
 				continue
 			}
 			current = &HostServerEntry{Name: name, Transport: "stdio"}
@@ -1259,14 +1273,14 @@ func tomlServerEntries(spec entrySpec, content string) []HostServerEntry {
 		}
 		switch key {
 		case "command":
-			if unquoted, err := strconv.Unquote(value); err == nil {
+			if unquoted, err := unquoteTOMLString(value); err == nil {
 				current.Command = unquoted
 			}
 		case urlKey:
 			if urlKey == "" {
 				break
 			}
-			if unquoted, err := strconv.Unquote(value); err == nil && strings.TrimSpace(unquoted) != "" {
+			if unquoted, err := unquoteTOMLString(value); err == nil && strings.TrimSpace(unquoted) != "" {
 				if current.Endpoint == "" {
 					// Default first: a discriminator line may appear before or
 					// after the url line, and the later `type` case overrides.
@@ -1278,7 +1292,7 @@ func tomlServerEntries(spec entrySpec, content string) []HostServerEntry {
 			if typeKey == "" {
 				break
 			}
-			if unquoted, err := strconv.Unquote(value); err == nil && strings.TrimSpace(unquoted) != "" {
+			if unquoted, err := unquoteTOMLString(value); err == nil && strings.TrimSpace(unquoted) != "" {
 				current.Transport = unquoted
 			}
 		case "args":
@@ -1299,8 +1313,8 @@ func tomlServerEntries(spec entrySpec, content string) []HostServerEntry {
 				if !ok {
 					continue
 				}
-				key, err1 := strconv.Unquote(strings.TrimSpace(k))
-				val, err2 := strconv.Unquote(strings.TrimSpace(v))
+				key, err1 := unquoteTOMLString(strings.TrimSpace(k))
+				val, err2 := unquoteTOMLString(strings.TrimSpace(v))
 				if err1 == nil && err2 == nil {
 					current.Env[key] = val
 				}
@@ -1354,13 +1368,20 @@ func ListServerEntries(ctx context.Context, hostID string, scope domain.InstallS
 
 	if spec.Format == FormatTOML {
 		var names []string
+		seen := make(map[string]bool)
 		prefix := "[" + strings.Join(spec.KeyPath, ".") + "."
 		for _, line := range strings.Split(string(data), "\n") {
-			trimmed := stripTOMLComment(line)
-			if strings.HasPrefix(trimmed, prefix) && strings.HasSuffix(trimmed, "]") {
-				names = append(names, strings.TrimSuffix(strings.TrimPrefix(trimmed, prefix), "]"))
+			header := tomlHeaderOf(line)
+			if strings.HasPrefix(header, prefix) && strings.HasSuffix(header, "]") {
+				name := strings.TrimSuffix(strings.TrimPrefix(header, prefix), "]")
+				if name == "" || tomlHasUnquotedDot(name) || name == litespmServerName || name == legacyServerName || seen[name] {
+					continue
+				}
+				seen[name] = true
+				names = append(names, name)
 			}
 		}
+		sort.Strings(names)
 		return names, nil
 	}
 	root, perr := parseConfigJSON(BridgeTarget{TolerateComments: true}, data)

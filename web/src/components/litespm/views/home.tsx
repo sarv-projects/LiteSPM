@@ -181,7 +181,7 @@ const TOP_AGENTS: Array<{ name: string; id: string; tag: string }> = [
   { name: "Zed", id: "zed", tag: "IDE" },
   { name: "Cline", id: "cline", tag: "Extension" },
   { name: "OpenCode", id: "opencode", tag: "CLI" },
-  { name: "Roo Code", id: "roo-code", tag: "Extension" },
+  { name: "Roo Code", id: "roo", tag: "Extension" },
   { name: "Kilo Code", id: "kilo-code", tag: "Extension" },
   { name: "Amp", id: "amp", tag: "CLI" },
   { name: "Grok Build", id: "grok-build", tag: "CLI" },
@@ -189,9 +189,10 @@ const TOP_AGENTS: Array<{ name: string; id: string; tag: string }> = [
   { name: "Devin", id: "devin", tag: "Agent" },
 ];
 
-const PUBLISHED_50_HOSTS = (hostsData as Array<{ id: string; name: string; format?: string }>).slice(0, 50);
-const MARQUEE_ROW_A = PUBLISHED_50_HOSTS.slice(0, 25);
-const MARQUEE_ROW_B = PUBLISHED_50_HOSTS.slice(25, 50);
+const PUBLISHED_HOSTS = hostsData as Array<{ id: string; name: string; format?: string }>;
+const MARQUEE_SPLIT = Math.ceil(PUBLISHED_HOSTS.length / 2);
+const MARQUEE_ROW_A = PUBLISHED_HOSTS.slice(0, MARQUEE_SPLIT);
+const MARQUEE_ROW_B = PUBLISHED_HOSTS.slice(MARQUEE_SPLIT);
 
 /** Inward-pinching bracket micro-interaction inspired by architectural CLI docs. */
 function BracketLabel({ children }: { children: React.ReactNode }) {
@@ -449,10 +450,8 @@ export function HomeView() {
               <span className="relative flex h-1.5 w-1.5" aria-hidden="true">
                 <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-brand" />
               </span>
-              {cliVersion ? `${formatVersion(cliVersion)} on npm` : "v0.6.0 on npm"} ·{" "}
-              {(!cliVersion || cliVersion === "0.6.0")
-                ? `50 MCP hosts (${stats?.hosts ?? facts.hosts} on main)`
-                : `${stats?.hosts ?? facts.hosts} AI agents`}
+              {cliVersion ? `${formatVersion(cliVersion)} on npm` : `v${facts.npmVersion.replace(/^v/, "")} on npm`} ·{" "}
+              {`${stats?.hosts ?? facts.hosts} MCP hosts`}
             </p>
 
             <h1 className="mt-5 text-[clamp(2.25rem,4.9vw,3.85rem)] font-semibold leading-[1.03] tracking-[-0.04em] text-foreground">
@@ -461,8 +460,8 @@ export function HomeView() {
             </h1>
 
             <p className="mt-4 max-w-[56ch] text-[15px] leading-relaxed text-muted-foreground sm:text-[16px]">
-              MCP servers, skills, and supported plugins ({counts ? `${formatFull(counts.all)} indexed` : "68,933 indexed"},{" "}
-              {stats ? `${formatFull(stats.installable)}` : "55,113"} installable) across 50 published hosts ({stats?.hosts ?? facts.hosts} on main).{" "}
+              MCP servers, skills, and supported plugins ({counts ? `${formatFull(counts.all)} indexed` : `${formatFull(facts.listings)} indexed`},{" "}
+              {stats ? `${formatFull(stats.installable)}` : "55,113"} installable) across {stats?.hosts ?? facts.hosts} MCP hosts.{" "}
               <strong className="font-medium text-foreground">Preview changes before applying. Restore when the backup still matches.</strong>
             </p>
 
@@ -622,7 +621,7 @@ export function HomeView() {
               <p className="mt-2 text-[12px] text-muted-foreground">
                 {installMode === "npm"
                   ? "Requires Node 18+ (tested on Node 22.22.2+). Or switch to macOS / Linux or Windows for a native binary — no Node required."
-                  : "Recommended standalone native binary — no Node required. Supports 50 published MCP hosts."}
+                  : `Recommended standalone native binary — no Node required. Supports ${stats?.hosts ?? facts.hosts} MCP hosts.`}
               </p>
             </div>
 
@@ -647,10 +646,10 @@ export function HomeView() {
               >
                 <dt className="order-2 mt-0.5 text-[11.5px] font-medium text-muted-foreground">
                   MCP hosts
-                  <span className="block text-[10px] text-muted-foreground/85">Published ({stats?.hosts ?? facts.hosts} on main)</span>
+                  <span className="block text-[10px] text-muted-foreground/85">{facts.skillTargets} skill targets</span>
                 </dt>
                 <dd className="order-1 font-mono text-[clamp(1.5rem,3vw,2rem)] font-semibold tracking-tight text-foreground">
-                  50
+                  {stats?.hosts ?? facts.hosts}
                 </dd>
               </NavLink>
               <NavLink
@@ -739,7 +738,7 @@ export function HomeView() {
                   framed
                   activeHost={heroHost}
                   hostsCount={stats?.hosts ?? facts.hosts}
-                  hostsLabel={`50 published hosts (${stats?.hosts ?? facts.hosts} on main)`}
+                  hostsLabel={`${stats?.hosts ?? facts.hosts} MCP hosts`}
                 />
               </div>
             </div>
@@ -1195,29 +1194,44 @@ export function HomeView() {
             </div>
           )}
 
-          {exploreTab === "goals" && stats && stats.goalCounts.length > 0 && (
-            <div>
-              <p className="text-[12px] text-muted-foreground">The editorial taxonomy groups listings by what you are building. Pick a goal to filter the marketplace.</p>
-              <div className="mt-4 flex flex-wrap gap-2">
-                {stats.goalCounts
-                  .filter(([goal]) => GOAL_LABELS[goal])
-                  .sort(([a], [b]) => Number(a === "other") - Number(b === "other"))
-                  .slice(0, 11)
-                  .map(([goal, count]) => (
-                    <button
-                      key={goal}
-                      type="button"
-                      onClick={() => navigate(exploreHash({ goal, sort: "rank" }))}
-                      className="group inline-flex items-center gap-2 rounded-full border border-border/70 bg-card px-4 py-2 text-[13px] font-medium text-foreground/90 transition-all hover:border-brand/40 hover:bg-brand-soft hover:text-brand"
-                    >
-                      {GOAL_LABELS[goal]}
-                      <span className="rounded-full bg-muted/60 px-1.5 py-px font-mono text-[10.5px] text-muted-foreground group-hover:bg-brand/10 group-hover:text-brand/80">
-                        {formatFull(count)}
-                      </span>
-                    </button>
-                  ))}
+          {exploreTab === "goals" && (
+            stats && stats.goalCounts.length > 0 ? (
+              <div>
+                <p className="text-[12px] text-muted-foreground">The editorial taxonomy groups listings by what you are building. Pick a goal to filter the marketplace.</p>
+                <div className="mt-4 flex flex-wrap gap-2">
+                  {stats.goalCounts
+                    .filter(([goal]) => GOAL_LABELS[goal])
+                    .sort(([a], [b]) => Number(a === "other") - Number(b === "other"))
+                    .slice(0, 11)
+                    .map(([goal, count]) => (
+                      <button
+                        key={goal}
+                        type="button"
+                        onClick={() => navigate(exploreHash({ goal, sort: "rank" }))}
+                        className="group inline-flex items-center gap-2 rounded-full border border-border/70 bg-card px-4 py-2 text-[13px] font-medium text-foreground/90 transition-all hover:border-brand/40 hover:bg-brand-soft hover:text-brand"
+                      >
+                        {GOAL_LABELS[goal]}
+                        <span className="rounded-full bg-muted/60 px-1.5 py-px font-mono text-[10.5px] text-muted-foreground group-hover:bg-brand/10 group-hover:text-brand/80">
+                          {formatFull(count)}
+                        </span>
+                      </button>
+                    ))}
+                </div>
               </div>
-            </div>
+            ) : statsError ? (
+              <div className="flex items-center justify-between rounded-xl border border-border/70 bg-card p-5 text-[13px] text-muted-foreground">
+                <span>Could not load catalog goals.</span>
+                <button type="button" onClick={loadHomeData} className="font-medium text-brand hover:underline">
+                  Retry
+                </button>
+              </div>
+            ) : (
+              <div className="flex flex-wrap gap-2">
+                {Array.from({ length: 8 }).map((_, i) => (
+                  <div key={i} className="h-9 w-36 animate-pulse rounded-full border border-border/50 bg-muted/30" />
+                ))}
+              </div>
+            )
           )}
 
           {exploreTab === "bundles" && (
@@ -1375,7 +1389,7 @@ export function HomeView() {
                       dirs: "Discovery only",
                     },
                     {
-                      feature: "Works across 50+ AI agents automatically",
+                      feature: `Works across ${facts.hosts} AI agents automatically`,
                       litespm: "check",
                       manual: "none",
                       npx: "Skills only",
@@ -1458,7 +1472,7 @@ export function HomeView() {
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
               <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-brand">
-                / One command, 50 published hosts
+                / One command, {stats?.hosts ?? facts.hosts} MCP hosts
               </p>
               <h2 id="agents-strip-title" className="mt-1.5 text-[clamp(1.6rem,3vw,2.15rem)] font-semibold tracking-tight">
                 Works with the AI agents you already use.
@@ -1540,10 +1554,11 @@ export function HomeView() {
             </div>
           </div>
 
-          {/* Accessible Dual-Row 50-Host Marquee (pauses on hover, focus-within, button, and reduced-motion) */}
+          {/* Accessible Dual-Row Host Marquee (pauses on hover, focus-within, button, and reduced-motion) */}
           <div
+            role="region"
             className={cn("marquee mt-7 space-y-2.5 overflow-hidden py-1", marqueePaused && "marquee-paused")}
-            aria-label="50 published MCP host adapters"
+            aria-label={`${stats?.hosts ?? facts.hosts} published MCP host adapters`}
           >
             <div className="marquee-track gap-2.5">
               {[...MARQUEE_ROW_A, ...MARQUEE_ROW_A].map((host, idx) => (
@@ -1602,7 +1617,7 @@ export function HomeView() {
               Give every AI agent superpowers.
             </h2>
             <p className="mt-1.5 max-w-[56ch] text-[13.5px] text-muted-foreground">
-              Install the CLI once, pick from {counts ? formatFull(counts.all) : "68,933"} indexed listings ({stats ? formatFull(stats.installable) : "55,113"} installable) across 50 published MCP hosts ({stats?.hosts ?? facts.hosts} on main), and restore from a saved backup unless later edits block it.
+              Install the CLI once, pick from {counts ? formatFull(counts.all) : formatFull(facts.listings)} indexed listings ({stats ? formatFull(stats.installable) : "55,113"} installable) across {stats?.hosts ?? facts.hosts} MCP hosts, and restore from a saved backup unless later edits block it.
             </p>
           </div>
           <div className="flex flex-col gap-3">

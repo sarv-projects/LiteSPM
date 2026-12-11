@@ -119,7 +119,7 @@ export async function openAiCompatibleChat(
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   if (credential.apiKey) headers.Authorization = `Bearer ${credential.apiKey}`;
   // OpenRouter wants these for attribution; every other provider ignores them.
-  headers["HTTP-Referer"] = "https://litespm.local";
+  headers["HTTP-Referer"] = process.env.NEXT_PUBLIC_SITE_ORIGIN ?? "https://litespm.dev";
   headers["X-Title"] = "LiteSPM";
 
   let response: Response;
@@ -255,7 +255,7 @@ export async function zaiChat(
     const completion = await Promise.race([
       zai.chat.completions.create({
         messages: [
-          { role: "assistant" as const, content: request.system },
+          { role: "system" as const, content: request.system },
           ...request.messages,
         ],
         thinking: { type: "disabled" as const },
@@ -296,14 +296,17 @@ async function consumeSse(
   provider: string,
   options: StreamAdapterOptions,
   extractText: (payload: unknown) => string | undefined,
+  requestController?: AbortController,
 ): Promise<string> {
   const body = response.body;
   if (!body) throw new LlmAdapterError("bad_request", `${provider} returned no stream body`);
 
   const reader = body.getReader();
   const decoder = new TextDecoder();
-  const controller = new AbortController();
-  const onAbort = () => controller.abort();
+  const onAbort = () => {
+    requestController?.abort();
+    void reader.cancel().catch(() => {});
+  };
   options.signal?.addEventListener("abort", onAbort, { once: true });
 
   let buffer = "";
@@ -315,7 +318,8 @@ async function consumeSse(
     let timer: ReturnType<typeof setTimeout> | undefined;
     const timeout = new Promise<never>((_, reject) => {
       timer = setTimeout(() => {
-        controller.abort();
+        requestController?.abort();
+        void reader.cancel().catch(() => {});
         reject(
           new LlmAdapterError(
             "network",
@@ -403,7 +407,7 @@ function openAiHeaders(credential: { apiKey?: string }): Record<string, string> 
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   if (credential.apiKey) headers.Authorization = `Bearer ${credential.apiKey}`;
   // OpenRouter wants these for attribution; every other provider ignores them.
-  headers["HTTP-Referer"] = "https://litespm.local";
+  headers["HTTP-Referer"] = process.env.NEXT_PUBLIC_SITE_ORIGIN ?? "https://litespm.dev";
   headers["X-Title"] = "LiteSPM";
   return headers;
 }
@@ -415,6 +419,12 @@ export async function openAiCompatibleChatStream(
   options: StreamAdapterOptions,
 ): Promise<string> {
   const url = `${credential.baseUrl.replace(/\/+$/, "")}/chat/completions`;
+  const requestController = new AbortController();
+  const onExternalAbort = () => requestController.abort();
+  if (options.signal) {
+    if (options.signal.aborted) requestController.abort();
+    else options.signal.addEventListener("abort", onExternalAbort, { once: true });
+  }
 
   let response: Response;
   try {
@@ -433,11 +443,12 @@ export async function openAiCompatibleChatStream(
           max_tokens: request.maxTokens ?? 1024,
           stream: true,
         }),
-        signal: options.signal,
+        signal: requestController.signal,
       },
       options.ttftTimeoutMs,
     );
   } catch (error) {
+    options.signal?.removeEventListener("abort", onExternalAbort);
     if (options.signal?.aborted) throw new LlmAdapterError("aborted", "aborted by client");
     const reason =
       error instanceof Error && error.name === "AbortError"
@@ -446,12 +457,25 @@ export async function openAiCompatibleChatStream(
     throw new LlmAdapterError("network", `${credential.provider} ${reason}`);
   }
 
-  if (!response.ok) throw toAdapterError(response, await readErrorBody(response));
+  if (!response.ok) {
+    options.signal?.removeEventListener("abort", onExternalAbort);
+    throw toAdapterError(response, await readErrorBody(response));
+  }
 
-  return consumeSse(response, credential.provider, options, (payload) => {
-    const json = payload as { choices?: Array<{ delta?: { content?: string } }> };
-    return json.choices?.[0]?.delta?.content ?? undefined;
-  });
+  try {
+    return await consumeSse(
+      response,
+      credential.provider,
+      options,
+      (payload) => {
+        const json = payload as { choices?: Array<{ delta?: { content?: string } }> };
+        return json.choices?.[0]?.delta?.content ?? undefined;
+      },
+      requestController,
+    );
+  } finally {
+    options.signal?.removeEventListener("abort", onExternalAbort);
+  }
 }
 
 /** Streamed POST {baseUrl}/models/{model}:streamGenerateContent?alt=sse. */
@@ -464,6 +488,12 @@ export async function geminiChatStream(
     throw new LlmAdapterError("auth", "gemini credential has no API key");
   }
   const url = `${credential.baseUrl.replace(/\/+$/, "")}/models/${credential.model}:streamGenerateContent?alt=sse`;
+  const requestController = new AbortController();
+  const onExternalAbort = () => requestController.abort();
+  if (options.signal) {
+    if (options.signal.aborted) requestController.abort();
+    else options.signal.addEventListener("abort", onExternalAbort, { once: true });
+  }
 
   let response: Response;
   try {
@@ -486,11 +516,12 @@ export async function geminiChatStream(
             maxOutputTokens: request.maxTokens ?? 1024,
           },
         }),
-        signal: options.signal,
+        signal: requestController.signal,
       },
       options.ttftTimeoutMs,
     );
   } catch (error) {
+    options.signal?.removeEventListener("abort", onExternalAbort);
     if (options.signal?.aborted) throw new LlmAdapterError("aborted", "aborted by client");
     const reason =
       error instanceof Error && error.name === "AbortError"
@@ -499,16 +530,29 @@ export async function geminiChatStream(
     throw new LlmAdapterError("network", `gemini ${reason}`);
   }
 
-  if (!response.ok) throw toAdapterError(response, await readErrorBody(response));
+  if (!response.ok) {
+    options.signal?.removeEventListener("abort", onExternalAbort);
+    throw toAdapterError(response, await readErrorBody(response));
+  }
 
-  return consumeSse(response, "gemini", options, (payload) => {
-    const json = payload as {
-      candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-    };
-    const parts = json.candidates?.[0]?.content?.parts;
-    if (!parts?.length) return undefined;
-    return parts.map((p) => p.text ?? "").join("") || undefined;
-  });
+  try {
+    return await consumeSse(
+      response,
+      "gemini",
+      options,
+      (payload) => {
+        const json = payload as {
+          candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+        };
+        const parts = json.candidates?.[0]?.content?.parts;
+        if (!parts?.length) return undefined;
+        return parts.map((p) => p.text ?? "").join("") || undefined;
+      },
+      requestController,
+    );
+  } finally {
+    options.signal?.removeEventListener("abort", onExternalAbort);
+  }
 }
 
 
@@ -527,7 +571,7 @@ export async function openAiCompatibleChatWithTools(
   const url = `${credential.baseUrl.replace(/\/+$/, "")}/chat/completions`;
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   if (credential.apiKey) headers.Authorization = `Bearer ${credential.apiKey}`;
-  headers["HTTP-Referer"] = "https://litespm.local";
+  headers["HTTP-Referer"] = process.env.NEXT_PUBLIC_SITE_ORIGIN ?? "https://litespm.dev";
   headers["X-Title"] = "LiteSPM";
 
   let response: Response;

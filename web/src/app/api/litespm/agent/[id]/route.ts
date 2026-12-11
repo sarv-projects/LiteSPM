@@ -20,7 +20,14 @@ export async function GET(_request: NextRequest, ctx: { params: Promise<{ id: st
     if (!detail) {
       return NextResponse.json({ found: false }, { status: 404 });
     }
-    return NextResponse.json({ found: true, detail });
+    return NextResponse.json(
+      { found: true, detail },
+      {
+        headers: {
+          "Cache-Control": "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400",
+        },
+      },
+    );
   } catch (error) {
     console.error("litespm agent detail failed", error);
     return NextResponse.json({ error: "Failed to build the agent detail" }, { status: 500 });

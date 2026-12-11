@@ -53,8 +53,8 @@ func TestLoadCurrentConfigReadsProjectTOML(t *testing.T) {
 	if cfg.Daemon.LogLevel != "project-debug" {
 		t.Errorf("project log_level not applied: got %q", cfg.Daemon.LogLevel)
 	}
-	if cfg.Policy.DefaultLevel != "always_ask" {
-		t.Errorf("project policy level not applied: got %q", cfg.Policy.DefaultLevel)
+	if cfg.Policy.DefaultLevel != "ask_once" {
+		t.Errorf("untrusted project config must not override policy.default_level: got %q", cfg.Policy.DefaultLevel)
 	}
 	if cfg.Policy.EnforceSignatures != true {
 		t.Error("unset project enforce_signatures must keep the compiled default true")

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"sort"
 	"strings"
 	"time"
 
@@ -142,7 +143,12 @@ func (a *ClaudeMarketplaceAdapter) Ingest(ctx context.Context, snapshotID string
 				Name: name,
 			})
 		}
+		lspKeys := make([]string, 0, len(p.LSPServers))
 		for srv := range p.LSPServers {
+			lspKeys = append(lspKeys, srv)
+		}
+		sort.Strings(lspKeys)
+		for _, srv := range lspKeys {
 			name := slugifyName(srv)
 			if name == "" {
 				continue

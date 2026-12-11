@@ -329,21 +329,41 @@ func TestRemovalRefusesRatherThanCorruptsUnrepairableJSON(t *testing.T) {
 		t.Fatal(err)
 	}
 	path := filepath.Join(dir, "opencode.json")
-	original := "{\n  // mine\n  \"mcp\": {\"mine\":{\"command\":\"npx\"},\n  // bridge\n  \"litespm\":{\"command\":\"/bin/litespm\"}}\n}"
-	if err := os.WriteFile(path, []byte(original), 0o600); err != nil {
+	commented := "{\n  // mine\n  \"mcp\": {\"mine\":{\"command\":\"npx\"},\n  // bridge\n  \"litespm\":{\"command\":\"/bin/litespm\"}}\n}"
+	if err := os.WriteFile(path, []byte(commented), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	adapter := &OpenCodeAdapter{}
 	result, err := RemoveSetup(context.Background(), adapter, t.TempDir())
-	if err == nil && result.Removed {
-		t.Fatalf("removal claimed success on an unrepairable document: %+v", result)
+	if err != nil || !result.Removed {
+		t.Fatalf("comment-aware removal should cleanly remove litespm: result=%+v err=%v", result, err)
 	}
 	after, readErr := os.ReadFile(path)
 	if readErr != nil {
 		t.Fatal(readErr)
 	}
-	if string(after) != original {
-		t.Errorf("a refused removal must leave the file byte-for-byte:\n%s", after)
+	if strings.Contains(string(after), litespmServerName) || !strings.Contains(string(after), "mine") {
+		t.Errorf("unexpected post-removal content:\n%s", after)
+	}
+	if _, err := parseHostJSON(after); err != nil {
+		t.Errorf("post-removal document must remain valid JSONC: %v\n%s", err, after)
+	}
+
+	// A genuinely corrupted file must still be refused and left untouched.
+	broken := "{\n  \"mcp\": {\"litespm\":{\"command\":\"/bin/litespm\"}, broken\n}"
+	if err := os.WriteFile(path, []byte(broken), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	result, err = RemoveSetup(context.Background(), adapter, t.TempDir())
+	if err == nil && result.Removed {
+		t.Fatalf("removal claimed success on an unrepairable document: %+v", result)
+	}
+	afterBroken, readErr := os.ReadFile(path)
+	if readErr != nil {
+		t.Fatal(readErr)
+	}
+	if string(afterBroken) != broken {
+		t.Errorf("a refused removal must leave the file byte-for-byte:\n%s", afterBroken)
 	}
 }
 

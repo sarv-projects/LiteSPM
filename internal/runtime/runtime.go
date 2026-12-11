@@ -96,6 +96,20 @@ func lookPath(names ...string) string {
 	return ""
 }
 
+func validateNonFlagValue(code, field, val string) error {
+	trimmed := strings.TrimSpace(val)
+	if trimmed == "" {
+		return fmt.Errorf("%s: %s is required", code, field)
+	}
+	if strings.HasPrefix(trimmed, "-") {
+		return fmt.Errorf("%s: %s %q must not start with '-'", code, field, val)
+	}
+	if strings.ContainsRune(trimmed, 0) {
+		return fmt.Errorf("%s: %s contains NUL byte", code, field)
+	}
+	return nil
+}
+
 // NodeAdapter plans npx/npm launches.
 type NodeAdapter struct{}
 
@@ -104,8 +118,8 @@ func (NodeAdapter) Available(_ context.Context) bool {
 	return lookPath("npx", "npm", "node") != ""
 }
 func (NodeAdapter) Plan(_ context.Context, spec Spec) (Launch, error) {
-	if strings.TrimSpace(spec.Command) == "" {
-		return Launch{}, fmt.Errorf("LPSM-RUNTIME-NODE: command is required")
+	if err := validateNonFlagValue("LPSM-RUNTIME-NODE", "command", spec.Command); err != nil {
+		return Launch{}, err
 	}
 	exe := spec.Command
 	if exe == "npx" || exe == "npm" || exe == "node" {
@@ -124,8 +138,8 @@ func (PythonAdapter) Available(_ context.Context) bool {
 	return lookPath("uvx", "uv", "pipx", "python3") != ""
 }
 func (PythonAdapter) Plan(_ context.Context, spec Spec) (Launch, error) {
-	if strings.TrimSpace(spec.Command) == "" {
-		return Launch{}, fmt.Errorf("LPSM-RUNTIME-PYTHON: command is required")
+	if err := validateNonFlagValue("LPSM-RUNTIME-PYTHON", "command", spec.Command); err != nil {
+		return Launch{}, err
 	}
 	exe := spec.Command
 	if exe == "uvx" || exe == "uv" || exe == "pipx" || exe == "python3" {
@@ -144,8 +158,8 @@ type NativeAdapter struct{}
 func (NativeAdapter) Kind() Kind                       { return KindNative }
 func (NativeAdapter) Available(_ context.Context) bool { return true }
 func (NativeAdapter) Plan(_ context.Context, spec Spec) (Launch, error) {
-	if strings.TrimSpace(spec.Command) == "" {
-		return Launch{}, fmt.Errorf("LPSM-RUNTIME-NATIVE: command is required")
+	if err := validateNonFlagValue("LPSM-RUNTIME-NATIVE", "command", spec.Command); err != nil {
+		return Launch{}, err
 	}
 	exe := spec.Command
 	if !strings.Contains(exe, "/") && !strings.Contains(exe, "\\") {
@@ -174,8 +188,8 @@ func (OCIAdapter) Plan(_ context.Context, spec Spec) (Launch, error) {
 // PlanOCI builds a docker run line. allowUnpinned permits tag-only
 // references (used only for discovery previews, never for installs).
 func PlanOCI(spec Spec, allowUnpinned bool) (Launch, error) {
-	if strings.TrimSpace(spec.Image) == "" {
-		return Launch{}, fmt.Errorf("LPSM-RUNTIME-OCI: image is required")
+	if err := validateNonFlagValue("LPSM-RUNTIME-OCI", "image", spec.Image); err != nil {
+		return Launch{}, err
 	}
 	if !strings.Contains(spec.Image, "@sha256:") && !allowUnpinned {
 		return Launch{}, fmt.Errorf("LPSM-RUNTIME-OCI-UNPINNED: %q is not digest-pinned", spec.Image)
@@ -186,6 +200,9 @@ func PlanOCI(spec Spec, allowUnpinned bool) (Launch, error) {
 	}
 	args := []string{"run", "--rm", "-i"}
 	for k, v := range spec.Env {
+		if k == "" || strings.HasPrefix(k, "-") || strings.ContainsAny(k, "=\x00") || strings.ContainsRune(v, 0) {
+			return Launch{}, fmt.Errorf("LPSM-RUNTIME-OCI-ENV: invalid env key %q", k)
+		}
 		args = append(args, "-e", k+"="+v)
 	}
 	args = append(args, spec.Image)

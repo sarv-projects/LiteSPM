@@ -31,7 +31,14 @@ const failures = [];
 
 // Real key material has a distinctive prefix and enough length to avoid
 // matching prose or examples.
-const keyPattern = /\bgsk_[A-Za-z0-9]{20,}\b/;
+const secretPatterns = [
+  { name: "plaintext gsk_ credential", re: /\bgsk_[A-Za-z0-9]{20,}\b/ },
+  { name: "plaintext nvapi- credential", re: /\bnvapi-[A-Za-z0-9_-]{20,}\b/ },
+  { name: "plaintext Google API key (AIza)", re: /\bAIza[0-9A-Za-z_-]{35}\b/ },
+  { name: "plaintext OpenRouter credential (sk-or-v1-)", re: /\bsk-or-v1-[A-Za-z0-9]{20,}\b/ },
+  { name: "plaintext GitHub classic token (ghp_)", re: /\bghp_[A-Za-z0-9]{36}\b/ },
+  { name: "plaintext GitHub fine-grained token (github_pat_)", re: /\bgithub_pat_[A-Za-z0-9_]{22,}\b/ },
+];
 
 for (const rel of files) {
   const abs = path.join(webRoot, rel);
@@ -41,7 +48,9 @@ for (const rel of files) {
   } catch {
     continue;
   }
-  if (keyPattern.test(text)) failures.push(`${rel}: plaintext gsk_ credential`);
+  for (const { name, re } of secretPatterns) {
+    if (re.test(text)) failures.push(`${rel}: ${name}`);
+  }
 }
 
 if (failures.length > 0) {

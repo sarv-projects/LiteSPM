@@ -29,6 +29,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/sarv-projects/litespm/internal/config"
 	"github.com/sarv-projects/litespm/internal/domain"
@@ -148,7 +149,7 @@ func runAudit(args []string) int {
 			"findings":  findings,
 			"counts":    counts,
 			"rules":     scan.Rules,
-			"scannedAt": nil,
+			"scannedAt": time.Now().UTC().Format(time.RFC3339),
 		}
 		enc := json.NewEncoder(os.Stdout)
 		enc.SetIndent("", "  ")
@@ -283,6 +284,7 @@ func cachedListingRows(paths *config.PlatformPaths, releaseID string) ([]scan.Ro
 	}
 
 	var rows []scan.Row
+	latestVersion := make(map[string]string)
 	for _, name := range listingNames {
 		data, err := readVerifiedShard(name)
 		if err != nil {
@@ -292,11 +294,33 @@ func cachedListingRows(paths *config.PlatformPaths, releaseID string) ([]scan.Ro
 		if err := json.Unmarshal(data, &shard); err != nil {
 			return nil, fmt.Errorf("the cached shard %s is not a JSON array of rows: %w", name, err)
 		}
+		var metas []struct {
+			ID                 string `json:"id"`
+			LatestVersion      string `json:"latestVersion"`
+			LatestVersionSnake string `json:"latest_version"`
+			Version            string `json:"version"`
+		}
+		if err := json.Unmarshal(data, &metas); err == nil {
+			for _, m := range metas {
+				if m.ID == "" {
+					continue
+				}
+				switch {
+				case m.LatestVersion != "":
+					latestVersion[m.ID] = m.LatestVersion
+				case m.LatestVersionSnake != "":
+					latestVersion[m.ID] = m.LatestVersionSnake
+				case m.Version != "":
+					latestVersion[m.ID] = m.Version
+				}
+			}
+		}
 		rows = append(rows, shard...)
 	}
 
 	if len(versionNames) > 0 {
 		versionsByListing := make(map[string]*domain.VersionRecord)
+		matchedLatest := make(map[string]bool)
 		for _, name := range versionNames {
 			data, err := readVerifiedShard(name)
 			if err != nil {
@@ -307,7 +331,16 @@ func cachedListingRows(paths *config.PlatformPaths, releaseID string) ([]scan.Ro
 				return nil, fmt.Errorf("the cached shard %s is not a JSON array of versions: %w", name, err)
 			}
 			for _, vr := range shard {
-				if vr != nil && vr.ListingID != "" {
+				if vr == nil || vr.ListingID == "" {
+					continue
+				}
+				want := latestVersion[vr.ListingID]
+				if want != "" && vr.Version == want {
+					versionsByListing[vr.ListingID] = vr
+					matchedLatest[vr.ListingID] = true
+					continue
+				}
+				if !matchedLatest[vr.ListingID] {
 					if _, exists := versionsByListing[vr.ListingID]; !exists {
 						versionsByListing[vr.ListingID] = vr
 					}

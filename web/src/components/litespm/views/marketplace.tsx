@@ -50,10 +50,12 @@ function InstallCommand({ command }: { command: string }) {
       <button
         type="button"
         onClick={() => {
-          copyText(command).then(() => {
-            setCopied(true);
-            window.setTimeout(() => setCopied(false), 1400);
-          });
+          copyText(command)
+            .then(() => {
+              setCopied(true);
+              window.setTimeout(() => setCopied(false), 1400);
+            })
+            .catch(() => {});
         }}
         aria-label="Copy install command"
         className="shrink-0 rounded p-1 text-muted-foreground transition-colors hover:text-brand"

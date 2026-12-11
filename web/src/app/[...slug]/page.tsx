@@ -42,6 +42,26 @@ const KNOWN_SECTIONS = new Set([
   "compare",
 ]);
 
+/** Single-segment sections that must not accept extra trailing path segments. */
+const SINGLE_SEGMENT_SECTIONS = new Set([
+  "marketplace",
+  "explore",
+  "installed",
+  "agents",
+  "publish",
+  "insights",
+  "bundles",
+  "compare",
+]);
+
+function safeDecodeSegment(value: string): string {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
+
 // generateMetadata and the page both need the row; resolve it once per request.
 const packageDetail = cache((key: string) => getPackageDetail(key));
 
@@ -116,6 +136,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
   const section = slug[0];
 
+  if (SINGLE_SEGMENT_SECTIONS.has(section) && slug.length > 1) {
+    return { title: "Page not found · LiteSPM", robots: { index: false } };
+  }
+  if ((section === "agent" || section === "docs") && slug.length > 2) {
+    return { title: "Page not found · LiteSPM", robots: { index: false } };
+  }
+
   if (section === "package" && slug.length > 1) {
     const key = slug.slice(1).join("/");
     try {
@@ -157,6 +184,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
         `Search ${listings} MCP servers, agent skills and plugins, then copy the exact litespm install command. One catalog, ${facts.hosts} agent hosts.`,
         "/marketplace",
       );
+    case "installed":
+      return pageMeta(
+        "Installed Capabilities · LiteSPM",
+        "Inspect and manage MCP servers, skills, and plugins installed across your local AI agent hosts.",
+        "/marketplace",
+      );
     case "agents":
       return pageMeta(
         "Supported Agent Hosts · LiteSPM",
@@ -164,8 +197,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
         "/agents",
       );
     case "agent":
-      if (slug.length > 1) {
-        const hostId = slug[1]!;
+      if (slug.length === 2) {
+        const hostId = safeDecodeSegment(slug[1]!);
         const host = HOSTS.find((h) => h.id === hostId || h.id.toLowerCase() === hostId.toLowerCase());
         if (!host) {
           return { title: "Agent not found · LiteSPM", robots: { index: false } };
@@ -224,11 +257,13 @@ export default async function CatchAllPage({ params, searchParams }: Props) {
 
   // Unknown paths are a real 404 (status + not-found.tsx), not a 200 home page.
   if (section && !KNOWN_SECTIONS.has(section)) notFound();
+  if (section && SINGLE_SEGMENT_SECTIONS.has(section) && (slug?.length ?? 0) > 1) notFound();
+  if ((section === "agent" || section === "docs") && (slug?.length ?? 0) > 2) notFound();
   if ((section === "package" || section === "agent") && (slug?.length ?? 0) < 2) notFound();
 
   // Validate agent hosts against the canonical HOSTS registry
   if (section === "agent" && slug && slug.length > 1) {
-    const hostId = slug[1]!;
+    const hostId = safeDecodeSegment(slug[1]!);
     const hostExists = HOSTS.some((h) => h.id === hostId || h.id.toLowerCase() === hostId.toLowerCase());
     if (!hostExists) notFound();
   }

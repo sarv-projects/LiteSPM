@@ -187,7 +187,7 @@ function mcpLocalSnippet(
       break;
   }
 
-  if (envVars.length > 0 && (host.shape === "stdio-typed" || host.shape === "")) {
+  if (envVars.length > 0 && (host.shape === "stdio-typed" || host.shape === "object" || host.shape === "")) {
     (entry as Record<string, unknown>).env = envVars.reduce(
       (acc, env) => ({ ...acc, [env.name]: `<YOUR_${env.name}>` }),
       {},

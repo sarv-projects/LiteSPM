@@ -119,11 +119,19 @@ func (t *InstallTxn) Rollback() error {
 		}
 	}
 	t.undos = nil
-	if len(errs) == 0 && t.journal != nil {
-		// Every compensation succeeded, so the files are back at their
-		// pre-write state. Mark the journal so startup does not attempt a
-		// second restore and report a false failure.
-		_ = t.journal.Abort(t.ctx)
+	if t.journal != nil {
+		if len(errs) == 0 {
+			// Every compensation succeeded, so the files are back at their
+			// pre-write state. Mark the journal so startup does not attempt a
+			// second restore and report a false failure.
+			if abortErr := t.journal.Abort(t.ctx); abortErr != nil {
+				errs = append(errs, fmt.Errorf("mark journal rolled_back: %w", abortErr))
+			}
+		} else {
+			if failErr := t.journal.Fail(t.ctx); failErr != nil {
+				errs = append(errs, fmt.Errorf("mark journal failed: %w", failErr))
+			}
+		}
 	}
 	return errors.Join(errs...)
 }

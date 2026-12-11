@@ -163,6 +163,12 @@ func (c *StdioClient) closePending(err error) {
 }
 
 func (c *StdioClient) sendRequest(ctx context.Context, req JSONRPCRequest) (*JSONRPCResponse, error) {
+	select {
+	case <-c.done:
+		return nil, fmt.Errorf("stdio client closed")
+	default:
+	}
+
 	data, err := json.Marshal(req)
 	if err != nil {
 		return nil, err
@@ -173,11 +179,22 @@ func (c *StdioClient) sendRequest(ctx context.Context, req JSONRPCRequest) (*JSO
 	respChan := make(chan *JSONRPCResponse, 1)
 
 	c.pendMu.Lock()
-	c.pending[idStr] = respChan
+	select {
+	case <-c.done:
+		c.pendMu.Unlock()
+		return nil, fmt.Errorf("stdio client closed")
+	default:
+		c.pending[idStr] = respChan
+	}
 	c.pendMu.Unlock()
 
 	c.writeMu.Lock()
 	_, err = c.writer.Write(data)
+	if err == nil {
+		if flusher, ok := c.writer.(interface{ Flush() error }); ok {
+			err = flusher.Flush()
+		}
+	}
 	c.writeMu.Unlock()
 	if err != nil {
 		c.pendMu.Lock()
@@ -193,6 +210,9 @@ func (c *StdioClient) sendRequest(ctx context.Context, req JSONRPCRequest) (*JSO
 		c.pendMu.Unlock()
 		return nil, ctx.Err()
 	case <-c.done:
+		c.pendMu.Lock()
+		delete(c.pending, idStr)
+		c.pendMu.Unlock()
 		return nil, fmt.Errorf("stdio client closed")
 	case resp, ok := <-respChan:
 		if !ok {
@@ -265,6 +285,7 @@ func (c *StdioClient) SubscribeToListChanges(ctx context.Context, ch chan<- List
 func (c *StdioClient) CloseSession() error {
 	c.closeMu.Do(func() {
 		close(c.done)
+		c.closePending(fmt.Errorf("stdio client closed"))
 	})
 	return nil
 }

@@ -4,6 +4,15 @@ import type { Listing } from "./types";
 import { readLocalOrAssetJson } from "./assets";
 import { GOAL_LABELS } from "./taxonomy";
 import { resolveHostId } from "./identity";
+import siteFacts from "../../lib/litespm/site-facts.json";
+
+async function getUniqueListingsCount(): Promise<number> {
+  const preCounts = await readPrecomputedJson<{ uniqueListings?: number }>("counts.json");
+  if (preCounts && typeof preCounts.uniqueListings === "number") {
+    return preCounts.uniqueListings;
+  }
+  return siteFacts.listings;
+}
 
 interface D1PreparedStatement {
   bind: (...values: unknown[]) => D1PreparedStatement;
@@ -196,9 +205,10 @@ function editDistanceAtMost1(a: string, b: string): boolean {
 function buildWhere(
   query: CatalogQuery,
   alias = "c",
-): { sql: string; params: unknown[]; ftsQuery: string | null; ftsFallbackQuery: string | null; singleRawToken: string | null } {
+): { sql: string; params: unknown[]; ftsQuery: string | null; ftsFallbackQuery: string | null; singleRawToken: string | null; impossible: boolean } {
   const clauses: string[] = [];
   const params: unknown[] = [];
+  let impossible = false;
 
   if (query.kind && query.kind !== "all") {
     clauses.push(`${alias}."kind" = ?`);
@@ -232,9 +242,13 @@ function buildWhere(
     clauses.push(`${alias}."installable" = 1`);
   }
   if (query.host) {
-    const hostId = resolveHostId(query.host) ?? query.host.trim().toLowerCase();
-    clauses.push(`${alias}."hostsCsv" LIKE ?`);
-    params.push(`%,${hostId},%`);
+    const hostId = resolveHostId(query.host);
+    if (!hostId) {
+      impossible = true;
+    } else {
+      clauses.push(`${alias}."hostsCsv" LIKE ? ESCAPE '\\'`);
+      params.push(`%,${escapeLike(hostId)},%`);
+    }
   }
 
   let ftsQuery: string | null = null;
@@ -259,6 +273,7 @@ function buildWhere(
     ftsQuery,
     ftsFallbackQuery,
     singleRawToken,
+    impossible,
   };
 }
 
@@ -441,7 +456,7 @@ async function fallbackBundleSearch(query: CatalogQuery): Promise<CatalogListRes
         args: null,
         installHint: `litespm install ${item.id}`,
         repoUrl: null,
-        sourceType: "catalog",
+        sourceType: "website",
       });
     }
   }
@@ -464,23 +479,41 @@ async function fallbackBundleSearch(query: CatalogQuery): Promise<CatalogListRes
   const pageCount = Math.max(1, Math.ceil(total / pageSize));
   const page = Math.min(pageCount, Math.max(1, query.page ?? 1));
   const offset = (page - 1) * pageSize;
-  const facets = (await readPrecomputedJson<CatalogFacets>("facets.json")) ?? EMPTY_FACETS;
+  const [facets, uniqueListings] = await Promise.all([
+    readPrecomputedJson<CatalogFacets>("facets.json"),
+    getUniqueListingsCount(),
+  ]);
 
   return {
     total,
-    uniqueListings: 68933,
+    uniqueListings,
     page,
     pageSize,
     pageCount,
     items: query.facets === "only" ? [] : items.slice(offset, offset + pageSize),
-    facets,
+    facets: facets ?? EMPTY_FACETS,
   };
 }
 
 async function executeD1Search(db: D1Binding, cKey: string, query: CatalogQuery): Promise<CatalogListResponse> {
 
   const pageSize = Math.max(1, Math.min(100, query.pageSize ?? 24));
-  const { sql: whereSql, params, ftsQuery, ftsFallbackQuery, singleRawToken } = buildWhere(query, "c");
+  const { sql: whereSql, params, ftsQuery, ftsFallbackQuery, singleRawToken, impossible } = buildWhere(query, "c");
+  const uniqueListings = await getUniqueListingsCount();
+
+  if (impossible) {
+    const out: CatalogListResponse = {
+      total: 0,
+      uniqueListings,
+      page: 1,
+      pageSize,
+      pageCount: 1,
+      items: [],
+      facets: EMPTY_FACETS,
+    };
+    setCachedD1(cKey, out);
+    return out;
+  }
 
   const makeFromWhere = (activeFts: string | null) => ({
     activeFts,
@@ -522,11 +555,11 @@ async function executeD1Search(db: D1Binding, cKey: string, query: CatalogQuery)
   }
 
   if (total === 0 && singleRawToken) {
-    const prefixPat = `${singleRawToken.slice(0, 2)}%`;
-    const suffixPat = `%${singleRawToken.slice(-3)}`;
+    const prefixPat = `${escapeLike(singleRawToken.slice(0, 2))}%`;
+    const suffixPat = `%${escapeLike(singleRawToken.slice(-3))}`;
     const typoWhere = whereSql
-      ? `${whereSql} AND (lower(c."name") LIKE ? OR lower(c."slug") LIKE ? OR lower(c."name") LIKE ? OR lower(c."slug") LIKE ?)`
-      : `WHERE (lower(c."name") LIKE ? OR lower(c."slug") LIKE ? OR lower(c."name") LIKE ? OR lower(c."slug") LIKE ?)`;
+      ? `${whereSql} AND (lower(c."name") LIKE ? ESCAPE '\\' OR lower(c."slug") LIKE ? ESCAPE '\\' OR lower(c."name") LIKE ? ESCAPE '\\' OR lower(c."slug") LIKE ? ESCAPE '\\')`
+      : `WHERE (lower(c."name") LIKE ? ESCAPE '\\' OR lower(c."slug") LIKE ? ESCAPE '\\' OR lower(c."name") LIKE ? ESCAPE '\\' OR lower(c."slug") LIKE ? ESCAPE '\\')`;
     const candidates = await db
       .prepare(`SELECT c."name", c."slug", c."hitJson" FROM "CatalogListing" c ${typoWhere} ORDER BY c."installable" DESC, c."rankScore" DESC LIMIT 120`)
       .bind(...params, prefixPat, prefixPat, suffixPat, suffixPat)
@@ -544,7 +577,7 @@ async function executeD1Search(db: D1Binding, cKey: string, query: CatalogQuery)
       const offset = (page - 1) * pageSize;
       return {
         total: typoTotal,
-        uniqueListings: 68933,
+        uniqueListings,
         page,
         pageSize,
         pageCount,
@@ -563,58 +596,54 @@ async function executeD1Search(db: D1Binding, cKey: string, query: CatalogQuery)
       const pre = await readPrecomputedJson<CatalogFacets>("facets.json");
       if (pre) facets = pre;
     } else {
-      // Single bounded sample query (<= 1,000 rows) instead of 7 full GROUP BY scans
-      // to stay well within Cloudflare D1 free-tier daily row-read limits.
-      const sampleRes = await db
-        .prepare(
-          `SELECT c."dk" AS dk, c."kind" AS kind, c."goal" AS goal, c."category" AS category, c."source" AS source, c."publisherName" AS publisherName, c."installability" AS installability, c."transport" AS transport ${fromSql} ${fullWhere} LIMIT 1000`,
-        )
-        .bind(...fullParams)
-        .all<{
-          dk: string;
-          kind: string;
-          goal: string;
-          category: string;
-          source: string;
-          publisherName: string;
-          installability: string;
-          transport: string;
-        }>();
-      const seenDk = new Set<string>();
-      const kinds = new Map<string, number>();
-      const goals = new Map<string, number>();
-      const categories = new Map<string, number>();
-      const sources = new Map<string, number>();
-      const publishers = new Map<string, number>();
-      const installability = new Map<string, number>();
-      const transports = new Map<string, number>();
-      const inc = (m: Map<string, number>, k: string | null | undefined) => {
-        if (k) m.set(k, (m.get(k) ?? 0) + 1);
-      };
-      for (const r of sampleRes.results) {
-        if (r.dk && seenDk.has(r.dk)) continue;
-        if (r.dk) seenDk.add(r.dk);
-        inc(kinds, r.kind);
-        inc(goals, r.goal);
-        inc(categories, r.category);
-        inc(sources, r.source);
-        inc(publishers, r.publisherName);
-        inc(installability, r.installability);
-        inc(transports, r.transport);
-      }
-      const sortEntries = (m: Map<string, number>, limit = 50): Array<[string, number]> =>
-        Array.from(m.entries())
-          .sort((a, b) => b[1] - a[1])
-          .slice(0, limit);
+      type FacetRow = { k: string | null; cnt: number };
+      const groupQuery = (col: string, limit?: number) =>
+        db
+          .prepare(
+            `SELECT c."${col}" AS k, COUNT(DISTINCT c."dk") AS cnt ${fromSql} ${fullWhere} GROUP BY c."${col}" ORDER BY cnt DESC${limit ? ` LIMIT ${limit}` : ""}`,
+          )
+          .bind(...fullParams)
+          .all<FacetRow>();
+
+      const [
+        kindsRes,
+        goalsRes,
+        categoriesRes,
+        sourcesRes,
+        publishersRes,
+        installabilityRes,
+        transportsRes,
+        preFacets,
+      ] = await Promise.all([
+        groupQuery("kind"),
+        groupQuery("goal"),
+        groupQuery("category", 25),
+        groupQuery("source", 50),
+        groupQuery("publisherName", 25),
+        groupQuery("installability"),
+        groupQuery("transport"),
+        readPrecomputedJson<CatalogFacets>("facets.json"),
+      ]);
+
+      const toEntries = (rows: FacetRow[], limit = 50): Array<[string, number]> =>
+        rows
+          .filter((r): r is { k: string; cnt: number } => Boolean(r.k))
+          .slice(0, limit)
+          .map((r) => [r.k, r.cnt]);
+
       facets = {
-        kinds: sortEntries(kinds),
-        goals: sortEntries(goals).map(([id, count]) => ({ id, label: GOAL_LABELS[id] ?? id, count })),
-        categories: sortEntries(categories, 20),
-        sources: sortEntries(sources),
-        publishers: sortEntries(publishers, 20),
-        installability: sortEntries(installability),
-        transports: sortEntries(transports),
-        hosts: [],
+        kinds: toEntries(kindsRes.results),
+        goals: toEntries(goalsRes.results).map(([id, count]) => ({
+          id,
+          label: GOAL_LABELS[id] ?? id,
+          count,
+        })),
+        categories: toEntries(categoriesRes.results, 20),
+        sources: toEntries(sourcesRes.results),
+        publishers: toEntries(publishersRes.results, 20),
+        installability: toEntries(installabilityRes.results),
+        transports: toEntries(transportsRes.results),
+        hosts: preFacets?.hosts ?? [],
       };
     }
   }
@@ -622,7 +651,7 @@ async function executeD1Search(db: D1Binding, cKey: string, query: CatalogQuery)
   if (query.facets === "only") {
     const out: CatalogListResponse = {
       total,
-      uniqueListings: 68933,
+      uniqueListings,
       page: 1,
       pageSize,
       pageCount: Math.max(1, Math.ceil(total / pageSize)),
@@ -652,7 +681,7 @@ async function executeD1Search(db: D1Binding, cKey: string, query: CatalogQuery)
 
   const out: CatalogListResponse = {
     total,
-    uniqueListings: 68933,
+    uniqueListings,
     page,
     pageSize,
     pageCount,
@@ -689,9 +718,10 @@ export async function findListingD1(key: string): Promise<Listing | null> {
   if (bySlug) return JSON.parse(bySlug.rowJson) as Listing;
 
   if (lower.length >= 3) {
+    const escapedLower = escapeLike(lower);
     const fuzzy = await db
-      .prepare(`SELECT "rowJson" FROM "CatalogListing" WHERE lower("slug") = ? OR lower("slug") LIKE ? OR lower("slug") LIKE ? LIMIT 1`)
-      .bind(`${lower}-mcp-server`, `%-${lower}`, `${lower}-%`)
+      .prepare(`SELECT "rowJson" FROM "CatalogListing" WHERE lower("slug") = ? OR lower("slug") LIKE ? ESCAPE '\\' OR lower("slug") LIKE ? ESCAPE '\\' LIMIT 1`)
+      .bind(`${lower}-mcp-server`, `%-${escapedLower}`, `${escapedLower}-%`)
       .first<{ rowJson: string }>();
     if (fuzzy) return JSON.parse(fuzzy.rowJson) as Listing;
   }

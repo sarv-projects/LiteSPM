@@ -91,9 +91,11 @@ async function main() {
   }
 
   // Strictly match skills against LiteSPM catalog (owner/repo + kind + slug/subpath)
+  const VALID_REPO_RE = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
   const topSkills = liveSkills.slice(0, 50).map((skill, idx) => {
     const result = matchSkillRow(skill, catalog);
     const matched = result.matched ? result.item : null;
+    const validRepo = VALID_REPO_RE.test(skill.repo);
 
     return {
       rank: idx + 1,
@@ -108,7 +110,7 @@ async function main() {
       linkKey: matched ? (matched.linkKey || matched.id) : null,
       installId: matched ? matched.id : null,
       installCommand: matched ? `litespm install ${matched.id}` : null,
-      upstreamUrl: `https://github.com/${skill.repo}`,
+      upstreamUrl: validRepo ? `https://github.com/${skill.repo}` : null,
       summary: matched?.summary || `Agent skill from ${skill.repo} (${skill.latestInstalls.toLocaleString()} weekly installs on skills.sh).`,
       verified: Boolean(matched),
       source: "skills.sh",

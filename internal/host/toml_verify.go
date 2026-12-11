@@ -121,6 +121,57 @@ func tomlBridgeRegistered(content, table string) bool {
 	return false
 }
 
+// tomlHeaderMatchesOrChild reports whether line declares the exact target
+// table header (e.g. `[mcp_servers.foo]`) or a nested subtable under it
+// (e.g. `[mcp_servers.foo.env]`).
+func tomlHeaderMatchesOrChild(line, targetHeader string) bool {
+	hdr := tomlHeaderOf(line)
+	if hdr == "" {
+		return false
+	}
+	if hdr == targetHeader {
+		return true
+	}
+	if strings.HasPrefix(targetHeader, "[") && strings.HasSuffix(targetHeader, "]") {
+		prefix := strings.TrimSuffix(targetHeader, "]") + "."
+		return strings.HasPrefix(hdr, prefix)
+	}
+	return false
+}
+
+// tomlHasUnquotedDot reports whether s contains a '.' outside single or double quotes.
+func tomlHasUnquotedDot(s string) bool {
+	inDouble, inSingle, escaped := false, false, false
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if inDouble {
+			if escaped {
+				escaped = false
+			} else if c == '\\' {
+				escaped = true
+			} else if c == '"' {
+				inDouble = false
+			}
+			continue
+		}
+		if inSingle {
+			if c == '\'' {
+				inSingle = false
+			}
+			continue
+		}
+		switch c {
+		case '"':
+			inDouble = true
+		case '\'':
+			inSingle = true
+		case '.':
+			return true
+		}
+	}
+	return false
+}
+
 // spliceTOMLBridgeBlock returns content with block (a table body with no
 // surrounding blank lines, e.g. "[mcp_servers.litespm]\ncommand = ...") written
 // exactly once: the live table declared by header is replaced when it exists,
@@ -140,17 +191,21 @@ func spliceTOMLBridgeBlock(content, header, block string) string {
 	for _, line := range strings.Split(content, "\n") {
 		switch state {
 		case stateBefore:
-			if tomlHeaderMatches(line, header) {
+			if tomlHeaderMatchesOrChild(line, header) {
 				state = stateInBlock
 				continue
 			}
 			prefix = append(prefix, line)
 		case stateInBlock:
-			if tomlHeaderOf(line) != "" { // the next table closes the replaced body
+			if tomlHeaderOf(line) != "" && !tomlHeaderMatchesOrChild(line, header) { // the next unrelated table closes the replaced body
 				state = stateAfter
 				suffix = append(suffix, line)
 			}
 		case stateAfter:
+			if tomlHeaderMatchesOrChild(line, header) {
+				state = stateInBlock
+				continue
+			}
 			suffix = append(suffix, line)
 		}
 	}

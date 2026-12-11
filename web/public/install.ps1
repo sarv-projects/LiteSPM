@@ -124,12 +124,14 @@ $tempFile = Join-Path $InstallDir "litespm-$PID.tmp.exe"
 $targetFile = Join-Path $InstallDir "litespm.exe"
 
 $downloaded = $false
+$usedLocalBinary = $false
 
 # If local test binary is supplied via environment, use it for testing/verification
 if ($env:LITESPM_LOCAL_BINARY -and (Test-Path $env:LITESPM_LOCAL_BINARY)) {
     Write-Host "    $dim(Using local binary override from LITESPM_LOCAL_BINARY)$reset"
     Copy-Item -Path $env:LITESPM_LOCAL_BINARY -Destination $tempFile -Force
     $downloaded = $true
+    $usedLocalBinary = $true
 } else {
     try {
         Write-Host "    Fetching from: $dim$downloadUrl$reset"
@@ -148,7 +150,7 @@ $actualHash = (Get-FileHash -Path $tempFile -Algorithm SHA256).Hash.ToLower()
 Write-Host "    Computed SHA-256: $dim$actualHash$reset"
 
 $verified = $false
-if ($env:LITESPM_LOCAL_BINARY -or $env:LITESPM_SKIP_CHECKSUM -eq "1") {
+if ($usedLocalBinary -or $env:LITESPM_SKIP_CHECKSUM -eq "1") {
     if ($env:LITESPM_SKIP_CHECKSUM -eq "1") {
         Write-Warn "Skipping SHA-256 verification (LITESPM_SKIP_CHECKSUM=1)"
     }

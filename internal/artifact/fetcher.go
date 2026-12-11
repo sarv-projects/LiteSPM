@@ -151,6 +151,9 @@ func NewHTTPArchiveFetcher(opts FetcherOptions) *HTTPArchiveFetcher {
 			if req.URL.Scheme != "https" {
 				return domain.ErrEgressBlocked(req.URL.String(), "redirect would downgrade from https")
 			}
+			if req.URL.User != nil {
+				return domain.ErrEgressBlocked(req.URL.String(), "redirect URL embedding credentials is refused")
+			}
 			if len(via) > opts.MaxRedirects {
 				return domain.ErrEgressBlocked(req.URL.String(),
 					fmt.Sprintf("redirect chain exceeds %d hops", opts.MaxRedirects))
@@ -281,7 +284,15 @@ func (f *HTTPArchiveFetcher) FetchToTemp(ctx context.Context, ref domain.Artifac
 	if err != nil {
 		return nil, "", err
 	}
-	dest := filepath.Join(tempDir, ref.ArtifactID+".download")
+	artID := strings.TrimSpace(ref.ArtifactID)
+	if artID == "" || artID == "." || artID == ".." || strings.ContainsAny(artID, `/\:`) || filepath.VolumeName(artID) != "" {
+		return nil, "", domain.ErrArchiveSlip(fmt.Sprintf("unsafe artifact id for download path: %q", ref.ArtifactID))
+	}
+	cleanTemp := filepath.Clean(tempDir)
+	dest := filepath.Join(cleanTemp, artID+".download")
+	if rel, rerr := filepath.Rel(cleanTemp, dest); rerr != nil || rel == "." || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) || filepath.IsAbs(rel) {
+		return nil, "", domain.ErrArchiveSlip(fmt.Sprintf("artifact download path escapes temp dir: %q", ref.ArtifactID))
+	}
 	result, err := f.Fetch(ctx, resolved, dest)
 	if err != nil {
 		return nil, "", err

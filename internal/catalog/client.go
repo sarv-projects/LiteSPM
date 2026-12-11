@@ -540,6 +540,10 @@ func (c *Client) LoadFromCache() error {
 		return domain.ErrChecksumMismatch(manifest.ContentDigest, actual)
 	}
 
+	if c.disk != nil {
+		c.disk.close()
+		c.disk = nil
+	}
 	c.index.Replace(listings, versions)
 	c.currentReleaseID = current.ReleaseID
 	c.currentSequence = current.Sequence
@@ -1140,6 +1144,10 @@ func (c *Client) Sync(ctx context.Context) (*SyncResult, error) {
 	// the old one, and listings withdrawn upstream disappear locally instead
 	// of lingering via merge-retain.
 	c.mu.Lock()
+	if c.disk != nil {
+		c.disk.close()
+		c.disk = nil
+	}
 	c.index.Replace(listings, versions)
 	c.currentReleaseID = current.ReleaseID
 	c.currentSequence = current.Sequence
@@ -1258,14 +1266,24 @@ func pointerModTime(cacheDir string) time.Time {
 	return info.ModTime()
 }
 
-// diskOrNil returns the attached disk index, if any, reopening it when a
-// newer release was synced since it was attached.
-func (c *Client) diskOrNil() *diskIndex {
+// acquireDisk returns the attached disk index with an incremented reference
+// count, reopening it when a newer release was synced since it was attached.
+// Callers MUST call d.release() when done with a non-nil result so concurrent
+// pointer refreshes cannot close the DB handle out from under active readers.
+func (c *Client) acquireDisk() *diskIndex {
 	c.mu.RLock()
 	d, cacheDir, mod, checked := c.disk, c.cacheDir, c.pointerMod, c.pointerCheckedAt
+	if d != nil && (cacheDir == "" || time.Since(checked) < pointerRecheck) {
+		if d.acquire() {
+			c.mu.RUnlock()
+			return d
+		}
+		c.mu.RUnlock()
+		return nil
+	}
 	c.mu.RUnlock()
-	if d == nil || cacheDir == "" || time.Since(checked) < pointerRecheck {
-		return d
+	if d == nil {
+		return nil
 	}
 	c.mu.Lock()
 	c.pointerCheckedAt = time.Now()
@@ -1274,11 +1292,17 @@ func (c *Client) diskOrNil() *diskIndex {
 		if current, err := readCachedPointer(cacheDir); err == nil {
 			if nd, err := openDiskIndex(cacheDir, current); err == nil {
 				c.attachDisk(nd, current)
-				return nd
 			}
 		}
 	}
-	return d
+	c.mu.RLock()
+	cur := c.disk
+	if cur != nil && cur.acquire() {
+		c.mu.RUnlock()
+		return cur
+	}
+	c.mu.RUnlock()
+	return nil
 }
 
 // fallBackToMemory is used when a disk query fails. It reopens the cache
@@ -1293,11 +1317,13 @@ func (c *Client) fallBackToMemory() {
 // Search queries the catalog: the on-disk index when attached, else memory.
 func (c *Client) Search(query string, opts SearchOptions) []*SearchResult {
 	for attempt := 0; attempt < 2; attempt++ {
-		d := c.diskOrNil()
+		d := c.acquireDisk()
 		if d == nil {
 			break
 		}
-		if res, err := d.search(query, opts); err == nil {
+		res, err := d.search(query, opts)
+		d.release()
+		if err == nil {
 			return res
 		}
 		c.fallBackToMemory()
@@ -1308,11 +1334,12 @@ func (c *Client) Search(query string, opts SearchOptions) []*SearchResult {
 // GetListing retrieves a listing by ID.
 func (c *Client) GetListing(id string) (*domain.Listing, error) {
 	for attempt := 0; attempt < 2; attempt++ {
-		d := c.diskOrNil()
+		d := c.acquireDisk()
 		if d == nil {
 			break
 		}
 		l, ok, err := d.get(id)
+		d.release()
 		if err == nil {
 			if !ok {
 				return nil, domain.ErrNotFound("listing", id)
@@ -1330,8 +1357,10 @@ func (c *Client) GetListing(id string) (*domain.Listing, error) {
 
 // Count returns the total number of indexed listings.
 func (c *Client) Count() int {
-	if d := c.diskOrNil(); d != nil {
-		return d.count
+	if d := c.acquireDisk(); d != nil {
+		n := d.count
+		d.release()
+		return n
 	}
 	return c.index.Count()
 }
@@ -1361,11 +1390,13 @@ func (c *Client) IsListingInstallable(l *domain.Listing) bool {
 // versionRecords returns a listing's records, newest first.
 func (c *Client) versionRecords(listingID string) []*domain.VersionRecord {
 	for attempt := 0; attempt < 2; attempt++ {
-		d := c.diskOrNil()
+		d := c.acquireDisk()
 		if d == nil {
 			break
 		}
-		if recs, err := d.versionRecords(listingID); err == nil {
+		recs, err := d.versionRecords(listingID)
+		d.release()
+		if err == nil {
 			return recs
 		}
 		c.fallBackToMemory()

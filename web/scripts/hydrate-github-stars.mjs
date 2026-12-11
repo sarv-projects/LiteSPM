@@ -61,20 +61,6 @@ function extractRepo(item) {
       }
     }
   }
-  // Fallback: scan stringified item if nested fields hold a github.com URL
-  const blob = JSON.stringify(item);
-  const m = GH_URL_RE.exec(blob);
-  if (m) {
-    const owner = m[1];
-    const repo = m[2].replace(/\.git$/i, "").replace(/[?#].*$/, "");
-    if (
-      VALID_PART_RE.test(owner) &&
-      VALID_PART_RE.test(repo) &&
-      !["topics", "orgs", "marketplace", "sponsors", "features", "apps", "settings"].includes(owner.toLowerCase())
-    ) {
-      return `${owner.toLowerCase()}/${repo.toLowerCase()}`;
-    }
-  }
   return null;
 }
 

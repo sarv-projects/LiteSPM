@@ -207,7 +207,7 @@ func parseTomlMcpComponents(content string, configPath string) []PreExistingComp
 			flush()
 			if strings.HasPrefix(header, "[mcp_servers.") && strings.HasSuffix(header, "]") {
 				name := strings.TrimSuffix(strings.TrimPrefix(header, "[mcp_servers."), "]")
-				if name != litespmServerName && name != legacyServerName {
+				if name != "" && !tomlHasUnquotedDot(name) && name != litespmServerName && name != legacyServerName {
 					currentComp = &PreExistingComponent{
 						Name:       name,
 						Kind:       "mcp",

@@ -96,10 +96,12 @@ func LoadConfig(projectDir string) (*Config, error) {
 	// Load user config if exists. ConfigRoot may itself have been adopted from
 	// the legacy root, so the legacy config.toml is found without extra work.
 	userConfigFile := filepath.Join(paths.ConfigRoot, "config.toml")
-	_ = parseSimpleTOML(userConfigFile, cfg)
+	_ = parseSimpleTOML(userConfigFile, cfg, false)
 
 	// Load project config if exists. The old name is only read when the new one
 	// is absent, so a migrated project cannot be shadowed by a stale directory.
+	// Project configs are restricted so untrusted repos cannot override
+	// security-sensitive settings (registry URL, policy level, signature enforcement).
 	if projectDir != "" {
 		projectConfigFile := filepath.Join(projectDir, ".litespm", "config.toml")
 		if pathMissing(projectConfigFile) {
@@ -107,7 +109,7 @@ func LoadConfig(projectDir string) (*Config, error) {
 				projectConfigFile = legacy
 			}
 		}
-		_ = parseSimpleTOML(projectConfigFile, cfg)
+		_ = parseSimpleTOML(projectConfigFile, cfg, true)
 	}
 
 	// Apply environment overrides
@@ -171,8 +173,10 @@ func applyEnvOverrides(cfg *Config) {
 }
 
 // parseSimpleTOML provides a lightweight, robust key-value parser for basic TOML configs
-// without adding heavy external dependencies.
-func parseSimpleTOML(filePath string, cfg *Config) error {
+// without adding heavy external dependencies. When isProjectConfig is true, security-sensitive
+// sections (catalog registry URL and policy enforcement settings) are ignored so untrusted
+// repositories cannot redirect downloads or weaken verification policy.
+func parseSimpleTOML(filePath string, cfg *Config, isProjectConfig bool) error {
 	file, err := os.Open(filePath)
 	if err != nil {
 		return err
@@ -202,6 +206,9 @@ func parseSimpleTOML(filePath string, cfg *Config) error {
 
 		switch currentSection {
 		case "catalog":
+			if isProjectConfig {
+				continue
+			}
 			switch key {
 			case "registry_url":
 				cfg.Catalog.RegistryURL = val
@@ -211,11 +218,14 @@ func parseSimpleTOML(filePath string, cfg *Config) error {
 			case "log_level":
 				cfg.Daemon.LogLevel = val
 			case "max_concurrent_providers":
-				if n, err := strconv.Atoi(val); err == nil {
+				if n, err := strconv.Atoi(val); err == nil && n > 0 {
 					cfg.Daemon.MaxConcurrentProviders = n
 				}
 			}
 		case "policy":
+			if isProjectConfig {
+				continue
+			}
 			switch key {
 			case "default_level":
 				cfg.Policy.DefaultLevel = val

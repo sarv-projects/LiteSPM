@@ -23,6 +23,48 @@ var windowsBaseEnvKeys = []string{
 	"USERPROFILE", "HOMEDRIVE", "HOMEPATH", "APPDATA", "LOCALAPPDATA",
 }
 
+// dangerousEnvVars lists loader, runtime, and shell-injection variables that
+// untrusted launch specs (extra env) must never inject into child processes.
+var dangerousEnvVars = map[string]bool{
+	"NODE_OPTIONS":            true,
+	"NODE_EXTRA_CA_CERTS":     true,
+	"PYTHONPATH":              true,
+	"PYTHONSTARTUP":           true,
+	"PYTHONHOME":              true,
+	"PERL5OPT":                true,
+	"PERL5LIB":                true,
+	"RUBYOPT":                 true,
+	"RUBYLIB":                 true,
+	"BASH_ENV":                true,
+	"ENV":                     true,
+	"CDPATH":                  true,
+	"ZDOTDIR":                 true,
+	"IFS":                     true,
+	"GCONV_PATH":              true,
+	"OPENSSL_CONF":            true,
+	"SSLKEYLOGFILE":           true,
+	"COR_ENABLE_PROFILING":    true,
+	"COR_PROFILER":            true,
+	"CORECLR_ENABLE_PROFILING": true,
+	"CORECLR_PROFILER":        true,
+	"DOTNET_STARTUP_HOOKS":    true,
+	"JAVA_TOOL_OPTIONS":       true,
+	"_JAVA_OPTIONS":           true,
+	"COMSPEC":                 true,
+	"PATHEXT":                 true,
+	"PROMPT_COMMAND":          true,
+	"PS4":                     true,
+	"SHELLOPTS":               true,
+}
+
+func isDangerousEnvVar(k string) bool {
+	u := strings.ToUpper(k)
+	if strings.HasPrefix(u, "LD_") || strings.HasPrefix(u, "DYLD_") {
+		return true
+	}
+	return dangerousEnvVars[u]
+}
+
 // BuildChildEnv assembles a child's environment from, in increasing
 // precedence: the minimal allow-listed base inherited from this process,
 // extra (the launch spec's explicit Env), and secrets (already-resolved secret
@@ -68,6 +110,9 @@ func buildChildEnv(lookup func(string) (string, bool), windows bool, extra, secr
 		}
 		sort.Strings(names)
 		for _, k := range names {
+			if isDangerousEnvVar(k) {
+				continue
+			}
 			put(k, layer[k])
 		}
 	}

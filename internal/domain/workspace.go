@@ -4,6 +4,8 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"path/filepath"
+	"runtime"
+	"strings"
 )
 
 // WorkspaceIDForProjectRoot derives the canonical workspace id of a project
@@ -25,6 +27,10 @@ func WorkspaceIDForProjectRoot(root string) string {
 	if root == "" || !filepath.IsAbs(root) {
 		return ""
 	}
-	sum := sha256.Sum256([]byte(filepath.Clean(root)))
+	cleaned := filepath.Clean(root)
+	if runtime.GOOS == "windows" {
+		cleaned = strings.ToLower(cleaned)
+	}
+	sum := sha256.Sum256([]byte(cleaned))
 	return "ws_" + hex.EncodeToString(sum[:])[:16]
 }

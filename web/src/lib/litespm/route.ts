@@ -68,7 +68,7 @@ export function safeDecode(value: string): string {
   }
 }
 
-export const SORT_KEYS: SortKey[] = ["relevance", "rank", "name", "kind", "publisher"];
+export const SORT_KEYS: SortKey[] = ["relevance", "stars", "rank", "name", "kind", "publisher"];
 
 export function exploreHash(query: ExploreQuery, tab?: MarketplaceTab): string {
   const params = new URLSearchParams();

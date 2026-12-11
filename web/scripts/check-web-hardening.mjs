@@ -18,7 +18,7 @@
 //
 // Usage: node scripts/check-web-hardening.mjs
 
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -26,6 +26,7 @@ import ts from "typescript";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const webRoot = path.dirname(here);
+const tempDirs = [];
 
 function loadModule(rel) {
   const source = readFileSync(path.join(webRoot, rel), "utf8");
@@ -34,6 +35,7 @@ function loadModule(rel) {
     fileName: rel,
   });
   const dir = mkdtempSync(path.join(tmpdir(), "litespm-hardening-"));
+  tempDirs.push(dir);
   const file = path.join(dir, "module.mjs");
   writeFileSync(file, outputText);
   return import(pathToFileURL(file).href);
@@ -43,6 +45,7 @@ function readSource(rel) {
   return readFileSync(path.join(webRoot, rel), "utf8");
 }
 
+try {
 const {
   hasControlCharacters,
   isSafeCommandToken,
@@ -342,6 +345,10 @@ expect(
 if (failures.length > 0) {
   console.error("Web hardening check failed:");
   for (const failure of failures) console.error(`  - ${failure}`);
-  process.exit(1);
+  process.exitCode = 1;
+} else {
+  console.log("Web hardening check passed.");
 }
-console.log("Web hardening check passed.");
+} finally {
+  for (const dir of tempDirs) rmSync(dir, { recursive: true, force: true });
+}

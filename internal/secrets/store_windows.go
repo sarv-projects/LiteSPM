@@ -10,6 +10,7 @@ import (
 	"unsafe"
 
 	"github.com/sarv-projects/litespm/internal/domain"
+	"github.com/sarv-projects/litespm/internal/fslock"
 	"golang.org/x/sys/windows"
 )
 
@@ -21,6 +22,11 @@ var readMasterKeyFile = os.ReadFile
 
 func getOrGenerateWindowsMasterKey(vaultPath string) ([]byte, error) {
 	keyFile := filepath.Join(filepath.Dir(vaultPath), "master.key")
+	lock, err := fslock.Acquire(keyFile+".lock", fslock.Options{Timeout: vaultLockTimeout})
+	if err != nil {
+		return nil, domain.ErrAuthVaultUnavailable(fmt.Sprintf("failed to lock master key %s: %v", keyFile, err))
+	}
+	defer func() { _ = lock.Release() }()
 
 	data, readErr := readMasterKeyFile(keyFile)
 	switch {
@@ -62,7 +68,7 @@ func getOrGenerateWindowsMasterKey(vaultPath string) ([]byte, error) {
 
 	desc, _ := windows.UTF16PtrFromString("LiteSPM Vault Master Key")
 	var outBlob windows.DataBlob
-	err := windows.CryptProtectData(&inBlob, desc, nil, 0, nil, 0, &outBlob)
+	err = windows.CryptProtectData(&inBlob, desc, nil, 0, nil, 0, &outBlob)
 	if err != nil {
 		return nil, domain.ErrAuthVaultUnavailable(fmt.Sprintf("failed to protect master key via Windows DPAPI: %v", err))
 	}

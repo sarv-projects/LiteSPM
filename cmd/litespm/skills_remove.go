@@ -499,7 +499,7 @@ func runInteractiveSkillsRemove(opts skillsRemoveOptions) {
 			i+1, c.SkillName, c.Scope, len(c.Dests), strings.Join(c.Hosts, ", "))
 	}
 	fmt.Print("│  > ")
-	line, readErr := bufio.NewReader(os.Stdin).ReadString('\n')
+	line, readErr := bufio.NewReader(interactiveStdin()).ReadString('\n')
 	if readErr != nil && strings.TrimSpace(line) == "" {
 		// EOF on a stdin that could not answer (a closed or null device):
 		// the same usage error a pipe gets, not a silent empty selection.

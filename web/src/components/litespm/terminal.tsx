@@ -158,7 +158,7 @@ export function TerminalHero({
   const lines = activeScenario.lines;
 
   const [paused, setPaused] = React.useState(false);
-  const [hovered, setHovered] = React.useState(false);
+  const hoveredRef = React.useRef(false);
   const [visible, setVisible] = React.useState(0);
   const [typed, setTyped] = React.useState("");
   const [streaming, setStreaming] = React.useState(true);
@@ -172,7 +172,15 @@ export function TerminalHero({
 
   // Smooth line-by-line staged CLI execution stream (command typed -> SHA-256 badge -> Written pill)
   React.useEffect(() => {
-    if (!streaming || paused || hovered) return;
+    const prefersReducedMotion =
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (prefersReducedMotion) {
+      setVisible(lines.length);
+      setTyped("");
+      return;
+    }
+    if (!streaming || paused) return;
 
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout>;
@@ -182,6 +190,10 @@ export function TerminalHero({
 
     const runLine = (index: number) => {
       if (cancelled) return;
+      if (hoveredRef.current) {
+        timer = setTimeout(() => runLine(index), 120);
+        return;
+      }
       if (index >= lines.length) {
         return;
       }
@@ -191,6 +203,10 @@ export function TerminalHero({
         let char = 0;
         const typeNext = () => {
           if (cancelled) return;
+          if (hoveredRef.current) {
+            timer = setTimeout(typeNext, 120);
+            return;
+          }
           char += 1;
           setTyped(line.text.slice(0, char));
           if (char < line.text.length) {
@@ -208,6 +224,10 @@ export function TerminalHero({
       } else {
         timer = setTimeout(() => {
           if (cancelled) return;
+          if (hoveredRef.current) {
+            timer = setTimeout(() => runLine(index), 120);
+            return;
+          }
           setVisible(index + 1);
           runLine(index + 1);
         }, line.delay ?? 210);
@@ -220,27 +240,31 @@ export function TerminalHero({
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [streaming, paused, hovered, scenario, runKey, lines]);
+  }, [streaming, paused, scenario, runKey, lines]);
 
-  // When paused or hovered mid-stream, show the complete active scenario cleanly
+  // When paused mid-stream, show the complete active scenario cleanly
   React.useEffect(() => {
-    if (paused || hovered) {
+    if (paused) {
       setVisible(lines.length);
       setTyped("");
     }
-  }, [paused, hovered, lines.length]);
+  }, [paused, lines.length]);
 
   const currentCmdIndex =
-    streaming && !paused && !hovered
+    streaming && !paused
       ? lines.findIndex((l, i) => l.kind === "cmd" && i === visible)
       : -1;
 
   const copyCommand = () => {
     const cmd = lines.find((l) => l.kind === "cmd")?.text ?? "";
     if (!cmd) return;
-    navigator.clipboard?.writeText(cmd).catch(() => {});
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1800);
+    navigator.clipboard
+      ?.writeText(cmd)
+      .then(() => {
+        setCopied(true);
+        setTimeout(() => setCopied(false), 1800);
+      })
+      .catch(() => {});
   };
 
   const selectScenario = (id: ScenarioId) => {
@@ -252,8 +276,8 @@ export function TerminalHero({
 
   return (
     <div
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
+      onMouseEnter={() => { hoveredRef.current = true; }}
+      onMouseLeave={() => { hoveredRef.current = false; }}
       className={`relative overflow-hidden bg-[#0a0f0e] ${
         framed
           ? "rounded-[calc(1.1rem-1px)]"
@@ -293,44 +317,46 @@ export function TerminalHero({
         </div>
 
         {/* 3 Clean Scenario Tabs + User-Controlled Replay/Pause/Copy */}
-        <div className="flex items-center gap-1" role="tablist" aria-label="CLI demo scenarios">
-          {SCENARIO_ORDER.map((id, idx) => (
-            <button
-              key={id}
-              ref={(el) => { tabRefs.current[id] = el; }}
-              type="button"
-              role="tab"
-              aria-selected={scenario === id}
-              tabIndex={scenario === id ? 0 : -1}
-              onClick={() => selectScenario(id)}
-              onKeyDown={(e) => {
-                let nextIdx: number | null = null;
-                if (e.key === "ArrowRight") nextIdx = (idx + 1) % SCENARIO_ORDER.length;
-                else if (e.key === "ArrowLeft") nextIdx = (idx - 1 + SCENARIO_ORDER.length) % SCENARIO_ORDER.length;
-                else if (e.key === "Home") nextIdx = 0;
-                else if (e.key === "End") nextIdx = SCENARIO_ORDER.length - 1;
-                if (nextIdx !== null) {
-                  e.preventDefault();
-                  const nextId = SCENARIO_ORDER[nextIdx];
-                  selectScenario(nextId);
-                  tabRefs.current[nextId]?.focus();
-                }
-              }}
-              className={`relative whitespace-nowrap rounded-md px-2 py-1 font-mono text-[10.5px] transition-colors sm:px-2.5 sm:text-[11px] ${
-                scenario === id ? "font-semibold text-emerald-300" : "text-white/60 hover:text-white/90"
-              }`}
-            >
-              {scenario === id && (
-                <motion.span
-                  layoutId="terminal-tab-pill"
-                  transition={{ type: "spring", stiffness: 420, damping: 34 }}
-                  className="absolute inset-0 rounded-md border border-emerald-400/35 bg-emerald-500/15"
-                  aria-hidden="true"
-                />
-              )}
-              <span className="relative">{scenarios[id].title}</span>
-            </button>
-          ))}
+        <div className="flex items-center gap-1">
+          <div className="flex items-center gap-1" role="tablist" aria-label="CLI demo scenarios">
+            {SCENARIO_ORDER.map((id, idx) => (
+              <button
+                key={id}
+                ref={(el) => { tabRefs.current[id] = el; }}
+                type="button"
+                role="tab"
+                aria-selected={scenario === id}
+                tabIndex={scenario === id ? 0 : -1}
+                onClick={() => selectScenario(id)}
+                onKeyDown={(e) => {
+                  let nextIdx: number | null = null;
+                  if (e.key === "ArrowRight") nextIdx = (idx + 1) % SCENARIO_ORDER.length;
+                  else if (e.key === "ArrowLeft") nextIdx = (idx - 1 + SCENARIO_ORDER.length) % SCENARIO_ORDER.length;
+                  else if (e.key === "Home") nextIdx = 0;
+                  else if (e.key === "End") nextIdx = SCENARIO_ORDER.length - 1;
+                  if (nextIdx !== null) {
+                    e.preventDefault();
+                    const nextId = SCENARIO_ORDER[nextIdx];
+                    selectScenario(nextId);
+                    tabRefs.current[nextId]?.focus();
+                  }
+                }}
+                className={`relative whitespace-nowrap rounded-md px-2 py-1 font-mono text-[10.5px] transition-colors sm:px-2.5 sm:text-[11px] ${
+                  scenario === id ? "font-semibold text-emerald-300" : "text-white/60 hover:text-white/90"
+                }`}
+              >
+                {scenario === id && (
+                  <motion.span
+                    layoutId="terminal-tab-pill"
+                    transition={{ type: "spring", stiffness: 420, damping: 34 }}
+                    className="absolute inset-0 rounded-md border border-emerald-400/35 bg-emerald-500/15"
+                    aria-hidden="true"
+                  />
+                )}
+                <span className="relative">{scenarios[id].title}</span>
+              </button>
+            ))}
+          </div>
 
           <button
             type="button"
@@ -348,7 +374,7 @@ export function TerminalHero({
             type="button"
             onClick={() => {
               setPaused(false);
-              setHovered(false);
+              hoveredRef.current = false;
               setStreaming(true);
               setRunKey((k) => k + 1);
             }}

@@ -135,9 +135,11 @@ download_file() {
 }
 
 # Allow local binary override for testing
+USED_LOCAL_BINARY=0
 if [ -n "${LITESPM_LOCAL_BINARY:-}" ] && [ -f "${LITESPM_LOCAL_BINARY}" ]; then
     log_info "(Using local binary override from LITESPM_LOCAL_BINARY)"
     cp "${LITESPM_LOCAL_BINARY}" "${TMP_BIN}"
+    USED_LOCAL_BINARY=1
 else
     log_info "Fetching from: ${DIM}${DOWNLOAD_URL}${RESET}"
     if ! download_file "${DOWNLOAD_URL}" "${TMP_BIN}"; then
@@ -166,7 +168,7 @@ if [ -n "${ACTUAL_HASH}" ]; then
     log_info "Computed SHA-256: ${DIM}${ACTUAL_HASH}${RESET}"
 fi
 
-if [ -z "${LITESPM_LOCAL_BINARY:-}" ]; then
+if [ "${USED_LOCAL_BINARY}" -eq 0 ]; then
     if [ "${LITESPM_SKIP_CHECKSUM:-0}" = "1" ]; then
         log_warn "Skipping SHA-256 verification (LITESPM_SKIP_CHECKSUM=1)"
     else
@@ -183,10 +185,12 @@ if [ -z "${LITESPM_LOCAL_BINARY:-}" ]; then
             log_error "No SHA-256 entry found for ${TARGET_BINARY} in SHA256SUMS.txt. Set LITESPM_SKIP_CHECKSUM=1 to bypass."
             exit 1
         fi
-        if [ "${ACTUAL_HASH}" = "${EXPECTED_HASH}" ]; then
-            log_info "Checksum matches SHA256SUMS.txt (${GREEN}${EXPECTED_HASH}${RESET})"
+        ACTUAL_HASH_LOWER="$(printf '%s' "${ACTUAL_HASH}" | tr 'A-F' 'a-f')"
+        EXPECTED_HASH_LOWER="$(printf '%s' "${EXPECTED_HASH}" | tr 'A-F' 'a-f')"
+        if [ "${ACTUAL_HASH_LOWER}" = "${EXPECTED_HASH_LOWER}" ]; then
+            log_info "Checksum matches SHA256SUMS.txt (${GREEN}${EXPECTED_HASH_LOWER}${RESET})"
         else
-            log_error "SHA-256 checksum mismatch! Expected ${EXPECTED_HASH}, got ${ACTUAL_HASH}."
+            log_error "SHA-256 checksum mismatch! Expected ${EXPECTED_HASH_LOWER}, got ${ACTUAL_HASH_LOWER}."
             exit 1
         fi
     fi

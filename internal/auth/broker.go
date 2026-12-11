@@ -2,6 +2,8 @@ package auth
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -84,12 +86,19 @@ func (b *AuthBroker) DescribeAuth(ctx context.Context, providerID string) (*Auth
 
 // StartAuth initiates a PKCE-secured authentication flow and starts a loopback listener.
 func (b *AuthBroker) StartAuth(ctx context.Context, req AuthStartRequest, listener *LoopbackListener) (*AuthSession, error) {
+	if err := requireHTTPSTokenURL(req.AuthURL); err != nil {
+		return nil, fmt.Errorf("invalid auth URL: %w", err)
+	}
 	pkce, err := GeneratePKCE()
 	if err != nil {
 		return nil, fmt.Errorf("failed to generate PKCE: %w", err)
 	}
 
-	sessionID := fmt.Sprintf("auth_sess_%d", time.Now().UnixNano())
+	var sidBytes [16]byte
+	if _, err := rand.Read(sidBytes[:]); err != nil {
+		return nil, fmt.Errorf("failed to generate session ID: %w", err)
+	}
+	sessionID := "auth_sess_" + hex.EncodeToString(sidBytes[:])
 
 	redirectURI := listener.RedirectURI()
 	stateToken := listener.StateToken()
@@ -126,6 +135,11 @@ func (b *AuthBroker) StartAuth(ctx context.Context, req AuthStartRequest, listen
 	}
 
 	b.sessionsMu.Lock()
+	for id, s := range b.sessions {
+		if !s.ExpiresAt.IsZero() && now.After(s.ExpiresAt) {
+			delete(b.sessions, id)
+		}
+	}
 	b.sessions[sessionID] = session
 	b.sessionsMu.Unlock()
 
@@ -344,12 +358,22 @@ func (b *AuthBroker) RefreshAuth(ctx context.Context, profileID, tokenURL, clien
 		freshTokens.RefreshToken = currentTokens.RefreshToken
 	}
 
-	freshBytes, _ := json.Marshal(freshTokens)
+	freshBytes, err := json.Marshal(freshTokens)
+	if err != nil {
+		return fmt.Errorf("failed to serialize refreshed tokens: %w", err)
+	}
 	_, err = b.secrets.Put(ctx, ref.Namespace, ref.Key, freshBytes)
 	if err != nil {
 		return fmt.Errorf("failed to update secret store with refreshed tokens: %w", err)
 	}
 
+	if metaJSON, merr := json.Marshal(map[string]any{
+		"token_type": freshTokens.TokenType,
+		"expires_in": freshTokens.ExpiresIn,
+		"scope":      freshTokens.Scope,
+	}); merr == nil {
+		prof.MetadataJSON = string(metaJSON)
+	}
 	prof.UpdatedAt = time.Now().UTC()
 	return b.db.SaveAuthProfile(ctx, prof)
 }

@@ -6,7 +6,7 @@ import { searchCatalog } from "../src/server/litespm/search";
 async function main() {
   console.log("[facets] Pre-computing default static facets for marketplace LCP optimization...");
   const t0 = performance.now();
-  const res = await searchCatalog({ facets: "only" });
+  const res = await searchCatalog({ facets: "only", bypassCache: true });
   const ms = Math.round(performance.now() - t0);
   console.log(`[facets] Computed facets in ${ms}ms. Total pool: ${res.total}`);
 

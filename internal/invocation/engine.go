@@ -111,6 +111,7 @@ type Engine struct {
 	// oldest can be dropped when the retention bound is reached.
 	resultOrder []string
 	errors      map[string]string
+	errorOrder  []string
 }
 
 // maxRetainedResults is how many results the engine keeps in memory. The
@@ -203,6 +204,11 @@ func (e *Engine) Submit(ctx context.Context, capabilityID string, arguments json
 	// provider call even when it came in through the store alone.
 	if err := e.Store.AttachCancel(id, cancel); err != nil {
 		cancel()
+		if held {
+			slot.release()
+		} else {
+			slot.unqueue()
+		}
 		return nil, err
 	}
 
@@ -285,11 +291,18 @@ func (e *Engine) Pending() []*receipts.Invocation {
 func (e *Engine) run(ctx context.Context, id, capabilityID string, arguments json.RawMessage, provider string, slot *providerSlot, held bool) {
 	if !held {
 		if !slot.acquire(ctx) {
-			// The deadline expired while the call waited for a slot: the
-			// invocation never reached the provider.
+			// The context ended while the call waited for a slot: record the
+			// terminal state before finishCall closes done so wait() observes
+			// a consistent outcome.
+			now := e.clock()
+			if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+				e.recordTerminal(id, capabilityID, arguments, provider, receipts.OutcomeDeadlineExceeded,
+					now, now, "", false,
+					fmt.Sprintf("LPSM-INVOCATION-DEADLINE: the invocation exceeded its deadline of %s while queued", e.maxDeadline))
+			} else {
+				e.recordCancelled(id)
+			}
 			e.finishCall(id)
-			e.recordTerminal(id, capabilityID, arguments, provider, receipts.OutcomeDeadlineExceeded,
-				e.clock(), e.clock(), "", false, "")
 			return
 		}
 	}
@@ -469,11 +482,20 @@ func (e *Engine) recordCancelled(id string) {
 	}
 }
 
-// setError remembers the failure message of an invocation.
+// setError remembers the failure message of an invocation, bounded to
+// maxRetainedResults so long runs cannot grow the error map without limit.
 func (e *Engine) setError(id, message string) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
+	if _, seen := e.errors[id]; !seen {
+		e.errorOrder = append(e.errorOrder, id)
+	}
 	e.errors[id] = message
+	for len(e.errorOrder) > maxRetainedResults {
+		oldest := e.errorOrder[0]
+		e.errorOrder = e.errorOrder[1:]
+		delete(e.errors, oldest)
+	}
 }
 
 // remember stores the result of an invocation in memory. The number of
@@ -657,6 +679,15 @@ func (s *providerSlot) enqueue(maxQueued int) bool {
 	}
 	s.queued++
 	return true
+}
+
+// unqueue releases a booked queue slot if submission aborts before acquire().
+func (s *providerSlot) unqueue() {
+	s.mu.Lock()
+	if s.queued > 0 {
+		s.queued--
+	}
+	s.mu.Unlock()
 }
 
 // acquire waits for a slot and takes it. It reports false when the context

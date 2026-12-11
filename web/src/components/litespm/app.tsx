@@ -235,8 +235,6 @@ export function LiteSPMApp({
   initialInsights?: InsightsResponse;
 }) {
   const storeRoute = useApp((s) => s.route);
-  const paletteOpen = useApp((s) => s.paletteOpen);
-  const assistantOpen = useApp((s) => s.assistantOpen);
   const [synced, setSynced] = React.useState(false);
   const route = synced || !initialRoute ? storeRoute : initialRoute;
   const syncFromHash = useApp((s) => s.syncFromHash);
@@ -339,8 +337,8 @@ export function LiteSPMApp({
           {route.view === "compare" && <CompareView keys={route.keys} />}
         </motion.main>
         <Footer />
-        {paletteOpen && <CommandPalette />}
-        {assistantOpen && <Assistant />}
+        <CommandPalette />
+        <Assistant />
         <CompareTray />
         <p className="sr-only" role="status" aria-live="polite">
           {announcement}

@@ -87,6 +87,8 @@ export function Header() {
   const [mobileOpen, setMobileOpen] = React.useState(false);
   const [scrolled, setScrolled] = React.useState(false);
   const mobileNavRef = React.useRef<HTMLElement>(null);
+  const mobileMenuBtnRef = React.useRef<HTMLButtonElement>(null);
+  const wasMobileOpenRef = React.useRef(false);
 
   React.useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 18);
@@ -96,6 +98,15 @@ export function Header() {
   }, []);
 
   React.useEffect(() => setMobileOpen(false), [route]);
+
+  React.useEffect(() => {
+    if (mobileOpen) {
+      wasMobileOpenRef.current = true;
+    } else if (wasMobileOpenRef.current) {
+      wasMobileOpenRef.current = false;
+      mobileMenuBtnRef.current?.focus();
+    }
+  }, [mobileOpen]);
 
   React.useEffect(() => {
     if (!mobileOpen) return;
@@ -127,7 +138,7 @@ export function Header() {
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        setPalette(true);
+        setPalette(!useApp.getState().paletteOpen);
         return;
       }
       if (e.key === "Escape" && mobileOpen) {
@@ -138,6 +149,9 @@ export function Header() {
       const target = e.target as HTMLElement | null;
       if (
         e.key === "/" &&
+        !e.metaKey &&
+        !e.ctrlKey &&
+        !e.altKey &&
         target &&
         !["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName) &&
         !target.isContentEditable
@@ -153,10 +167,10 @@ export function Header() {
   return (
     <header
       className={cn(
-        "sticky top-0 z-40 transition-all duration-200",
+        "sticky top-0 z-40 py-1.5 transition-all duration-200",
         scrolled
           ? "border-b border-border/60 bg-background/85 backdrop-blur-md shadow-[0_1px_12px_-4px_rgba(0,0,0,0.08)]"
-          : "bg-transparent pt-2.5 pb-1",
+          : "bg-transparent",
       )}
     >
       <div
@@ -255,6 +269,7 @@ export function Header() {
           </Button>
 
           <button
+            ref={mobileMenuBtnRef}
             type="button"
             aria-label={mobileOpen ? "Close menu" : "Open menu"}
             aria-expanded={mobileOpen}
@@ -275,6 +290,19 @@ export function Header() {
           className="border-t border-border/60 bg-background lg:hidden"
         >
           <div className="mx-auto grid max-w-6xl gap-1 px-4 py-3">
+            <div className="flex items-center justify-between pb-1">
+              <span className="px-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+                Menu
+              </span>
+              <button
+                type="button"
+                aria-label="Close navigation menu"
+                onClick={() => setMobileOpen(false)}
+                className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border/70 bg-card text-muted-foreground hover:text-foreground"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
             {NAV.map((item) => (
               <NavLink
                 key={item.label}
@@ -290,6 +318,9 @@ export function Header() {
                 {item.label}
               </NavLink>
             ))}
+            <div className="px-3 py-1">
+              <AgentPickerButton className="w-full justify-start" />
+            </div>
             <button
               type="button"
               onClick={() => {

@@ -161,7 +161,7 @@ func upsertObjectMemberAt(objText, name string, value any, outerIndent string) (
 		}
 		return objText[:start] + rendered + objText[end:], nil
 	}
-	closeRel := strings.LastIndex(objText, "}")
+	closeRel := strings.LastIndex(stripJSONComments(objText), "}")
 	if closeRel < 0 {
 		return "", fmt.Errorf("object literal has no closing brace")
 	}
@@ -336,7 +336,7 @@ func ensureKeyPath(raw string, keyPath []string) (string, int, int, error) {
 		// The inserted member is named keyPath[depth]; its value is the rest
 		// of the container chain, ending empty for the caller's upsert.
 		value := chainLiteral(keyPath[depth+1:], memberIndent)
-		closeRel := strings.LastIndex(objText, "}")
+		closeRel := strings.LastIndex(stripJSONComments(objText), "}")
 		if closeRel < 0 {
 			return "", 0, 0, fmt.Errorf("cannot create %v: parent is not an object", keyPath[:depth])
 		}

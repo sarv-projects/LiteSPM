@@ -146,7 +146,9 @@ func (c *LegacyClient) performHandshake(ctx context.Context) error {
 		"method":  "notifications/initialized",
 		"params":  map[string]any{},
 	}
-	_ = c.postNotification(ctx, notifyReq)
+	if err := c.postNotification(ctx, notifyReq); err != nil {
+		return fmt.Errorf("legacy initialized notification failed: %w", err)
+	}
 
 	c.initialized = true
 	return nil
@@ -195,9 +197,13 @@ func (c *LegacyClient) postRPCRaw(ctx context.Context, rpcReq JSONRPCRequest, se
 		return nil, httpResp.Header, fmt.Errorf("http error %d: %s", httpResp.StatusCode, string(respBody))
 	}
 
-	respData, err := io.ReadAll(io.LimitReader(httpResp.Body, 16*1024*1024))
+	const maxLegacyResponseBytes = 16 * 1024 * 1024
+	respData, err := io.ReadAll(io.LimitReader(httpResp.Body, maxLegacyResponseBytes+1))
 	if err != nil {
 		return nil, httpResp.Header, err
+	}
+	if len(respData) > maxLegacyResponseBytes {
+		return nil, httpResp.Header, fmt.Errorf("response body exceeds limit of %d bytes", maxLegacyResponseBytes)
 	}
 	if len(respData) == 0 {
 		return nil, httpResp.Header, fmt.Errorf("empty response body")
@@ -335,6 +341,7 @@ func (c *LegacyClient) CloseSession() error {
 	if sid == "" {
 		return nil
 	}
+	defer c.setSessionID("")
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	httpReq, err := http.NewRequestWithContext(ctx, http.MethodDelete, c.endpoint, nil)
@@ -344,6 +351,10 @@ func (c *LegacyClient) CloseSession() error {
 	httpReq.Header.Set("Mcp-Session-Id", sid)
 	httpReq.Header.Set("MCP-Protocol-Version", c.getVersion())
 	for k, v := range c.headers {
+		lk := strings.ToLower(strings.TrimSpace(k))
+		if lk == "mcp-protocol-version" || lk == "mcp-session-id" {
+			continue
+		}
 		httpReq.Header.Set(k, v)
 	}
 	resp, err := c.httpClient.Do(httpReq)
@@ -352,6 +363,5 @@ func (c *LegacyClient) CloseSession() error {
 	}
 	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
 	_ = resp.Body.Close()
-	c.setSessionID("")
 	return nil
 }

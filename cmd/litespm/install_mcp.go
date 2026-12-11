@@ -264,7 +264,16 @@ func mcpInstallBindingFromPlan(ctx context.Context, plan *domain.InstallPlan, li
 		if err != nil {
 			return nil, domain.ErrPlanStale(plan.PlanID, fmt.Sprintf("MCP target host %q is no longer supported", change.HostID))
 		}
-		currentPath, err := adapter.DetectConfig(ctx, scope)
+		var currentPath string
+		if scope == domain.ScopeProject && plan.Request.ProjectRoot != "" {
+			if p, ok := host.ProjectConfigPathFor(adapter, plan.Request.ProjectRoot); ok {
+				currentPath = p
+			} else {
+				err = fmt.Errorf("host %q has no project config path", change.HostID)
+			}
+		} else {
+			currentPath, err = adapter.DetectConfig(ctx, scope)
+		}
 		if err != nil || filepath.Clean(currentPath) != filepath.Clean(change.ConfigPath) {
 			return nil, domain.ErrPlanStale(plan.PlanID, fmt.Sprintf("MCP config target for host %q changed after the plan was prepared", change.HostID))
 		}
@@ -558,7 +567,11 @@ func installMCPFromListing(
 	txn := lifecycle.BeginInstall(ctx)
 	defer txn.RollbackUnlessCommitted()
 
-	outcome.InstallID = fmt.Sprintf("inst_%s_%s_%s", scope, safeInstallIDPart(listing.ID), safeInstallIDPart(version))
+	scopePart := string(scope)
+	if scope == domain.ScopeProject && projectRoot != "" {
+		scopePart = "project_" + shortDigest(domain.WorkspaceIDForProjectRoot(projectRoot))
+	}
+	outcome.InstallID = fmt.Sprintf("inst_%s_%s_%s", scopePart, safeInstallIDPart(listing.ID), safeInstallIDPart(version))
 	journal, journalErr := lifecycle.BeginJournal(ctx, db, outcome.InstallID)
 	if journalErr != nil {
 		return nil, journalErr
@@ -847,7 +860,7 @@ func printMCPInstall(outcome *mcpInstallOutcome) {
 		return
 	}
 	fmt.Printf("✓ Registered MCP server %s\n", entry.Name)
-	fmt.Printf("  Listing ID:  %s\n", outcome.InstallID)
+	fmt.Printf("  Install ID:  %s\n", outcome.InstallID)
 	if entry.Endpoint != "" {
 		// A remote registration: the endpoint and its transport ARE the
 		// launch line, so print them instead of a command that does not
@@ -919,16 +932,6 @@ func printForwardedEnv(outcome *mcpInstallOutcome) {
 			strings.Join(names, ", "))
 		return
 	}
-	sample := ""
-	if m := outcome.EnvSpecs[0].Spec.EnvMap(names); m != nil {
-		for _, n := range envref.SortedNames(names) {
-			if sample != "" {
-				sample += ", "
-			}
-			sample += n + " = " + m[n]
-		}
-	}
-
 	printed := map[string]bool{}
 	for _, hs := range outcome.EnvSpecs {
 		var how string
@@ -937,6 +940,15 @@ func printForwardedEnv(outcome *mcpInstallOutcome) {
 			how = fmt.Sprintf("%q in %s (this host takes names only, not values)",
 				strings.Join(names, ", "), hs.Spec.NameListField)
 		default:
+			sample := ""
+			if m := hs.Spec.EnvMap(names); m != nil {
+				for _, n := range envref.SortedNames(names) {
+					if sample != "" {
+						sample += ", "
+					}
+					sample += n + " = " + m[n]
+				}
+			}
 			how = fmt.Sprintf("%s under %q", sample, hs.Spec.Field)
 		}
 		fmt.Printf("  • %-12s %s\n", hs.HostID, how)

@@ -68,23 +68,25 @@ func entryStateAt(spec entrySpec, content, name string) (raw string, present boo
 		header := "[" + strings.Join(append(append([]string{}, spec.KeyPath...), name), ".") + "]"
 		var block []string
 		in := false
+		found := false
 		for _, line := range strings.Split(content, "\n") {
-			live := stripTOMLComment(line)
-			if live == header {
+			if tomlHeaderMatchesOrChild(line, header) {
 				in = true
-				block = append(block, live)
+				found = true
+				block = append(block, stripTOMLComment(line))
 				continue
 			}
 			if in {
 				if tomlHeaderOf(line) != "" {
-					break
+					in = false
+					continue
 				}
 				if trimmed := strings.TrimSpace(line); trimmed != "" {
 					block = append(block, trimmed)
 				}
 			}
 		}
-		if !in {
+		if !found {
 			return "", false, nil
 		}
 		return strings.Join(block, "\n"), true, nil
@@ -324,6 +326,10 @@ func RemoveServerEntry(ctx context.Context, hostID, name string, scope domain.In
 	if spec.Format == FormatJSON {
 		if _, perr := parseConfigJSON(BridgeTarget{TolerateComments: true}, []byte(proposed)); perr != nil {
 			return nil, fmt.Errorf("%s: removal would produce invalid JSON, refusing to write: %w", adapter.Descriptor().HostID, perr)
+		}
+	} else if spec.Format == FormatTOML {
+		if verr := verifyTOMLDocument(proposed); verr != nil {
+			return nil, fmt.Errorf("%s: removal would produce invalid TOML, refusing to write: %w", adapter.Descriptor().HostID, verr)
 		}
 	}
 	backupPath, err := CreateAtomicBackup(configPath, backupDir, adapter.Descriptor().HostID)

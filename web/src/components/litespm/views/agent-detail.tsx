@@ -130,18 +130,18 @@ export function AgentDetailView({ id, initial }: { id: string; initial?: AgentDe
         </div>
         <div className="flex flex-wrap gap-2">
           {row.website && (
-            <a href={row.website} target="_blank" rel="noopener noreferrer">
-              <Button variant="outline" className="h-9 rounded-lg text-[12.5px]">
+            <Button asChild variant="outline" className="h-9 rounded-lg text-[12.5px]">
+              <a href={row.website} target="_blank" rel="noopener noreferrer">
                 <Globe className="h-3.5 w-3.5" /> Website <ExternalLink className="h-3 w-3" />
-              </Button>
-            </a>
+              </a>
+            </Button>
           )}
           {setup.docsUrl && (
-            <a href={setup.docsUrl} target="_blank" rel="noopener noreferrer">
-              <Button variant="outline" className="h-9 rounded-lg text-[12.5px]">
+            <Button asChild variant="outline" className="h-9 rounded-lg text-[12.5px]">
+              <a href={setup.docsUrl} target="_blank" rel="noopener noreferrer">
                 <FileJson className="h-3.5 w-3.5" /> Config docs <ExternalLink className="h-3 w-3" />
-              </Button>
-            </a>
+              </a>
+            </Button>
           )}
         </div>
       </div>

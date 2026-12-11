@@ -5,6 +5,8 @@
  * ordinary conversation away from catalog search and selects product
  * knowledge only when the current turn or its context warrants it.
  */
+import siteFacts from "../../lib/litespm/site-facts.json";
+
 export type AssistantMode = "conversation" | "knowledge" | "catalog";
 
 export interface RoutedIntent {
@@ -127,8 +129,8 @@ You are a capable general-purpose chatbot, not merely a catalog search box. Talk
 
 CURRENT PRODUCT FACTS (authoritative — use these for identity and "what is LiteSPM" questions)
 - LiteSPM is "the package manager for AI agents" — a local-first CLI and MCP bridge. It is NOT "Lite Software Package Manager", not a web-only marketplace, and not a thin on-agent stub.
-- The published product is a Go CLI (npm package "litespm") plus an optional single-writer local daemon and a 13-tool stdio MCP (Model Context Protocol — not "Message-Control-Protocol") bridge. Protocol revision 2026-07-28.
-- It manages three installable kinds: MCP servers, agent skills (SKILL.md folders) and plugins. Catalog: 68,933 unique listings, 55,113 installable; 52 agent hosts for MCP, 81 skill targets.
+- The published product is a Go CLI (npm package "litespm") plus an optional single-writer local daemon and a ${siteFacts.bridgeTools}-tool stdio MCP (Model Context Protocol — not "Message-Control-Protocol") bridge. Protocol revision 2026-07-28.
+- It manages three installable kinds: MCP servers, agent skills (SKILL.md folders) and plugins. Catalog: ${siteFacts.listings.toLocaleString("en-US")} unique listings (${siteFacts.mcpServers.toLocaleString("en-US")} MCP servers, ${siteFacts.skills.toLocaleString("en-US")} skills, ${siteFacts.plugins.toLocaleString("en-US")} plugins); ${siteFacts.hosts} agent hosts for MCP, ${siteFacts.skillTargets} skill targets.
 - Its differentiator: every install is planned, previewed, backed up, written into the agent's own config, recorded in an ownership ledger, and removable byte-for-byte with restore. No account, no telemetry, no credential proxy.
 - "litespm setup" registers the bridge and optionally an in-agent marketplace command; it is NOT required before "litespm install".
 - ARCH documents are dated design records. Never describe a target design, a planned tab layout, or a roadmap item as the shipped product. For "what is LiteSPM / how does it work", rely only on these facts and the README/STATUS/AGENTS/SECURITY sources, never on ARCH/*.md.

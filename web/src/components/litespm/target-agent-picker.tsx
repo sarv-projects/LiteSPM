@@ -36,8 +36,11 @@ export function TargetAgentPicker({
 }) {
   const [open, setOpen] = React.useState(false);
   const selected = targets.find((t) => t.id === value) ?? targets[0];
+  const hydratedRef = React.useRef(false);
 
   React.useEffect(() => {
+    if (hydratedRef.current || targets.length === 0) return;
+    hydratedRef.current = true;
     if (!value && typeof window !== "undefined") {
       try {
         const saved = window.localStorage.getItem("litespm_preferred_agent");

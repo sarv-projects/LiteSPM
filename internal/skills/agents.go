@@ -128,7 +128,7 @@ var agentTargets = []AgentTarget{
 	{ID: "replit", DisplayName: "Replit", ProjectDir: ".agents/skills", GlobalDir: "agents/skills", Base: BaseXDG, DetectPaths: []string{".replit"}, DetectCwdPaths: []string{".replit"}, Universal: true},
 	{ID: "roo", DisplayName: "Roo Code", ProjectDir: ".roo/skills", GlobalDir: ".roo/skills", DetectPaths: []string{".roo"}},
 	{ID: "rovodev", DisplayName: "Rovo Dev", ProjectDir: ".rovodev/skills", GlobalDir: ".rovodev/skills", DetectPaths: []string{".rovodev"}},
-	{ID: "sarvam-code", DisplayName: "Sarvam Code", ProjectDir: ".agents/skills", GlobalDir: ".agents/skills", Base: BaseEnv, EnvVar: "SARVAM_HOME", DefaultBase: ".sarvam", DetectPaths: []string{".sarvam"}, Universal: true},
+	{ID: "sarvam-code", DisplayName: "Sarvam Code", ProjectDir: ".agents/skills", GlobalDir: "skills", Base: BaseEnv, EnvVar: "SARVAM_HOME", DefaultBase: ".sarvam", DetectPaths: []string{".sarvam"}, Universal: true},
 	{ID: "tabnine-cli", DisplayName: "Tabnine CLI", ProjectDir: ".tabnine/agent/skills", GlobalDir: ".tabnine/agent/skills", DetectPaths: []string{".tabnine"}},
 	{ID: "terramind", DisplayName: "Terramind", ProjectDir: ".terramind/skills", GlobalDir: ".terramind/skills", DetectPaths: []string{".terramind"}},
 	{ID: "tinycloud", DisplayName: "Tinycloud", ProjectDir: ".tinycloud/skills", GlobalDir: ".tinycloud/skills", DetectPaths: []string{".tinycloud"}},

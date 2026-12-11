@@ -32,7 +32,7 @@ const [stats, counts, featured, bundles, insights, agentRows, agentSummary, defa
   getInsights(),
   buildAgentRows(),
   agentStats(),
-  searchCatalog({ pageSize: 1, facets: "only", compact: true }),
+  searchCatalog({ pageSize: 1, facets: "only", compact: true, bypassCache: true }),
 ]);
 
 const agentDetails: Record<string, unknown> = {};

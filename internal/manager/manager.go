@@ -73,6 +73,12 @@ func PlanInstall(ecosystem, pkg, version string) (Plan, error) {
 	if strings.TrimSpace(pkg) == "" {
 		return Plan{}, fmt.Errorf("LPSM-MANAGER-PACKAGE: package name is required")
 	}
+	if strings.HasPrefix(pkg, "-") || strings.ContainsAny(pkg, " \t\r\n\x00") {
+		return Plan{}, fmt.Errorf("LPSM-MANAGER-PACKAGE: invalid package name %q", pkg)
+	}
+	if version != "" && (strings.HasPrefix(version, "-") || strings.ContainsAny(version, " \t\r\n\x00")) {
+		return Plan{}, fmt.Errorf("LPSM-MANAGER-VERSION: invalid version %q", version)
+	}
 	ref := pkg
 	if version != "" {
 		ref = pkg + "@" + version

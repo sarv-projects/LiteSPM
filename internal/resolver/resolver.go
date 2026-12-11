@@ -55,6 +55,7 @@ func (r *Resolver) Resolve(ctx context.Context, rootListingID string, rootConstr
 	nodes := make(map[string]domain.DependencyResolution)
 	visited := make(map[string]bool)
 	visiting := make(map[string]bool)
+	revisits := make(map[string]int)
 	var visitPath []string
 
 	// Recursive discovery and constraint intersection
@@ -80,7 +81,16 @@ func (r *Resolver) Resolve(ctx context.Context, rootListingID string, rootConstr
 		}
 
 		if visited[id] {
-			return nil
+			// Re-resolve when a later branch in a diamond graph narrows the
+			// intersected constraint past the version greedily chosen earlier.
+			if selVer, err := ParseVersion(selectedVersions[id]); err == nil && constraints[id].Matches(selVer) {
+				return nil
+			}
+			if revisits[id] >= 16 {
+				return domain.ErrResolveConflict(id, fmt.Sprintf("unresolvable diamond dependency conflict with constraint %q", constraints[id].Raw))
+			}
+			revisits[id]++
+			visited[id] = false
 		}
 
 		visiting[id] = true

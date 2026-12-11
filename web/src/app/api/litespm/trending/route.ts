@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 
 import TRENDING_DATA from "@/lib/litespm/trending-leaderboard.json";
 
-export const dynamic = "force-dynamic";
+export const dynamic = "force-static";
 
 function buildFallbackTrending() {
   // Only expose rows with an exact (kind, owner/repo, slug) canonical match (WEB-01).

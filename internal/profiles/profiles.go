@@ -59,12 +59,18 @@ func (p *Profile) Validate() error {
 			return fmt.Errorf("LPSM-PROFILE-REQUIRES: members[%d].requires is required", i)
 		}
 	}
+	for i, t := range p.Targets {
+		if strings.TrimSpace(t.Host) == "" {
+			return fmt.Errorf("LPSM-PROFILE-TARGET: targets[%d].host is required", i)
+		}
+	}
 	return nil
 }
 
 // Digest returns the content-addressable digest (canonical JSON, sha256).
 func (p *Profile) Digest() string {
 	cp := *p
+	cp.Members = append([]Member(nil), p.Members...)
 	sort.Slice(cp.Members, func(i, j int) bool {
 		if cp.Members[i].Kind != cp.Members[j].Kind {
 			return cp.Members[i].Kind < cp.Members[j].Kind
@@ -282,7 +288,7 @@ func IssueLease(capabilityID, fingerprint, scope, boundID string, grantEffects, 
 	return l, nil
 }
 
-// Check validates a lease for use now in a session: expiry, revocation,
+// Check validates a lease for use now in a session or task: expiry, revocation,
 // scope binding and schema pinning all fail closed.
 func (l *Lease) Check(now time.Time, sessionID, liveFingerprint string) error {
 	if l.RevokedAt != nil {
@@ -291,11 +297,20 @@ func (l *Lease) Check(now time.Time, sessionID, liveFingerprint string) error {
 	if !now.Before(l.ExpiresAt) {
 		return fmt.Errorf("LPSM-LEASE-EXPIRED: %s expired at %s", l.LeaseID, l.ExpiresAt.Format(time.RFC3339))
 	}
-	if l.Scope == "session" && l.SessionID != sessionID {
-		return fmt.Errorf("LPSM-LEASE-SCOPE: lease bound to session %q, not %q", l.SessionID, sessionID)
+	switch l.Scope {
+	case "session":
+		if l.SessionID != sessionID {
+			return fmt.Errorf("LPSM-LEASE-SCOPE: lease bound to session %q, not %q", l.SessionID, sessionID)
+		}
+	case "task":
+		if l.TaskID != sessionID {
+			return fmt.Errorf("LPSM-LEASE-SCOPE: lease bound to task %q, not %q", l.TaskID, sessionID)
+		}
+	default:
+		return fmt.Errorf("LPSM-LEASE-SCOPE: unknown lease scope %q", l.Scope)
 	}
-	if liveFingerprint != "" && liveFingerprint != l.SchemaFingerprint {
-		return fmt.Errorf("LPSM-PROVIDER-SCHEMA-DRIFT: lease %s pins a stale schema", l.LeaseID)
+	if liveFingerprint == "" || liveFingerprint != l.SchemaFingerprint {
+		return fmt.Errorf("LPSM-PROVIDER-SCHEMA-DRIFT: lease %s pins a stale or unverified schema", l.LeaseID)
 	}
 	return nil
 }

@@ -110,7 +110,7 @@ type interactivePolicyAsker struct {
 
 func newInteractivePolicyAsker(yes bool) *interactivePolicyAsker {
 	return &interactivePolicyAsker{
-		interactive: isTerminal(os.Stdin),
+		interactive: isTerminal(interactiveStdin()),
 		yes:         yes,
 	}
 }
@@ -128,14 +128,15 @@ func (a *interactivePolicyAsker) resolve(_ context.Context, req skills.PolicyReq
 		return a.approved
 	}
 	a.asked = true
-	if terminalUIAvailable(os.Stdin, os.Stderr) {
-		ok, _ := uiConfirm(os.Stdin, os.Stderr, "Policy requires approval",
+	in := interactiveStdin()
+	if terminalUIAvailable(in, os.Stderr) {
+		ok, _ := uiConfirm(in, os.Stderr, "Policy requires approval",
 			fmt.Sprintf("%s %s — %s", req.Operation, req.SkillName, detail), "Approve", "Deny", false)
 		a.approved = ok
 		return a.approved
 	}
 	fmt.Fprintf(os.Stderr, "Policy requires approval: %s %s — %s [y/N] ", req.Operation, req.SkillName, detail)
-	line, _ := bufio.NewReader(os.Stdin).ReadString('\n')
+	line, _ := bufio.NewReader(in).ReadString('\n')
 	a.approved = isAffirmative(line)
 	return a.approved
 }

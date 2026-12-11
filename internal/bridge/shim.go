@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -233,8 +234,23 @@ func (s *Shim) Serve(ctx context.Context) error {
 
 		req, err := codec.ReadRequest()
 		if err != nil {
-			if err == io.EOF {
+			if errors.Is(err, io.EOF) {
 				return nil
+			}
+			if isJSONRPCParseError(err) {
+				nullID := json.RawMessage("null")
+				errResp := &ipc.Response{
+					JSONRPC: "2.0",
+					ID:      &nullID,
+					Error: &ipc.RPCError{
+						Code:    ipc.CodeParseError,
+						Message: err.Error(),
+					},
+				}
+				if writeErr := codec.WriteResponse(errResp); writeErr != nil {
+					return fmt.Errorf("write error: %w", writeErr)
+				}
+				continue
 			}
 			return fmt.Errorf("read error: %w", err)
 		}
@@ -246,6 +262,21 @@ func (s *Shim) Serve(ctx context.Context) error {
 			}
 		}
 	}
+}
+
+func isJSONRPCParseError(err error) bool {
+	if err == nil {
+		return false
+	}
+	var synErr *json.SyntaxError
+	var typeErr *json.UnmarshalTypeError
+	if errors.As(err, &synErr) || errors.As(err, &typeErr) {
+		return true
+	}
+	msg := err.Error()
+	return strings.Contains(msg, "malformed JSON-RPC") ||
+		strings.Contains(msg, "unsupported JSON-RPC version") ||
+		strings.Contains(msg, "message size exceeds limit")
 }
 
 // currentProtocolVersion is the newest MCP revision this bridge is written

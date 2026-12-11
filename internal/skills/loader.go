@@ -33,11 +33,83 @@ type SkillPackage struct {
 	Metadata map[string]string `json:"metadata,omitempty"`
 }
 
+func isYAMLBlockScalar(val string) (isBlock bool, folded bool) {
+	switch val {
+	case "|", "|-", "|+":
+		return true, false
+	case ">", ">-", ">+":
+		return true, true
+	default:
+		return false, false
+	}
+}
+
+func parseInlineYAMLArray(raw string) []string {
+	trimmed := strings.TrimSpace(raw)
+	if !strings.HasPrefix(trimmed, "[") || !strings.HasSuffix(trimmed, "]") {
+		return nil
+	}
+	inner := strings.TrimSpace(trimmed[1 : len(trimmed)-1])
+	if inner == "" {
+		return nil
+	}
+	var items []string
+	var cur strings.Builder
+	inSingle, inDouble, escaped := false, false, false
+	flush := func() {
+		s := strings.TrimSpace(cur.String())
+		s = strings.Trim(s, "\"'`")
+		s = sanitizeForDisplay(s)
+		if s != "" {
+			items = append(items, s)
+		}
+		cur.Reset()
+	}
+	for i := 0; i < len(inner); i++ {
+		c := inner[i]
+		if inDouble {
+			if escaped {
+				cur.WriteByte(c)
+				escaped = false
+			} else if c == '\\' {
+				escaped = true
+			} else if c == '"' {
+				inDouble = false
+			} else {
+				cur.WriteByte(c)
+			}
+			continue
+		}
+		if inSingle {
+			if c == '\'' {
+				inSingle = false
+			} else {
+				cur.WriteByte(c)
+			}
+			continue
+		}
+		switch c {
+		case '"':
+			inDouble = true
+		case '\'':
+			inSingle = true
+		case ',':
+			flush()
+		default:
+			cur.WriteByte(c)
+		}
+	}
+	flush()
+	return items
+}
+
 // ParseSkillMD parses the contents of a SKILL.md document.
 // It parses the YAML-like frontmatter enclosed in '---' delimiters and extracts the body instructions.
 func ParseSkillMD(content []byte) (*SkillPackage, error) {
+	content = bytes.TrimPrefix(content, []byte{0xEF, 0xBB, 0xBF})
 	raw := string(content)
 	scanner := bufio.NewScanner(bytes.NewReader(content))
+	scanner.Buffer(make([]byte, 0, 64*1024), 1024*1024)
 
 	var lines []string
 	for scanner.Scan() {
@@ -60,6 +132,37 @@ func ParseSkillMD(content []byte) (*SkillPackage, error) {
 	var currentListKey string
 	inMetadata := false
 	metadataIndent := -1
+	var blockScalarKey string
+	blockScalarFold := false
+	blockScalarIndent := -1
+	var blockScalarLines []string
+
+	flushBlockScalar := func() {
+		if blockScalarKey == "" {
+			return
+		}
+		sep := "\n"
+		if blockScalarFold {
+			sep = " "
+		}
+		joined := sanitizeForDisplay(strings.TrimSpace(strings.Join(blockScalarLines, sep)))
+		switch blockScalarKey {
+		case "name":
+			pkg.Name = joined
+		case "description":
+			pkg.Description = joined
+		case "license":
+			pkg.License = joined
+		case "version":
+			pkg.Version = joined
+		case "author":
+			pkg.Author = joined
+		}
+		blockScalarKey = ""
+		blockScalarFold = false
+		blockScalarIndent = -1
+		blockScalarLines = nil
+	}
 
 	for i, line := range lines {
 		trimmed := strings.TrimSpace(line)
@@ -71,11 +174,24 @@ func ParseSkillMD(content []byte) (*SkillPackage, error) {
 
 		if inFrontmatter {
 			if trimmed == "---" {
+				flushBlockScalar()
 				inFrontmatter = false
 				continue
 			}
 
 			indent := len(line) - len(strings.TrimLeft(line, " \t"))
+
+			if blockScalarKey != "" {
+				if trimmed == "" {
+					blockScalarLines = append(blockScalarLines, "")
+					continue
+				}
+				if indent > blockScalarIndent {
+					blockScalarLines = append(blockScalarLines, trimmed)
+					continue
+				}
+				flushBlockScalar()
+			}
 
 			// The `metadata:` mapping is the one nested frontmatter block the
 			// parser understands. Its scalar children are collected while the
@@ -109,33 +225,44 @@ func ParseSkillMD(content []byte) (*SkillPackage, error) {
 			colonIdx := strings.Index(trimmed, ":")
 			if colonIdx != -1 {
 				key := strings.ToLower(strings.TrimSpace(trimmed[:colonIdx]))
-				val := strings.TrimSpace(trimmed[colonIdx+1:])
-				val = strings.Trim(val, "\"'`")
+				rawVal := strings.TrimSpace(trimmed[colonIdx+1:])
+				val := strings.Trim(rawVal, "\"'`")
 
 				switch key {
-				case "name":
-					pkg.Name = sanitizeForDisplay(val)
+				case "name", "description", "license", "version", "author":
 					currentListKey = ""
-				case "description":
-					pkg.Description = sanitizeForDisplay(val)
-					currentListKey = ""
-				case "license":
-					pkg.License = sanitizeForDisplay(val)
-					currentListKey = ""
-				case "version":
-					pkg.Version = sanitizeForDisplay(val)
-					currentListKey = ""
-				case "author":
-					pkg.Author = sanitizeForDisplay(val)
-					currentListKey = ""
+					if isBlock, folded := isYAMLBlockScalar(rawVal); isBlock {
+						blockScalarKey = key
+						blockScalarFold = folded
+						blockScalarIndent = indent
+						blockScalarLines = nil
+					} else {
+						cleaned := sanitizeForDisplay(val)
+						switch key {
+						case "name":
+							pkg.Name = cleaned
+						case "description":
+							pkg.Description = cleaned
+						case "license":
+							pkg.License = cleaned
+						case "version":
+							pkg.Version = cleaned
+						case "author":
+							pkg.Author = cleaned
+						}
+					}
 				case "triggers":
 					currentListKey = "triggers"
-					if val != "" && !strings.HasPrefix(val, "[") {
+					if strings.HasPrefix(rawVal, "[") {
+						pkg.Triggers = append(pkg.Triggers, parseInlineYAMLArray(rawVal)...)
+					} else if val != "" {
 						pkg.Triggers = append(pkg.Triggers, sanitizeForDisplay(val))
 					}
 				case "tools_required", "tools":
 					currentListKey = "tools_required"
-					if val != "" && !strings.HasPrefix(val, "[") {
+					if strings.HasPrefix(rawVal, "[") {
+						pkg.ToolsRequired = append(pkg.ToolsRequired, parseInlineYAMLArray(rawVal)...)
+					} else if val != "" {
 						pkg.ToolsRequired = append(pkg.ToolsRequired, sanitizeForDisplay(val))
 					}
 				case "metadata":
@@ -144,8 +271,8 @@ func ParseSkillMD(content []byte) (*SkillPackage, error) {
 					case val == "":
 						inMetadata = true
 						metadataIndent = indent
-					case strings.HasPrefix(val, "{"):
-						recordInlineMetadata(pkg, val)
+					case strings.HasPrefix(rawVal, "{"):
+						recordInlineMetadata(pkg, rawVal)
 					}
 				default:
 					currentListKey = ""
@@ -161,6 +288,7 @@ func ParseSkillMD(content []byte) (*SkillPackage, error) {
 		// feeds the name fallback) from frontmatter-less files.
 		bodyLines = append(bodyLines, line)
 	}
+	flushBlockScalar()
 
 	if v, ok := pkg.Metadata["internal"]; ok {
 		pkg.Internal = isTruthyMetadata(v)

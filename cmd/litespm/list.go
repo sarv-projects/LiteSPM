@@ -24,6 +24,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
 	"time"
@@ -442,8 +443,9 @@ func gatherInventory(ctx context.Context, db *state.DB, dataRoot string, fl list
 				continue
 			}
 			if m.StructureType == "skill-dir" {
-				if _, seen := skillDirs[m.FilePath]; !seen {
-					skillDirs[m.FilePath] = m
+				key := normPathKey(m.FilePath)
+				if _, seen := skillDirs[key]; !seen {
+					skillDirs[key] = m
 				}
 				continue
 			}
@@ -470,8 +472,9 @@ func gatherInventory(ctx context.Context, db *state.DB, dataRoot string, fl list
 
 	coveredDirs := map[string]bool{}
 	for _, entry := range ledgerEntries {
-		coveredDirs[entry.DestDir] = true
-		mut, hasMut := skillDirs[entry.DestDir]
+		key := normPathKey(entry.DestDir)
+		coveredDirs[key] = true
+		mut, hasMut := skillDirs[key]
 		installID := ""
 		if hasMut {
 			installID = mut.InstallID
@@ -901,11 +904,22 @@ func installComponentName(ctx context.Context, db *state.DB, installID string) s
 	return comps[0].ComponentName
 }
 
+// normPathKey normalizes a filesystem path for map keying and equality checks,
+// folding case on Windows where paths are case-insensitive.
+func normPathKey(p string) string {
+	clean := filepath.Clean(p)
+	if runtime.GOOS == "windows" {
+		return strings.ToLower(clean)
+	}
+	return clean
+}
+
 // installIDForPath links a directory to the install that recorded it as its
 // install path.
 func installIDForPath(installRows map[string]*domain.InstallRecord, dest string) string {
+	want := normPathKey(dest)
 	for id, inst := range installRows {
-		if inst.InstallPath == dest {
+		if inst.InstallPath != "" && normPathKey(inst.InstallPath) == want {
 			return id
 		}
 	}
@@ -1140,8 +1154,9 @@ func renderFooterCard(w io.Writer, counts inventoryCounts) {
 	aBadge := lipgloss.NewStyle().Foreground(lipgloss.Color("#cba6f7")).Render(fmt.Sprintf("◈ %d adopted", counts.Adopted))
 	dBadge := lipgloss.NewStyle().Foreground(lipgloss.Color("#fab387")).Render(fmt.Sprintf("▲ %d drifted", counts.Drifted))
 	bBadge := lipgloss.NewStyle().Foreground(lipgloss.Color("#f38ba8")).Render(fmt.Sprintf("✗ %d broken", counts.Broken))
+	uBadge := lipgloss.NewStyle().Foreground(lipgloss.Color("#a6adc8")).Render(fmt.Sprintf("? %d unknown", counts.Unknown))
 
-	summary := strings.Join([]string{mBadge, oBadge, aBadge, dBadge, bBadge}, uiDim.Render("   "))
+	summary := strings.Join([]string{mBadge, oBadge, aBadge, dBadge, bBadge, uBadge}, uiDim.Render("   "))
 
 	box := lipgloss.NewStyle().
 		Border(lipgloss.RoundedBorder()).

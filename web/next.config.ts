@@ -4,7 +4,7 @@ const nextConfig: NextConfig = {
   output: "standalone",
   /* config options here */
   reactStrictMode: false,
-  allowedDevOrigins: ["*.space-z.ai", "localhost", "127.0.0.1"],
+  allowedDevOrigins: ["localhost", "127.0.0.1"],
   outputFileTracingRoot: __dirname,
   turbopack: {
     root: __dirname,

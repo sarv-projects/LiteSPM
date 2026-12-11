@@ -31,6 +31,7 @@
   --color-input: var(--input);
   --color-border: var(--border);
   --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
   --color-muted-foreground: var(--muted-foreground);
@@ -76,6 +77,7 @@
   --accent: oklch(0.97 0 0);
   --accent-foreground: oklch(0.205 0 0);
   --destructive: oklch(0.577 0.245 27.325);
+  --destructive-foreground: oklch(0.985 0 0);
   --border: oklch(0.78 0 0);
   --input: oklch(0.78 0 0);
   --ring: oklch(0.5 0.13 162);
@@ -116,6 +118,7 @@
   --accent: oklch(0.269 0 0);
   --accent-foreground: oklch(0.985 0 0);
   --destructive: oklch(0.704 0.191 22.216);
+  --destructive-foreground: oklch(0.985 0 0);
   --border: oklch(1 0 0 / 20%);
   --input: oklch(1 0 0 / 22%);
   --ring: oklch(0.556 0 0);
@@ -303,7 +306,6 @@ details[open] .faq-answer { grid-template-rows: 1fr; opacity: 1; }
 :where(a, button, input, select, textarea, summary, [role="tab"], [tabindex]):focus-visible {
   outline: 2px solid var(--brand);
   outline-offset: 2px;
-  border-radius: 6px;
 }
 
 
@@ -336,6 +338,7 @@ details[open] .faq-answer { grid-template-rows: 1fr; opacity: 1; }
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
     scroll-behavior: auto !important;
+    will-change: auto !important;
   }
   .cursor-blink {
     animation: none;

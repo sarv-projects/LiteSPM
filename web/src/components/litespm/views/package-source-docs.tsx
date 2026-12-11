@@ -267,9 +267,8 @@ export function sourceLabel(source: SourceDocsLocation): string {
   return `${source.owner}/${source.repo}@${shortRef(source.ref)}${source.path ? `/${source.path}` : ""}`;
 }
 
-function cleanRawMarkdown(raw: string): string {
-  if (!raw) return "";
-  return raw
+function cleanMarkdownChunk(chunk: string): string {
+  return chunk
     // Strip HTML comments
     .replace(/<!--[\s\S]*?-->/g, "")
     // Strip empty/anchor-only <a> tags like <a name="readme-top"></a> or <a id="top"></a>
@@ -285,7 +284,16 @@ function cleanRawMarkdown(raw: string): string {
     .replace(/<br\s*\/?>/gi, "\n")
     .replace(/<hr\s*\/?>/gi, "\n---\n")
     // Strip unparsed container tags (div, p, center, etc.) while preserving contents
-    .replace(/<\/?(?:div|p|span|header|footer|center|section|article|h[1-6])\b[^>]*>/gi, "\n")
+    .replace(/<\/?(?:div|p|span|header|footer|center|section|article|h[1-6])\b[^>]*>/gi, "\n");
+}
+
+function cleanRawMarkdown(raw: string): string {
+  if (!raw) return "";
+  // Preserve fenced code blocks verbatim so HTML examples inside code snippets are never stripped.
+  const parts = raw.split(/(```[\s\S]*?```|~~~[\s\S]*?~~~)/g);
+  return parts
+    .map((part, idx) => (idx % 2 === 1 ? part : cleanMarkdownChunk(part)))
+    .join("")
     // Normalize excessive newlines
     .replace(/\n{3,}/g, "\n\n")
     .trim();

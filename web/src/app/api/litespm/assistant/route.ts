@@ -211,7 +211,19 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    const body = await readJsonBody(request, 96 * 1024) as { messages?: unknown; stream?: boolean };
+    let rawBody: unknown;
+    try {
+      rawBody = await readJsonBody(request, 96 * 1024);
+    } catch (error) {
+      if (error instanceof RequestBodyTooLargeError) {
+        return NextResponse.json({ error: "Request body is too large" }, { status: 413 });
+      }
+      return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
+    }
+    if (!rawBody || typeof rawBody !== "object" || Array.isArray(rawBody)) {
+      return NextResponse.json({ error: "Request body must be a JSON object" }, { status: 400 });
+    }
+    const body = rawBody as { messages?: unknown; stream?: boolean };
     const budget = globalBudget("assistant", ASSISTANT_GLOBAL_MAX, ASSISTANT_WINDOW_MS);
     if (!budget.allowed) {
       return NextResponse.json({ error: "The assistant is at capacity right now — try again in a few minutes." }, {
@@ -277,7 +289,10 @@ export async function POST(request: NextRequest) {
       system += `\n\n<KNOWLEDGE_SOURCES>\n(No relevant LiteSPM documentation was retrieved for this question.)\n</KNOWLEDGE_SOURCES>\n\nNo documentation supports an answer. Say plainly that the LiteSPM documentation available to you does not cover this, and do not invent an explanation. You may suggest where to look (README, Docs page, litespm help).`;
     }
     if (toolResult) {
-      system += `\n\n<TOOL_RESULTS>\nTool: ${toolResult.name}\nSuccess: ${toolResult.ok}\n${JSON.stringify(toolResult.data)}\n</TOOL_RESULTS>\n\nUse the allowlisted registry result as factual evidence. Do not claim to perform actions beyond these read-only tools.`;
+      const safeToolData = JSON.stringify(toolResult.data)
+        .replace(/</g, "\\u003c")
+        .replace(/>/g, "\\u003e");
+      system += `\n\n<TOOL_RESULTS>\nTool: ${toolResult.name}\nSuccess: ${toolResult.ok}\n${safeToolData}\n</TOOL_RESULTS>\n\nUse the allowlisted registry result as factual evidence. Do not claim to perform actions beyond these read-only tools.`;
     }
 
     const messages = history.map((message) => ({
@@ -320,8 +335,10 @@ export async function POST(request: NextRequest) {
             // Knowledge answers are buffered until citation validation finishes.
             // Streaming unverified prose first would make a later grounding fallback
             // too late: the visitor would already have seen unsupported claims.
+            // Use chatCompleteStream with a no-op delta callback so upstreamAbort.signal
+            // still cancels the upstream request if the client disconnects.
             const result = intent.mode === "knowledge"
-              ? await chatComplete(requestPayload)
+              ? await chatCompleteStream(requestPayload, () => {}, upstreamAbort.signal)
               : await chatCompleteStream(
                   requestPayload,
                   (chunk) => send({ type: "delta", text: chunk }),

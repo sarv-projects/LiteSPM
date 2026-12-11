@@ -574,7 +574,7 @@ export function PopularBundles({ embedded = false }: { embedded?: boolean }) {
             Popular bundles
           </h2>
           <p className="mt-2 text-[14px] leading-relaxed text-muted-foreground">
-            Curated sets of installable MCP servers and skills for a common job — installable in one command with unified preview and backup.
+            Curated sets of installable MCP servers and skills for a common job — copy a multi-package install script with per-package preview and backup.
           </p>
         </div>
         <NavLink

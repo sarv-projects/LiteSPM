@@ -25,8 +25,10 @@ type Client struct {
 	done    chan struct{}
 
 	// connMu guards the connection and codec, which a transport failure can
-	// replace while calls are in flight.
+	// replace while calls are in flight. writeMu serializes writes so
+	// concurrent Call/Notify goroutines never interleave frames on conn.
 	connMu      sync.Mutex
+	writeMu     sync.Mutex
 	reconnectMu sync.Mutex
 	endpoint    string
 	redial      func() (net.Conn, error)
@@ -129,9 +131,11 @@ func (c *Client) closePending(err error) {
 	c.pending = make(map[string]chan *Response)
 }
 
-// writeRequest writes through the current codec without holding connMu while
-// the network write blocks.
+// writeRequest serializes writes across concurrent callers with writeMu while
+// releasing connMu before the blocking network write.
 func (c *Client) writeRequest(req *Request) error {
+	c.writeMu.Lock()
+	defer c.writeMu.Unlock()
 	c.connMu.Lock()
 	codec := c.codec
 	c.connMu.Unlock()
@@ -344,5 +348,11 @@ func (c *Client) Notify(method string, params any) error {
 
 // Close closes the client connection.
 func (c *Client) Close() error {
-	return c.conn.Close()
+	c.connMu.Lock()
+	conn := c.conn
+	c.connMu.Unlock()
+	if conn == nil {
+		return nil
+	}
+	return conn.Close()
 }

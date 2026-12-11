@@ -9,9 +9,11 @@ import (
 	"errors"
 	"fmt"
 	"os/exec"
+	"path/filepath"
 	"strings"
 
 	"github.com/sarv-projects/litespm/internal/domain"
+	"github.com/sarv-projects/litespm/internal/fslock"
 )
 
 // keyringRead and keyringWrite are the two keyring operations, swapped in
@@ -59,6 +61,13 @@ func linuxKeyringWrite(hexKey string) error {
 }
 
 func getOrGenerateLinuxMasterKey() ([]byte, error) {
+	lockPath := filepath.Join(filepath.Dir(DefaultVaultPath()), "master.key.lock")
+	lock, err := fslock.Acquire(lockPath, fslock.Options{Timeout: vaultLockTimeout})
+	if err != nil {
+		return nil, domain.ErrAuthVaultUnavailable(fmt.Sprintf("failed to lock master key initialization: %v", err))
+	}
+	defer func() { _ = lock.Release() }()
+
 	stored, err := keyringRead()
 	if err != nil {
 		return nil, domain.ErrAuthVaultUnavailable(fmt.Sprintf("failed to read vault master key from the keyring: %v", err))

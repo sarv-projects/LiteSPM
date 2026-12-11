@@ -24,9 +24,6 @@ import type { CatalogListResponse } from "@/lib/litespm/types";
 import facts from "@/lib/litespm/site-facts.json";
 import { KindBadge } from "./primitives";
 
-/** Tags whose focused element owns "/" as a character, not a shortcut. */
-const TEXT_FIELD_TAGS = ["INPUT", "TEXTAREA", "SELECT"];
-
 const PAGES = [
   { label: "Home", hash: "/", icon: Home, hint: "Landing page" },
   { label: "Marketplace", hash: "/marketplace", icon: LayoutGrid, hint: `Search ${Math.floor(facts.listings / 1000)}k listings` },
@@ -119,25 +116,10 @@ export function CommandPalette() {
   }, [open]);
 
   React.useEffect(() => {
+    if (!open) return;
     const onKey = (e: KeyboardEvent) => {
       try {
         if (e.key === "Escape") setPalette(false);
-        if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
-          e.preventDefault();
-          setPalette(!open);
-        }
-        // "/" opens search from anywhere except a text field.
-        if (
-          e.key === "/" &&
-          !(e.target as HTMLElement | null)?.isContentEditable &&
-          !e.metaKey &&
-          !e.ctrlKey &&
-          !e.altKey &&
-          !TEXT_FIELD_TAGS.includes((e.target as HTMLElement)?.tagName ?? "")
-        ) {
-          e.preventDefault();
-          setPalette(true);
-        }
       } catch {
         /* a shortcut must never break the page */
       }
@@ -199,17 +181,23 @@ export function CommandPalette() {
 
   const total = options.pages.length + options.items.length;
 
+  React.useEffect(() => {
+    setCursor((c) => (total === 0 ? 0 : Math.min(c, total - 1)));
+  }, [total]);
+
   const choose = React.useCallback(
     (index: number) => {
+      if (total === 0) return;
       if (index < options.pages.length) {
-        navigate(options.pages[index].hash);
+        const page = options.pages[index];
+        if (page) navigate(page.hash);
       } else {
         const hit = options.items[index - options.pages.length];
         if (hit) navigate(`/package/${encodeURIComponent(hit.linkKey)}`);
       }
       setPalette(false);
     },
-    [navigate, options, setPalette],
+    [navigate, options, setPalette, total],
   );
 
   React.useEffect(() => {
@@ -223,7 +211,7 @@ export function CommandPalette() {
         setCursor((c) => (total === 0 ? 0 : (c - 1 + total) % total));
       } else if (e.key === "Enter") {
         e.preventDefault();
-        choose(cursor);
+        if (total > 0) choose(cursor);
       } else if (e.key === "Tab") {
         // Modal: keep Tab inside the dialog.
         const focusable = dialogRef.current?.querySelectorAll<HTMLElement>(
@@ -288,7 +276,7 @@ export function CommandPalette() {
               } else if (e.key === "Enter") {
                 e.preventDefault();
                 e.stopPropagation();
-                choose(cursor);
+                if (total > 0) choose(cursor);
               } else if (e.key === "Escape") {
                 e.preventDefault();
                 e.stopPropagation();

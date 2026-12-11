@@ -38,25 +38,36 @@ export interface CompareColumn {
 export async function GET(request: NextRequest) {
   try {
     const keysParam = request.nextUrl.searchParams.get("keys") ?? "";
-    const keys = keysParam
-      .split(",")
-      .map((k) => k.trim())
-      .filter(Boolean)
-      .slice(0, 4);
+    const decodedKeys = Array.from(
+      new Set(
+        keysParam
+          .split(",")
+          .map((key) => {
+            const trimmed = key.trim();
+            if (!trimmed) return "";
+            try {
+              return decodeURIComponent(trimmed).trim();
+            } catch {
+              return trimmed;
+            }
+          })
+          .filter(Boolean),
+      ),
+    ).slice(0, 4);
 
-    if (keys.length === 0) {
-      return NextResponse.json({ columns: [] });
+    if (decodedKeys.length === 0) {
+      return NextResponse.json(
+        { columns: [] },
+        {
+          headers: {
+            "Cache-Control": "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400",
+          },
+        },
+      );
     }
 
     const useD1 = isCloudflareWorkersRuntime();
     const dataset = useD1 ? null : await getDataset();
-    const decodedKeys = keys.map((key) => {
-      try {
-        return decodeURIComponent(key).trim();
-      } catch {
-        return key.trim();
-      }
-    });
     const rows = useD1
       ? await Promise.all(decodedKeys.map((decoded) => findListingD1(decoded)))
       : decodedKeys.map((decoded) => dataset!.byKey.get(decoded) ?? dataset!.byId.get(decoded) ?? null);
@@ -78,7 +89,7 @@ export async function GET(request: NextRequest) {
         source: row.source ?? "",
         installable: availability.installable,
         availabilityLabel: availability.label,
-        installCommand: `litespm install ${row.id}`,
+        installCommand: availability.installable ? `litespm install ${row.id}` : "",
         transport: row.transport ?? null,
         runtime: row.runtime ?? null,
         url: row.url ?? null,
@@ -103,7 +114,14 @@ export async function GET(request: NextRequest) {
       });
     }
 
-    return NextResponse.json({ columns });
+    return NextResponse.json(
+      { columns },
+      {
+        headers: {
+          "Cache-Control": "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400",
+        },
+      },
+    );
   } catch (error) {
     console.error("litespm compare failed", error);
     return NextResponse.json({ error: "Failed to compare packages" }, { status: 500 });

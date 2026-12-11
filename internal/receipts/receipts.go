@@ -196,26 +196,29 @@ func (s *Store) RecordReceipt(r Receipt) (*Invocation, error) {
 	r.PrevReceiptHash = s.lastHashLocked(r.ProviderInstance)
 	r.ReceiptHash = hashReceipt(&r)
 
-	inv, ok := s.invocs[id]
-	if !ok {
-		inv = &Invocation{InvocationID: id}
-		s.invocs[id] = inv
+	candidate := &Invocation{
+		InvocationID:     id,
+		CapabilityID:     r.CapabilityID,
+		ProviderInstance: r.ProviderInstance,
+		State:            r.Outcome,
+		Cancelled:        r.Outcome == OutcomeCancelled,
+		Receipt:          &r,
+		UpdatedAt:        time.Now().UTC(),
+	}
+	if err := s.appendLocked(candidate); err != nil {
+		return nil, err
+	}
+
+	if _, ok := s.invocs[id]; !ok {
 		s.seq[id] = s.nextSeq
 		s.nextSeq++
 	}
-	inv.CapabilityID = r.CapabilityID
-	inv.ProviderInstance = r.ProviderInstance
-	inv.State = r.Outcome
-	inv.Cancelled = r.Outcome == OutcomeCancelled
-	inv.Receipt = &r
-	inv.UpdatedAt = time.Now().UTC()
+	s.invocs[id] = candidate
 	s.order[r.ProviderInstance] = append(s.order[r.ProviderInstance], r.ReceiptHash)
 	// The invocation is terminal: nothing is left to cancel.
 	delete(s.cancels, id)
-	if err := s.appendLocked(inv); err != nil {
-		return nil, err
-	}
-	return inv, nil
+	cp := *candidate
+	return &cp, nil
 }
 
 // SetState moves a pending invocation to another non-terminal state (queued or
@@ -333,6 +336,15 @@ func (s *Store) Cancel(id string) (*Invocation, error) {
 		PrevReceiptHash:  s.lastHashLocked(instanceOf(inv)),
 	}
 	r.ReceiptHash = hashReceipt(r)
+	candidate := *inv
+	candidate.State = StateCancelled
+	candidate.Cancelled = true
+	candidate.Receipt = r
+	candidate.UpdatedAt = now
+	if err := s.appendLocked(&candidate); err != nil {
+		s.mu.Unlock()
+		return nil, err
+	}
 	inv.State = StateCancelled
 	inv.Cancelled = true
 	inv.Receipt = r
@@ -343,11 +355,7 @@ func (s *Store) Cancel(id string) (*Invocation, error) {
 	cancel := s.cancels[id]
 	delete(s.cancels, id)
 	cp := *inv
-	err := s.appendLocked(inv)
 	s.mu.Unlock()
-	if err != nil {
-		return nil, err
-	}
 	if cancel != nil {
 		cancel()
 	}
@@ -471,6 +479,7 @@ func hashReceipt(r *Receipt) string {
 		"capabilityId":      r.CapabilityID,
 		"endedAt":           r.EndedAt.UTC().Format(time.RFC3339Nano),
 		"inputDigest":       r.InputDigest,
+		"invocationId":      r.InvocationID,
 		"outcome":           r.Outcome,
 		"outputDigest":      r.OutputDigest,
 		"packageDigest":     r.PackageDigest,

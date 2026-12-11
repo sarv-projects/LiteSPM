@@ -27,12 +27,18 @@ if (!existsSync(path.join(standalone, "server.js"))) {
   process.exit(0);
 }
 
-for (const entry of readdirSync(standalone)) {
-  if (entry === ".env" || entry.startsWith(".env.")) {
-    rmSync(path.join(standalone, entry), { recursive: true, force: true });
-    console.log(`postbuild: removed ${entry} from the standalone tree`);
+function removeEnvFiles(dir) {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const fullPath = path.join(dir, entry.name);
+    if (entry.name === ".env" || entry.name.startsWith(".env.")) {
+      rmSync(fullPath, { recursive: true, force: true });
+      console.log(`postbuild: removed ${path.relative(standalone, fullPath)} from the standalone tree`);
+    } else if (entry.isDirectory()) {
+      removeEnvFiles(fullPath);
+    }
   }
 }
+removeEnvFiles(standalone);
 
 cpSync(path.join(root, ".next", "static"), path.join(standalone, ".next", "static"), {
   recursive: true,

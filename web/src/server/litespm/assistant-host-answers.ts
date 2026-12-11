@@ -1,5 +1,6 @@
 import type { KnowledgeHit } from "./assistant-knowledge";
 import type { AssistantToolResult } from "./assistant-tools";
+import { HOSTS } from "./hosts";
 
 const fence = String.fromCharCode(96).repeat(3);
 
@@ -33,7 +34,7 @@ export function buildHostSetupAnswer(
       "- `grok-build` – Grok Build",
       "- `zed` – Zed Editor",
       "",
-      "Run `litespm host list` in your terminal to see all 52 supported host adapters and their exact config paths.",
+      `Run \`litespm host list\` in your terminal to see all ${HOSTS.length} supported host adapters and their exact config paths.`,
     ].join("\n");
   }
 
@@ -47,7 +48,7 @@ export function buildHostSetupAnswer(
     projectScope: boolean;
     projectPath?: string | null;
   };
-  if (!host?.id || !host.name || !host.userPath || !host.keyPath) return null;
+  if (!host?.id || !host.name || (!host.userPath && !host.projectPath) || !host.keyPath) return null;
 
   const marker = (predicate: (hit: KnowledgeHit) => boolean) => {
     const index = hits.findIndex(predicate);
@@ -76,7 +77,7 @@ export function buildHostSetupAnswer(
     "**Host adapter details**",
     "- Config format: " + host.format.toUpperCase(),
     "- MCP config key: " + host.keyPath,
-    "- Registry default home-relative config path: " + host.userPath,
+    ...(host.userPath ? ["- Registry default home-relative config path: " + host.userPath] : []),
     "- Project-scoped setup: " + (host.projectScope ? "supported" : "not listed as supported"),
     "The CLI resolves the actual config file for the current machine; the path above is the registry default, not a file you need to create manually.",
   ];

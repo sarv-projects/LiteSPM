@@ -269,7 +269,7 @@ func promptUpdateScope(opts skillsUpdateOptions, entries []skills.LedgerEntry, c
 	fmt.Println("│  2) Global (user-wide)")
 	fmt.Println("│  3) Every scope")
 	fmt.Printf("│  Enter accepts the auto-detected scope (%s); or enter 1/2/3 > ", auto)
-	line, _ := bufio.NewReader(os.Stdin).ReadString('\n')
+	line, _ := bufio.NewReader(interactiveStdin()).ReadString('\n')
 	switch strings.ToLower(strings.TrimSpace(line)) {
 	case "1", "project":
 		opts.scope, opts.scopeGiven = "project", true

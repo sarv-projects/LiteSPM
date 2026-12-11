@@ -480,12 +480,12 @@ func runRestore(ctx context.Context, args []string) {
 		case "--dry-run":
 			dryRun = true
 		case "-h", "--help":
-			restoreUsage()
+			restoreUsage(os.Stdout)
 			return
 		default:
 			if strings.HasPrefix(a, "-") {
 				fmt.Fprintf(os.Stderr, "Error: unknown flag %q\n\n", a)
-				restoreUsage()
+				restoreUsage(os.Stderr)
 				os.Exit(2)
 			}
 			if installID != "" {
@@ -496,7 +496,7 @@ func runRestore(ctx context.Context, args []string) {
 		}
 	}
 	if installID == "" && hostID == "" {
-		restoreUsage()
+		restoreUsage(os.Stderr)
 		os.Exit(2)
 	}
 	if installID != "" && hostID != "" {
@@ -575,8 +575,8 @@ func runRestore(ctx context.Context, args []string) {
 	}
 }
 
-func restoreUsage() {
-	fmt.Println(`Usage:
+func restoreUsage(w *os.File) {
+	fmt.Fprintln(w, `Usage:
   litespm restore <installId|slug>   roll one install back to its exact pre-install state
   litespm restore --host <host-id>   roll back every install registered on one host
 
@@ -778,12 +778,125 @@ func tomlLeaf(name string, nonEmpty bool) diffLeaf {
 	if name == "" {
 		return diffLeaf{segments: nil, display: "(content before the first table header)"}
 	}
-	segs := strings.Split(name, ".")
+	segs, err := parseTOMLHeaderSegments(name)
+	if err != nil || len(segs) == 0 {
+		segs = strings.Split(name, ".")
+	}
 	d := name
 	if !nonEmpty {
 		d = name + " (empty in one side)"
 	}
 	return diffLeaf{segments: segs, display: d}
+}
+
+// stripTOMLComment removes a trailing unquoted `#` comment from a TOML line.
+func stripTOMLComment(line string) string {
+	var quote byte
+	escaped := false
+	for i := 0; i < len(line); i++ {
+		c := line[i]
+		if quote != 0 {
+			if quote == '"' && escaped {
+				escaped = false
+				continue
+			}
+			if quote == '"' && c == '\\' {
+				escaped = true
+				continue
+			}
+			if c == quote {
+				quote = 0
+			}
+			continue
+		}
+		if c == '"' || c == '\'' {
+			quote = c
+			continue
+		}
+		if c == '#' {
+			return line[:i]
+		}
+	}
+	return line
+}
+
+// parseTOMLHeaderSegments splits a TOML table header key into its unquoted
+// segments, supporting bare keys as well as basic ("...") and literal ('...')
+// quoted dotted keys such as `mcp_servers."my.server"`.
+func parseTOMLHeaderSegments(raw string) ([]string, error) {
+	s := strings.TrimSpace(raw)
+	if s == "" {
+		return nil, fmt.Errorf("empty table header")
+	}
+	var segs []string
+	for i := 0; i < len(s); {
+		for i < len(s) && (s[i] == ' ' || s[i] == '\t') {
+			i++
+		}
+		if i >= len(s) {
+			return nil, fmt.Errorf("trailing dot in table header %q", raw)
+		}
+		switch s[i] {
+		case '"':
+			i++
+			var b strings.Builder
+			closed := false
+			for i < len(s) {
+				c := s[i]
+				i++
+				if c == '\\' && i < len(s) {
+					b.WriteByte(s[i])
+					i++
+					continue
+				}
+				if c == '"' {
+					closed = true
+					break
+				}
+				b.WriteByte(c)
+			}
+			if !closed {
+				return nil, fmt.Errorf("unterminated quoted key in table header %q", raw)
+			}
+			segs = append(segs, b.String())
+		case '\'':
+			i++
+			start := i
+			for i < len(s) && s[i] != '\'' {
+				i++
+			}
+			if i >= len(s) {
+				return nil, fmt.Errorf("unterminated literal key in table header %q", raw)
+			}
+			segs = append(segs, s[start:i])
+			i++
+		default:
+			start := i
+			for i < len(s) && s[i] != '.' && s[i] != ' ' && s[i] != '\t' {
+				if s[i] == '"' || s[i] == '\'' {
+					return nil, fmt.Errorf("unexpected quote in bare key of table header %q", raw)
+				}
+				i++
+			}
+			if i == start {
+				return nil, fmt.Errorf("empty segment in table header %q", raw)
+			}
+			segs = append(segs, s[start:i])
+		}
+		for i < len(s) && (s[i] == ' ' || s[i] == '\t') {
+			i++
+		}
+		if i < len(s) {
+			if s[i] != '.' {
+				return nil, fmt.Errorf("expected '.' in table header %q", raw)
+			}
+			i++
+			if i >= len(s) {
+				return nil, fmt.Errorf("trailing '.' in table header %q", raw)
+			}
+		}
+	}
+	return segs, nil
 }
 
 // tomlSections parses a TOML document into section name -> body (the lines
@@ -797,17 +910,23 @@ func tomlSections(content string) (map[string]string, error) {
 	flush := func() { sections[current] = strings.TrimRight(buf.String(), "\n") }
 	seenHeader := false
 	for _, line := range strings.Split(content, "\n") {
-		trimmed := strings.TrimSpace(line)
+		trimmed := strings.TrimSpace(stripTOMLComment(line))
 		if strings.HasPrefix(trimmed, "[") {
-			if !strings.HasSuffix(trimmed, "]") && !strings.HasSuffix(trimmed, "]]") {
+			var name string
+			switch {
+			case strings.HasPrefix(trimmed, "[[") && strings.HasSuffix(trimmed, "]]") && len(trimmed) >= 4:
+				name = strings.TrimSpace(trimmed[2 : len(trimmed)-2])
+			case strings.HasSuffix(trimmed, "]") && len(trimmed) >= 2:
+				name = strings.TrimSpace(trimmed[1 : len(trimmed)-1])
+			default:
 				return nil, fmt.Errorf("line %q looks like a malformed table header", trimmed)
+			}
+			if _, err := parseTOMLHeaderSegments(name); err != nil {
+				return nil, fmt.Errorf("line %q: %w", trimmed, err)
 			}
 			flush()
 			buf.Reset()
-			name := strings.TrimSuffix(strings.TrimPrefix(trimmed, "["), "]")
-			name = strings.TrimPrefix(name, "[")
-			name = strings.TrimSuffix(name, "]")
-			current = strings.TrimSpace(name)
+			current = name
 			seenHeader = true
 			continue
 		}

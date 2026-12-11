@@ -16,7 +16,11 @@ export async function GET() {
   if (!content) {
     return new NextResponse("#!/bin/sh\necho 'LiteSPM installer temporarily unavailable'; exit 1;\n", {
       status: 500,
-      headers: { "Content-Type": "text/plain" },
+      headers: {
+        "Content-Type": "text/plain",
+        "Cache-Control": "no-store",
+        "X-Content-Type-Options": "nosniff",
+      },
     });
   }
 
@@ -26,6 +30,7 @@ export async function GET() {
       "Content-Type": "text/x-shellscript; charset=utf-8",
       "Cache-Control": "public, max-age=300, stale-while-revalidate=86400",
       "Access-Control-Allow-Origin": "*",
+      "X-Content-Type-Options": "nosniff",
     },
   });
 }

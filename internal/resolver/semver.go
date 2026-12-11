@@ -215,6 +215,15 @@ type Comparator struct {
 
 // Matches checks if a version satisfies this comparator.
 func (c Comparator) Matches(v Version) bool {
+	if v.Implicit || c.Version.Implicit {
+		switch c.Operator {
+		case "", "=", "==":
+			return v.Implicit && c.Version.Implicit
+		default:
+			return false
+		}
+	}
+
 	cmp := v.Compare(c.Version)
 
 	switch c.Operator {

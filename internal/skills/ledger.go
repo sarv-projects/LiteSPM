@@ -302,13 +302,23 @@ func (l *Ledger) addLocked(entries []LedgerEntry) error {
 
 // All returns every recorded entry.
 func (l *Ledger) All() ([]LedgerEntry, error) {
-	return l.read()
+	var entries []LedgerEntry
+	err := l.withLock(func() error {
+		var rerr error
+		entries, rerr = l.read()
+		return rerr
+	})
+	return entries, err
 }
 
 // Skills returns the distinct skill names that have been installed.
 func (l *Ledger) Skills() ([]string, error) {
-	entries, err := l.read()
-	if err != nil {
+	var entries []LedgerEntry
+	if err := l.withLock(func() error {
+		var rerr error
+		entries, rerr = l.read()
+		return rerr
+	}); err != nil {
 		return nil, err
 	}
 	seen := map[string]bool{}

@@ -52,6 +52,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 	"time"
 
@@ -280,6 +281,11 @@ func (f *GitTreeFetcher) FetchTree(ctx context.Context, resolved *ResolvedGitTre
 	if _, err := f.run(ctx, env, repo,
 		"-c", "init.templateDir="+templateDir,
 		"-c", "credential.helper=",
+		"-c", "filter.lfs.required=false",
+		"-c", "filter.lfs.smudge=",
+		"-c", "filter.lfs.clean=",
+		"-c", "filter.lfs.process=",
+		"-c", "http.proxy=",
 		"init", "--quiet"); err != nil {
 		return nil, err
 	}
@@ -288,6 +294,11 @@ func (f *GitTreeFetcher) FetchTree(ctx context.Context, resolved *ResolvedGitTre
 	}
 	if _, err := f.run(ctx, env, repo,
 		"-c", "credential.helper=",
+		"-c", "filter.lfs.required=false",
+		"-c", "filter.lfs.smudge=",
+		"-c", "filter.lfs.clean=",
+		"-c", "filter.lfs.process=",
+		"-c", "http.proxy=",
 		"fetch", "--quiet", "--depth", "1", "--no-tags",
 		"--no-recurse-submodules", "origin", resolved.Commit); err != nil {
 		return nil, f.fetchFailure(resolved, err)
@@ -366,18 +377,57 @@ func (f *GitTreeFetcher) fetchFailure(resolved *ResolvedGitTree, err error) erro
 		fmt.Sprintf("fetching the pinned commit %s from %s failed: %s", resolved.Commit, resolved.RepoURL, detail))
 }
 
+// limitedArchiveWriter bounds the number of compressed bytes written to disk
+// while `git archive` streams, failing immediately instead of waiting until
+// the full archive has been written.
+type limitedArchiveWriter struct {
+	w        io.Writer
+	limit    int64
+	written  int64
+	exceeded bool
+}
+
+func (l *limitedArchiveWriter) Write(p []byte) (int, error) {
+	if l.limit > 0 && l.written+int64(len(p)) > l.limit {
+		l.exceeded = true
+		return 0, domain.ErrArchiveSlip(fmt.Sprintf(
+			"the archive of the pinned tree exceeds the %d byte limit", l.limit))
+	}
+	n, err := l.w.Write(p)
+	l.written += int64(n)
+	return n, err
+}
+
 // archive streams `git archive` for the treeish into a gzip file and returns
 // the archive's size. The gzip stream is what the extractor reads, so the
 // compression-ratio bound applies to the bytes the tree actually expands to.
 func (f *GitTreeFetcher) archive(ctx context.Context, env []string, repo, treeish, dest string) (int64, error) {
+	runCtx, cancel := context.WithTimeout(ctx, f.opts.Timeout)
+	defer cancel()
+
 	out, err := os.Create(dest)
 	if err != nil {
 		return 0, fmt.Errorf("create the archive file: %w", err)
 	}
-	defer out.Close()
+	closed := false
+	closeOut := func() {
+		if !closed {
+			closed = true
+			_ = out.Close()
+		}
+	}
+	defer closeOut()
 
-	gz := gzip.NewWriter(out)
-	cmd := exec.CommandContext(ctx, f.opts.GitBinary, "-C", repo, "archive", "--format=tar", treeish)
+	lw := &limitedArchiveWriter{w: out, limit: f.opts.MaxArchiveBytes}
+	gz := gzip.NewWriter(lw)
+	cmd := exec.CommandContext(runCtx, f.opts.GitBinary,
+		"-c", "credential.helper=",
+		"-c", "filter.lfs.required=false",
+		"-c", "filter.lfs.smudge=",
+		"-c", "filter.lfs.clean=",
+		"-c", "filter.lfs.process=",
+		"-c", "http.proxy=",
+		"-C", repo, "archive", "--format=tar", treeish)
 	cmd.Env = env
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
@@ -386,8 +436,19 @@ func (f *GitTreeFetcher) archive(ctx context.Context, env []string, repo, treeis
 	if cerr := gz.Close(); cerr != nil && runErr == nil {
 		runErr = cerr
 	}
-	if runErr != nil {
+	if lw.exceeded {
+		closeOut()
 		_ = os.Remove(dest)
+		return 0, domain.ErrArchiveSlip(fmt.Sprintf(
+			"the archive of the pinned tree exceeds the %d byte limit", f.opts.MaxArchiveBytes))
+	}
+	if runErr != nil {
+		closeOut()
+		_ = os.Remove(dest)
+		if runCtx.Err() == context.DeadlineExceeded {
+			return 0, domain.ErrArtifactUnavailable("",
+				fmt.Sprintf("git archive %s timed out after %s", treeish, f.opts.Timeout))
+		}
 		return 0, domain.ErrArtifactUnavailable("",
 			fmt.Sprintf("the pinned tree %s could not be archived: %v %s", treeish, runErr, strings.TrimSpace(stderr.String())))
 	}
@@ -395,7 +456,8 @@ func (f *GitTreeFetcher) archive(ctx context.Context, env []string, repo, treeis
 	if err != nil {
 		return 0, fmt.Errorf("stat the archive file: %w", err)
 	}
-	if info.Size() > f.opts.MaxArchiveBytes {
+	if f.opts.MaxArchiveBytes > 0 && info.Size() > f.opts.MaxArchiveBytes {
+		closeOut()
 		_ = os.Remove(dest)
 		return 0, domain.ErrArchiveSlip(fmt.Sprintf(
 			"the archive of the pinned tree is %d bytes, over the %d byte limit", info.Size(), f.opts.MaxArchiveBytes))
@@ -473,15 +535,25 @@ func gitCloneEnv(locator, emptyConfig string) map[string]string {
 		"GIT_ASKPASS":         "",
 		"SSH_ASKPASS":         "",
 		"GIT_LFS_SKIP_SMUDGE": "1",
-		"filter.lfs.required": "false",
-		"filter.lfs.smudge":   "",
-		"filter.lfs.clean":    "",
-		"filter.lfs.process":  "",
 		"GIT_CONFIG_GLOBAL":   emptyConfig,
 		"GIT_CONFIG_SYSTEM":   emptyConfig,
 		"GIT_CONFIG_NOSYSTEM": "1",
 		"GIT_ATTR_NOSYSTEM":   "1",
 	}
+}
+
+// isBlockedAmbientGitEnv returns true for ambient environment variables that
+// could inject proxy routes or arbitrary git configuration overrides into the
+// child git process.
+func isBlockedAmbientGitEnv(key string) bool {
+	upper := strings.ToUpper(key)
+	switch upper {
+	case "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY",
+		"GIT_CONFIG_PARAMETERS", "GIT_CONFIG_COUNT":
+		return true
+	}
+	return strings.HasPrefix(upper, "GIT_CONFIG_KEY_") ||
+		strings.HasPrefix(upper, "GIT_CONFIG_VALUE_")
 }
 
 // gitEnv merges the hardening overrides into the ambient environment.
@@ -492,10 +564,26 @@ func gitCloneEnv(locator, emptyConfig string) map[string]string {
 // GIT_ALLOW_PROTOCOL=file would otherwise win over the https-only rule.
 func gitEnv(overrides map[string]string) []string {
 	base := os.Environ()
+	caseInsensitive := runtime.GOOS == "windows"
+	overrideSet := make(map[string]struct{}, len(overrides))
+	for k := range overrides {
+		if caseInsensitive {
+			overrideSet[strings.ToUpper(k)] = struct{}{}
+		} else {
+			overrideSet[k] = struct{}{}
+		}
+	}
 	out := make([]string, 0, len(base)+len(overrides))
 	for _, kv := range base {
 		key, _, _ := strings.Cut(kv, "=")
-		if _, replaced := overrides[key]; replaced {
+		if isBlockedAmbientGitEnv(key) {
+			continue
+		}
+		lookup := key
+		if caseInsensitive {
+			lookup = strings.ToUpper(key)
+		}
+		if _, replaced := overrideSet[lookup]; replaced {
 			continue
 		}
 		out = append(out, kv)

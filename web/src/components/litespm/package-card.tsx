@@ -10,9 +10,11 @@ import { displayPackageName, formatFull, formatCompact, formatVersion } from "@/
 import { useWatchlist } from "@/lib/litespm/hooks";
 import type { CatalogHit } from "@/lib/litespm/types";
 import { shellArg } from "@/lib/litespm/shell";
+import facts from "@/lib/litespm/site-facts.json";
 import { NavLink } from "./nav-link";
 import { AvailabilityBadge, KindBadge } from "./primitives";
 
+const MAX_PREFETCH_CACHE = 100;
 export const PACKAGE_DETAIL_PREFETCH_CACHE = new Map<string, unknown>();
 
 function prefetchPackage(linkKey: string) {
@@ -21,6 +23,10 @@ function prefetchPackage(linkKey: string) {
     .then((r) => (r.status === 404 ? null : r.json()))
     .then((data) => {
       if (data?.found && data.detail) {
+        if (PACKAGE_DETAIL_PREFETCH_CACHE.size >= MAX_PREFETCH_CACHE) {
+          const oldestKey = PACKAGE_DETAIL_PREFETCH_CACHE.keys().next().value;
+          if (oldestKey !== undefined) PACKAGE_DETAIL_PREFETCH_CACHE.delete(oldestKey);
+        }
         PACKAGE_DETAIL_PREFETCH_CACHE.set(linkKey, data);
       }
     })
@@ -196,18 +202,18 @@ export function PackageCard({
               : requiredPluginHost
               ? `${requiredPluginHost.label} only`
               : hit.kind === "skill"
-              ? "81 skill targets"
+              ? `${facts.skillTargets} skill targets`
               : hit.kind === "plugin"
               ? "Portable hosts"
               : hit.transport && hit.transport.toLowerCase() !== "stdio"
-              ? "47 remote hosts"
-              : "52 hosts"}
+              ? `${facts.remoteHosts} remote hosts`
+              : `${facts.hosts} hosts`}
           </span>
         )}
       </div>
 
       {hit.installable && incompatibleAgent && requiredPluginHost && (
-        <div className="relative z-10 mt-3 flex min-h-[34px] w-full items-center justify-between gap-2 rounded-lg border border-amber-500/35 bg-amber-500/10 px-2.5 py-1.5 text-[11px] font-medium text-amber-600 dark:text-amber-300">
+        <div className="pointer-events-none mt-3 flex min-h-[34px] w-full items-center justify-between gap-2 rounded-lg border border-amber-500/35 bg-amber-500/10 px-2.5 py-1.5 text-[11px] font-medium text-amber-600 dark:text-amber-300">
           <span className="truncate">Requires {requiredPluginHost.label}</span>
           <span className="shrink-0 font-mono text-[10.5px]">Open details →</span>
         </div>

@@ -61,8 +61,8 @@ func TestPolicyDefaultsFromFailsClosedWithoutConfig(t *testing.T) {
 	}
 }
 
-// End to end: a project's .litespm/config.toml read through the same helper
-// the CLI uses ends up governing an engine's decisions.
+// End to end: an untrusted project .litespm/config.toml must NOT weaken
+// policy defaults, while explicit user env config reaches the policy engine.
 func TestProjectConfigReachesPolicyEngine(t *testing.T) {
 	for _, v := range []string{"LITESPM_POLICY_DEFAULT_LEVEL", "LITEPSM_POLICY_DEFAULT_LEVEL"} {
 		t.Setenv(v, "")
@@ -86,18 +86,21 @@ func TestProjectConfigReachesPolicyEngine(t *testing.T) {
 		Actor: "user", TargetRef: "pkg:from-project", Operation: "install",
 		Effects: []policy.EffectDeclaration{{Effect: policy.EffectPackageInstall, Provenance: domain.ProvenanceCurated}},
 	})
-	if dec.Decision != policy.DecisionAllow {
-		t.Fatalf("project policy level did not reach the engine: %+v", dec)
+	if dec.Decision != policy.DecisionAsk {
+		t.Fatalf("untrusted project config must not weaken policy default_level: %+v", dec)
 	}
 
-	// With the level back at the default, the same input asks again.
-	engDefault := policy.NewEngineWithDefaults(nil, nil, policyDefaultsFrom(&config.Config{
-		Policy: config.PolicyConfig{DefaultLevel: policy.LevelAskOnce, EnforceSignatures: true},
-	}))
-	if dec := engDefault.Evaluate(context.Background(), policy.PolicyInput{
+	// Explicit user environment configuration still reaches the engine.
+	t.Setenv("LITESPM_POLICY_DEFAULT_LEVEL", "trust_curated")
+	cfgEnv, err := config.LoadCurrentConfig()
+	if err != nil {
+		t.Fatalf("LoadCurrentConfig (env): %v", err)
+	}
+	engEnv := policy.NewEngineWithDefaults(nil, nil, policyDefaultsFrom(cfgEnv))
+	if dec := engEnv.Evaluate(context.Background(), policy.PolicyInput{
 		Actor: "user", TargetRef: "pkg:from-project", Operation: "install",
-		Effects: []policy.EffectDeclaration{{Effect: policy.EffectPackageInstall}},
-	}); dec.Decision != policy.DecisionAsk {
-		t.Fatalf("ask_once baseline changed: %+v", dec)
+		Effects: []policy.EffectDeclaration{{Effect: policy.EffectPackageInstall, Provenance: domain.ProvenanceCurated}},
+	}); dec.Decision != policy.DecisionAllow {
+		t.Fatalf("env policy level did not reach the engine: %+v", dec)
 	}
 }

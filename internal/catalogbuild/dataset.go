@@ -178,6 +178,8 @@ type DatasetRow struct {
 	// values). Empty means discovery_only: heuristic ingestion never proved a
 	// version or launch line.
 	Installability string `json:"installability"`
+	// Stars carries the hydrated GitHub repository star count when available.
+	Stars *int `json:"stars,omitempty"`
 }
 
 // ParseDataset decodes and validates dataset bytes fail-closed. Every row must
@@ -407,6 +409,11 @@ func convertRow(row DatasetRow, releaseID string, ingestedAt time.Time) (*domain
 		versionSummaries = []domain.VersionSummary{{Version: versionForRecord}}
 	}
 
+	stars := 0
+	if row.Stars != nil && *row.Stars > 0 {
+		stars = *row.Stars
+	}
+
 	listing := &domain.Listing{
 		SchemaVersion: 1,
 		ID:            row.ID,
@@ -429,7 +436,8 @@ func convertRow(row DatasetRow, releaseID string, ingestedAt time.Time) (*domain
 		RequirementsSummary:  []string{},
 		CompatibilitySummary: []domain.CompatibilityFact{},
 		VerificationSummary: domain.VerificationSummary{
-			Level: "unverified",
+			Level:      "unverified",
+			ScoreStars: stars,
 		},
 		Provenance: domain.ProvenanceRecord{
 			SourceSnapshotID: row.SourceSnapshotID,

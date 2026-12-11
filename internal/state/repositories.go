@@ -1013,52 +1013,60 @@ func (db *DB) GetActiveGrant(ctx context.Context, capabilityID, schemaFingerprin
 	query := `
 	SELECT grant_id, capability_id, schema_fingerprint, cas_tree_digest, endpoint_origin, server_version_digest, status, granted_at, expires_at
 	FROM capability_grants
-	WHERE capability_id = ? AND schema_fingerprint = ? AND status = 'active';`
+	WHERE capability_id = ? AND schema_fingerprint = ? AND status = 'active'
+	ORDER BY granted_at DESC, grant_id DESC;`
 
-	var g domain.CapabilityGrant
-	var casDigest, origin, srvVer sql.NullString
-	var exp sql.NullTime
-
-	err := db.raw.QueryRowContext(ctx, query, capabilityID, schemaFingerprint).Scan(
-		&g.GrantID,
-		&g.CapabilityID,
-		&g.SchemaFingerprint,
-		&casDigest,
-		&origin,
-		&srvVer,
-		&g.Status,
-		&g.CreatedAt,
-		&exp,
-	)
+	rows, err := db.raw.QueryContext(ctx, query, capabilityID, schemaFingerprint)
 	if err != nil {
-		if err == sql.ErrNoRows {
-			return nil, domain.ErrNotFound("capability_grant", capabilityID)
+		return nil, err
+	}
+	defer rows.Close()
+
+	now := time.Now().UTC()
+	for rows.Next() {
+		var g domain.CapabilityGrant
+		var casDigest, origin, srvVer sql.NullString
+		var exp sql.NullTime
+
+		if err := rows.Scan(
+			&g.GrantID,
+			&g.CapabilityID,
+			&g.SchemaFingerprint,
+			&casDigest,
+			&origin,
+			&srvVer,
+			&g.Status,
+			&g.CreatedAt,
+			&exp,
+		); err != nil {
+			return nil, err
 		}
+
+		if casDigest.Valid {
+			g.CASTreeDigest = casDigest.String
+		}
+		if origin.Valid {
+			g.EndpointOrigin = origin.String
+		}
+		if srvVer.Valid {
+			g.ServerVersionDigest = srvVer.String
+		}
+		if exp.Valid {
+			t := exp.Time
+			g.ExpiresAt = &t
+		}
+		// Evaluate expiry in Go so mixed timestamp layouts remain safe, and
+		// continue scanning if an older or stale active row has already expired.
+		if g.ExpiresAt != nil && !g.ExpiresAt.After(now) {
+			continue
+		}
+		return &g, nil
+	}
+	if err := rows.Err(); err != nil {
 		return nil, err
 	}
 
-	if casDigest.Valid {
-		g.CASTreeDigest = casDigest.String
-	}
-	if origin.Valid {
-		g.EndpointOrigin = origin.String
-	}
-	if srvVer.Valid {
-		g.ServerVersionDigest = srvVer.String
-	}
-	if exp.Valid {
-		g.ExpiresAt = &exp.Time
-	}
-	// The expiry is evaluated HERE, in Go, for the same reason the approvals
-	// table does it: the column holds a fixed-width UTC timestamp and the
-	// comparison is a timestamp comparison, not a text comparison against
-	// CURRENT_TIMESTAMP. A grant whose expiry has passed is not an active
-	// grant, whatever the column says.
-	if g.ExpiresAt != nil && !g.ExpiresAt.After(time.Now().UTC()) {
-		return nil, domain.ErrNotFound("capability_grant", capabilityID)
-	}
-
-	return &g, nil
+	return nil, domain.ErrNotFound("capability_grant", capabilityID)
 }
 
 // ListCapabilityGrants returns capability grants, optionally filtered by

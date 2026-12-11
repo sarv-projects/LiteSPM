@@ -3,6 +3,8 @@ import { availabilityOf } from "@/server/litespm/availability";
 import { getD1, isCloudflareWorkersRuntime, readPrecomputedJson } from "@/server/litespm/d1-catalog";
 import { getDataset } from "@/server/litespm/dataset";
 
+export const revalidate = 3600;
+
 const SITE_ORIGIN = process.env.NEXT_PUBLIC_SITE_ORIGIN || "https://litespm-web.sarveshbh-2022.workers.dev";
 
 const DOC_SECTIONS = [

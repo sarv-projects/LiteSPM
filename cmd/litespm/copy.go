@@ -203,7 +203,7 @@ func runCopyTo(out io.Writer, args []string) int {
 	flags, err := parseCopyFlags(args)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "copy: %v\n", err)
-		fmt.Fprint(out, copyUsage)
+		fmt.Fprint(os.Stderr, copyUsage)
 		return 2
 	}
 	if flags.showHelp {
@@ -215,12 +215,12 @@ func runCopyTo(out io.Writer, args []string) int {
 	// before a single config is read.
 	if flags.from == "" {
 		fmt.Fprintln(os.Stderr, "copy: missing --from <host>")
-		fmt.Fprint(out, copyUsage)
+		fmt.Fprint(os.Stderr, copyUsage)
 		return 2
 	}
 	if flags.to == "" {
 		fmt.Fprintln(os.Stderr, "copy: missing --to <host>")
-		fmt.Fprint(out, copyUsage)
+		fmt.Fprint(os.Stderr, copyUsage)
 		return 2
 	}
 	srcAdapter, err := host.GetAdapter(flags.from)
@@ -268,9 +268,13 @@ func runCopyTo(out io.Writer, args []string) int {
 		// Adapters resolve project-scope config paths against the working
 		// directory; entering the named project is what makes --project mean
 		// one thing for MCP configs and for skill directories alike.
+		origCWD, cwdErr := os.Getwd()
 		if err := os.Chdir(abs); err != nil {
 			fmt.Fprintf(os.Stderr, "copy: --project %s: %v\n", flags.project, err)
 			return 2
+		}
+		if cwdErr == nil {
+			defer func() { _ = os.Chdir(origCWD) }()
 		}
 		scope = domain.ScopeProject
 		projectRoot = abs
@@ -899,7 +903,7 @@ func applyCopyPlan(out io.Writer, plan *porting.CopyPlan, paths *config.Platform
 			}
 			if err == nil {
 				res, err = applySkillItem(ctx, db, paths, skillLedger, skillInstaller,
-					srcHost, tgt.To, scope, item, force, tgt.SkillDir)
+					srcHost, tgt.To, scope, projectRoot, item, force, tgt.SkillDir)
 			}
 		default:
 			err = fmt.Errorf("LPSM-COPY-003: kind %q is not portable in v1", item.Kind)
@@ -1012,6 +1016,7 @@ func applyMCPItem(ctx context.Context, db *state.DB, paths *config.PlatformPaths
 		if err := db.SaveHostRegistrationExec(ctx, tx, &domain.HostRegistrationRecord{
 			HostID:           written.HostID,
 			Scope:            scope,
+			WorkspaceID:      workspaceID,
 			ConfigPath:       written.ConfigPath,
 			ConfigFormat:     string(hostConfigFormatFor(written.HostID)),
 			ManagedEntryKey:  item.ID,
@@ -1114,7 +1119,7 @@ func newCopySkillWriter(db *state.DB, dataRoot string) (*skills.Ledger, *skills.
 // entry), then verifies by content digest before committing state.
 func applySkillItem(ctx context.Context, db *state.DB, paths *config.PlatformPaths,
 	ledger *skills.Ledger, installer *skills.Installer,
-	srcHost, hostID string, scope domain.InstallScope, item porting.CopyItem,
+	srcHost, hostID string, scope domain.InstallScope, projectRoot string, item porting.CopyItem,
 	force bool, targetSkillDir string) (copyItemResult, error) {
 	res := copyItemResult{Item: item}
 	if targetSkillDir == "" {
@@ -1208,10 +1213,10 @@ func applySkillItem(ctx context.Context, db *state.DB, paths *config.PlatformPat
 	listingID := porting.AdoptedListingID(item.Kind, srcHost, item.ID)
 	workspaceID := ""
 	scopePart := string(scope)
-	projectRoot := ""
-	if scope == domain.ScopeProject && targetSkillDir != "" {
-		projectRoot = filepath.Dir(filepath.Dir(filepath.Clean(targetSkillDir)))
-		workspaceID = domain.WorkspaceIDForProjectRoot(projectRoot)
+	recordRoot := ""
+	if scope == domain.ScopeProject && projectRoot != "" {
+		recordRoot = projectRoot
+		workspaceID = domain.WorkspaceIDForProjectRoot(recordRoot)
 		scopePart = "project_" + shortDigest(workspaceID)
 	}
 	installID := fmt.Sprintf("inst_%s_%s_%s_%s", scopePart, safeInstallIDPart(hostID), safeInstallIDPart(listingID), shortDigest(entry.ContentDigest))
@@ -1228,7 +1233,7 @@ func applySkillItem(ctx context.Context, db *state.DB, paths *config.PlatformPat
 		TreeDigest:  entry.ContentDigest,
 		InstallPath: dest,
 		Scope:       scope,
-		ProjectRoot: projectRoot,
+		ProjectRoot: recordRoot,
 		WorkspaceID: workspaceID,
 		Status:      domain.InstallActive,
 		InstalledAt: now,

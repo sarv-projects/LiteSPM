@@ -161,7 +161,7 @@ export function PackageView({ linkKey, initial }: { linkKey: string; initial?: P
     );
   }
 
-  return <PackageDetailBody data={data} />;
+  return <PackageDetailBody key={data.linkKey} data={data} />;
 }
 
 function PackageDetailBody({ data }: { data: PackageDetailData }) {
@@ -270,9 +270,11 @@ function PackageDetailBody({ data }: { data: PackageDetailData }) {
                     {id === "claude-code" ? "Claude Code" : id === "codex" ? "Codex" : "Cursor"}
                   </span>
                 ))}
-                <span className="rounded-full border border-border/60 bg-muted/40 px-2 py-0.5 font-mono text-[10.5px] uppercase tracking-wide text-muted-foreground">
-                  +{data.installTargets.length} targets
-                </span>
+                {data.installTargets.length > 3 && (
+                  <span className="rounded-full border border-border/60 bg-muted/40 px-2 py-0.5 font-mono text-[10.5px] uppercase tracking-wide text-muted-foreground">
+                    +{Math.max(0, data.installTargets.length - 3)} more
+                  </span>
+                )}
               </span>
             )}
 

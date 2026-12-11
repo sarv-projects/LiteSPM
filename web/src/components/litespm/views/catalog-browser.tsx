@@ -35,6 +35,7 @@ import {
 } from "@/lib/litespm/router";
 import { useDebounced } from "@/lib/litespm/hooks";
 import DEFAULT_FACETS from "@/lib/litespm/default-facets.json";
+import facts from "@/lib/litespm/site-facts.json";
 import { formatFull } from "@/lib/litespm/format";
 import type { CatalogFacets, CatalogListResponse } from "@/lib/litespm/types";
 import { NavLink } from "../nav-link";
@@ -87,10 +88,19 @@ function paramsFor(query: ExploreQuery): URLSearchParams {
   return params;
 }
 
+const MAX_CATALOG_CACHE = 100;
 const CATALOG_QUERY_CACHE = new Map<string, CatalogListResponse>();
 const FACET_CACHE = new Map<string, CatalogFacets>([
   ["", DEFAULT_FACETS as unknown as CatalogFacets],
 ]);
+
+function setBoundedCache<K, V>(cache: Map<K, V>, key: K, value: V, max = MAX_CATALOG_CACHE) {
+  if (!cache.has(key) && cache.size >= max) {
+    const oldest = cache.keys().next().value;
+    if (oldest !== undefined) cache.delete(oldest);
+  }
+  cache.set(key, value);
+}
 
 /**
  * The one catalog surface behind `/marketplace`. Every keystroke becomes a
@@ -174,7 +184,7 @@ export function CatalogBrowser({ query, tab }: { query: ExploreQuery; tab: Marke
       })
       .then((response) => {
         window.clearTimeout(timer);
-        CATALOG_QUERY_CACHE.set(cacheKey, response);
+        setBoundedCache(CATALOG_QUERY_CACHE, cacheKey, response);
         setLoaded({ key: cacheKey, queryText: committedQuery, response });
         setLoading(false);
       })
@@ -207,7 +217,7 @@ export function CatalogBrowser({ query, tab }: { query: ExploreQuery; tab: Marke
       .then((r) => (r.ok ? (r.json() as Promise<CatalogListResponse>) : null))
       .then((response) => {
         if (response?.facets) {
-          FACET_CACHE.set(facetKey, response.facets);
+          setBoundedCache(FACET_CACHE, facetKey, response.facets);
           setFacets(response.facets);
         }
       })
@@ -252,7 +262,7 @@ export function CatalogBrowser({ query, tab }: { query: ExploreQuery; tab: Marke
     (query.installability ? 1 : 0) +
     (query.transport ? 1 : 0) +
     (query.host ? 1 : 0) +
-    (query.installable ? 1 : 0);
+    (query.installable === "0" ? 1 : 0);
 
   const page = data?.page ?? 1;
   const pageCount = data?.pageCount ?? 1;
@@ -264,7 +274,7 @@ export function CatalogBrowser({ query, tab }: { query: ExploreQuery; tab: Marke
     !query.installability &&
     !query.transport &&
     !query.host &&
-    !query.installable;
+    query.installable !== "0";
 
   const pendingQuery = searchText.trim();
   const isSearchTransitioning =
@@ -281,7 +291,7 @@ export function CatalogBrowser({ query, tab }: { query: ExploreQuery; tab: Marke
       : loaded
         ? `${formatFull(loaded.response.total)} distinct tool${loaded.response.total === 1 ? "" : "s"}${
             isUnfiltered && tab === "all"
-              ? ` (from ${formatFull(loaded.response.uniqueListings ?? 69311)} unique catalog listings)`
+              ? ` (from ${formatFull(loaded.response.uniqueListings ?? facts.listings)} unique catalog listings)`
               : ""
           }${loaded.queryText ? ` for “${loaded.queryText}”` : ""} · page ${formatFull(page)} of ${formatFull(pageCount)}`
         : "";
@@ -360,27 +370,26 @@ export function CatalogBrowser({ query, tab }: { query: ExploreQuery; tab: Marke
             </span>
           )}
         </Button>
-        <Select
-          value={query.sort ?? (query.q ? "relevance" : "rank")}
-          onValueChange={(v) => setParam("sort", v === "rank" && !query.q ? undefined : (v as SortKey))}
-        >
-          <SelectTrigger className="h-11 w-[168px] rounded-xl text-[12.5px]" aria-label="Sort">
-            <SlidersHorizontal className="h-3.5 w-3.5 text-muted-foreground" />
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent className="z-50 border border-border bg-popover text-popover-foreground shadow-xl">
-            <SelectItem value="rank">
-              <span className="inline-flex items-center gap-1.5">
-                Top ranked <RankExplainer />
-              </span>
-            </SelectItem>
-            <SelectItem value="relevance">Relevance</SelectItem>
-            <SelectItem value="stars">Most starred</SelectItem>
-            <SelectItem value="name">Name A→Z</SelectItem>
-            <SelectItem value="kind">Kind</SelectItem>
-            <SelectItem value="publisher">Publisher</SelectItem>
-          </SelectContent>
-        </Select>
+        <div className="flex items-center gap-1.5">
+          <Select
+            value={query.sort ?? (query.q ? "relevance" : "rank")}
+            onValueChange={(v) => setParam("sort", v === "rank" && !query.q ? undefined : (v as SortKey))}
+          >
+            <SelectTrigger className="h-11 w-[168px] rounded-xl text-[12.5px]" aria-label="Sort">
+              <SlidersHorizontal className="h-3.5 w-3.5 text-muted-foreground" />
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent className="z-50 border border-border bg-popover text-popover-foreground shadow-xl">
+              <SelectItem value="rank">Top ranked</SelectItem>
+              <SelectItem value="relevance">Relevance</SelectItem>
+              <SelectItem value="stars">Most starred</SelectItem>
+              <SelectItem value="name">Name A→Z</SelectItem>
+              <SelectItem value="kind">Kind</SelectItem>
+              <SelectItem value="publisher">Publisher</SelectItem>
+            </SelectContent>
+          </Select>
+          <RankExplainer />
+        </div>
       </div>
 
       <div className="mt-3 flex w-full min-w-0 flex-wrap items-center justify-between gap-2">
@@ -576,7 +585,7 @@ export function CatalogBrowser({ query, tab }: { query: ExploreQuery; tab: Marke
                   {query.installable === "1" && (
                     <button
                       type="button"
-                      onClick={() => setParam("installable")}
+                      onClick={() => setParam("installable", "0")}
                       className="inline-flex items-center gap-1 rounded-full border border-border/70 bg-card px-2.5 py-1 text-[11.5px] hover:border-brand/40"
                     >
                       Installable only <X className="h-3 w-3" />
@@ -702,10 +711,10 @@ export function CatalogBrowser({ query, tab }: { query: ExploreQuery; tab: Marke
                     Search across all kinds
                   </Button>
                 )}
-                {query.installable === "1" && (
+                {query.installable !== "0" && (
                   <Button
                     variant="outline"
-                    onClick={() => navigate(exploreHash({ ...query, installable: undefined, page: 1 }, tab))}
+                    onClick={() => navigate(exploreHash({ ...query, installable: "0", page: 1 }, tab))}
                   >
                     Include listing-only results
                   </Button>

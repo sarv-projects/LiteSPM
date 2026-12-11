@@ -631,8 +631,10 @@ func (m *searchPromptModel) View() string {
 	b.WriteString(uiBar + "  ")
 	if m.opts.Single {
 		b.WriteString(uiDim.Render("↑↓ move · enter select · esc cancel"))
-	} else {
+	} else if m.opts.SelectAll {
 		b.WriteString(uiDim.Render("↑↓ move · space/tab toggle · ctrl+a all · enter confirm · esc cancel"))
+	} else {
+		b.WriteString(uiDim.Render("↑↓ move · space/tab toggle · enter confirm · esc cancel"))
 	}
 	b.WriteString("\n")
 	b.WriteString(uiBar + "\n")

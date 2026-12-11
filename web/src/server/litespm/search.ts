@@ -49,6 +49,8 @@ export interface CatalogQuery {
   compact?: boolean;
   /** "all" requires every query group; "any" requires half (or one). */
   match?: "all" | "any";
+  /** Skip static default-facets and in-memory result caches (used by build scripts). */
+  bypassCache?: boolean;
 }
 
 export interface CatalogHit {
@@ -388,23 +390,27 @@ export async function searchCatalog(query: CatalogQuery): Promise<CatalogListRes
   const releaseId = dataset.release.releaseId;
   const cache = resultCache();
   const cacheKey = cacheKeyFor(query, releaseId);
-  const hit = cache.get(cacheKey);
-  if (hit) {
-    // Refresh recency (Map iteration order is insertion order).
-    cache.delete(cacheKey);
-    cache.set(cacheKey, hit);
-    return hit;
+  if (!query.bypassCache) {
+    const hit = cache.get(cacheKey);
+    if (hit) {
+      // Refresh recency (Map iteration order is insertion order).
+      cache.delete(cacheKey);
+      cache.set(cacheKey, hit);
+      return hit;
+    }
   }
 
   const result = computeSearch(query, dataset.rows, releaseId);
   // Do not eagerly classify the entire catalog on a metered serverless request.
   if (!process.env.VERCEL) warmMetaInBackground(dataset.rows);
 
-  cache.set(cacheKey, result);
-  while (cache.size > RESULT_CACHE_MAX) {
-    const oldest = cache.keys().next().value;
-    if (oldest === undefined) break;
-    cache.delete(oldest);
+  if (!query.bypassCache) {
+    cache.set(cacheKey, result);
+    while (cache.size > RESULT_CACHE_MAX) {
+      const oldest = cache.keys().next().value;
+      if (oldest === undefined) break;
+      cache.delete(oldest);
+    }
   }
   return result;
 }
@@ -454,25 +460,32 @@ function computeSearch(
   // Fast path: pre-computed static default facets for initial marketplace paint (<1ms)
   if (
     facetsOnly &&
+    !query.bypassCache &&
     !query.q?.trim() &&
     !kindFilter &&
     !goalFilter &&
     !categoryFilter &&
+    !sourceFilter &&
     !publisherFilter &&
     !installabilityFilter &&
     !transportFilter &&
     !rawHost &&
     !installableFilter
   ) {
-    const total = 62591;
+    const defaultFacets = DEFAULT_FACETS as unknown as CatalogFacets;
+    const total =
+      defaultFacets.goals.reduce((sum, g) => sum + g.count, 0) ||
+      defaultFacets.kinds.reduce((sum, [, count]) => sum + count, 0) ||
+      rows.length;
+    const pageSize = Math.min(60, Math.max(6, query.pageSize ?? 24));
     return {
       total,
       uniqueListings: rows.length,
       page: 1,
-      pageSize: 24,
-      pageCount: Math.ceil(total / 24),
+      pageSize,
+      pageCount: Math.max(1, Math.ceil(total / pageSize)),
       items: [],
-      facets: DEFAULT_FACETS as unknown as CatalogFacets,
+      facets: defaultFacets,
     };
   }
 
@@ -692,6 +705,11 @@ function computeSearch(
     (b.row.rankScore ?? 0) - (a.row.rankScore ?? 0) ||
     nameTiebreakBucket(a.row.name) - nameTiebreakBucket(b.row.name) ||
     a.row.name.localeCompare(b.row.name);
+  const byRank = (a: Scored, b: Scored): number =>
+    (b.row.rankScore ?? 0) - (a.row.rankScore ?? 0) ||
+    (b.row.stars ?? 0) - (a.row.stars ?? 0) ||
+    nameTiebreakBucket(a.row.name) - nameTiebreakBucket(b.row.name) ||
+    a.row.name.localeCompare(b.row.name);
   let sorted = result.pool;
   switch (sort) {
     case "relevance":
@@ -701,8 +719,11 @@ function computeSearch(
       sorted = installableFirst(sorted, (s) => isInstallable(s.row));
       break;
     case "stars":
-    case "rank":
       sorted.sort(byStars);
+      sorted = installableFirst(sorted, (s) => isInstallable(s.row));
+      break;
+    case "rank":
+      sorted.sort(byRank);
       sorted = installableFirst(sorted, (s) => isInstallable(s.row));
       break;
     case "publisher":

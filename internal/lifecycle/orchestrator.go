@@ -132,6 +132,13 @@ func (o *Orchestrator) PlanRemove(ctx context.Context, installID string, current
 // stripOwned may be nil when there is nothing file-backed to strip (pure
 // state removal); detach handling always runs.
 func (o *Orchestrator) RemoveInstall(ctx context.Context, installID string, currentHash func(deployment.Mutation) string, stripOwned func(deployment.Mutation) error) (*RemovePlan, error) {
+	var exists int
+	if err := o.db.Raw().QueryRowContext(ctx, `SELECT 1 FROM installs WHERE install_id = ?;`, installID).Scan(&exists); err != nil {
+		if err == sql.ErrNoRows {
+			return nil, fmt.Errorf("install %s not found", installID)
+		}
+		return nil, fmt.Errorf("check install %s: %w", installID, err)
+	}
 	plan, err := o.PlanRemove(ctx, installID, currentHash)
 	if err != nil {
 		return nil, err
@@ -144,13 +151,17 @@ func (o *Orchestrator) RemoveInstall(ctx context.Context, installID string, curr
 		}
 	}
 	for _, rep := range plan.Detach {
-		_ = o.ledger.DetachMutation(ctx, rep.Mutation.MutationID, "user-edited node kept local")
+		if err := o.ledger.DetachMutation(ctx, rep.Mutation.MutationID, "user-edited node kept local"); err != nil {
+			return plan, fmt.Errorf("detach mutation %s: %w", rep.Mutation.MutationID, err)
+		}
 	}
 	for _, rep := range plan.Missing {
-		_ = o.ledger.DetachMutation(ctx, rep.Mutation.MutationID, "owned node missing; orphan detached")
+		if err := o.ledger.DetachMutation(ctx, rep.Mutation.MutationID, "owned node missing; orphan detached"); err != nil {
+			return plan, fmt.Errorf("detach missing mutation %s: %w", rep.Mutation.MutationID, err)
+		}
 	}
 	if err := deleteInstallRows(ctx, o.db.Raw(), installID); err != nil {
-		return plan, err
+		return plan, fmt.Errorf("delete install %s rows after applying removal mutations: %w", installID, err)
 	}
 	return plan, nil
 }

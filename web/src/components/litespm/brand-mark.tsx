@@ -24,6 +24,10 @@ export function BrandMark({
 }) {
   const [failed, setFailed] = React.useState(false);
 
+  React.useEffect(() => {
+    setFailed(false);
+  }, [id]);
+
   const logo = React.useMemo(() => {
     if (!id) return undefined;
     const key = id.trim().toLowerCase();

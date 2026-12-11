@@ -349,7 +349,11 @@ func (a *MCPRegistryAdapter) Ingest(ctx context.Context, snapshotID string) (*In
 			artID := fmt.Sprintf("art_%s_%s", coord, verStr)
 			locator := coord
 			if pkg.RegistryType == "npm" {
-				locator = fmt.Sprintf("https://registry.npmjs.org/%s/-/%s-%s.tgz", coord, coord, verStr)
+				pkgBase := coord
+				if _, after, ok := strings.Cut(coord, "/"); ok && after != "" {
+					pkgBase = after
+				}
+				locator = fmt.Sprintf("https://registry.npmjs.org/%s/-/%s-%s.tgz", coord, pkgBase, verStr)
 			}
 
 			// The live schema publishes a bare package-file hash in
@@ -436,6 +440,9 @@ func (a *MCPRegistryAdapter) Ingest(ctx context.Context, snapshotID string) (*In
 		// installable even when it published no package version.
 		hasEndpoint := false
 		for _, rem := range srv.Remotes {
+			if strings.TrimSpace(rem.URL) == "" {
+				continue
+			}
 			component := domain.Component{
 				ID:   string(domain.NewComponentID(listingID, versionlessComponentVersion, domain.ComponentMCPProvider, "server")),
 				Kind: domain.ComponentMCPProvider,

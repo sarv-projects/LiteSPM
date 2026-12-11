@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"runtime"
+	"strings"
 )
 
 // ACPAdapter resolves ACP-registry agents into concrete launch specifications.
@@ -129,6 +130,9 @@ func (a *ACPAdapter) Resolve(ag Agent, target Target, binaryDir string) (*Launch
 		if hasOv && ov.Executable != "" {
 			cmd = ov.Executable
 		}
+		if err := validateRelativeBinaryCmd(binaryDir, cmd); err != nil {
+			return nil, fmt.Errorf("agent %s has unsafe binary command %q: %w", ag.ID, cmd, err)
+		}
 		args := bt.Args
 		if hasOv && ov.Args != nil {
 			args = ov.Args
@@ -157,4 +161,29 @@ func (a *ACPAdapter) Resolve(ag Agent, target Target, binaryDir string) (*Launch
 	}
 
 	return spec, nil
+}
+
+// validateRelativeBinaryCmd ensures a registry-provided binary command cannot
+// escape binaryDir via absolute paths, drive prefixes, or path traversal.
+func validateRelativeBinaryCmd(binaryDir, cmd string) error {
+	trimmed := strings.TrimSpace(cmd)
+	if trimmed == "" {
+		return fmt.Errorf("command must not be empty")
+	}
+	if strings.ContainsRune(trimmed, 0) {
+		return fmt.Errorf("command contains NUL byte")
+	}
+	if filepath.IsAbs(trimmed) || strings.HasPrefix(trimmed, "/") || strings.HasPrefix(trimmed, `\`) || filepath.VolumeName(trimmed) != "" {
+		return fmt.Errorf("absolute path is not allowed")
+	}
+	cleanDir := filepath.Clean(binaryDir)
+	joined := filepath.Join(cleanDir, trimmed)
+	rel, err := filepath.Rel(cleanDir, joined)
+	if err != nil {
+		return fmt.Errorf("cannot resolve relative path: %w", err)
+	}
+	if rel == "." || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return fmt.Errorf("path traversal outside binary directory is not allowed")
+	}
+	return nil
 }

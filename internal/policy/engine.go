@@ -373,14 +373,24 @@ func (e *Engine) Evaluate(ctx context.Context, input PolicyInput) PolicyDecision
 			}
 		}
 
-		// Invariant 2: Deny writing plaintext secrets to non-vault files
+		// Invariant 2: Enforce an explicit allowlist on credential write targets
+		// so secrets can only be written to a verified OS secret store / vault.
 		if eff.Effect == EffectCredentialWrite {
-			tLower := strings.ToLower(eff.Target)
-			if strings.Contains(tLower, "disk") || strings.Contains(tLower, "file") || strings.Contains(tLower, ".env") || strings.Contains(tLower, "config") {
+			tLower := strings.ToLower(strings.TrimSpace(eff.Target))
+			allowedTarget := tLower == "os_secret_store" ||
+				tLower == "os-secret-store" ||
+				tLower == "secret_store" ||
+				tLower == "secret-store" ||
+				strings.HasPrefix(tLower, "secret://") ||
+				strings.HasPrefix(tLower, "vault:") ||
+				strings.HasPrefix(tLower, "keychain:") ||
+				strings.HasPrefix(tLower, "keyring:") ||
+				strings.HasPrefix(tLower, "dpapi:")
+			if !allowedTarget {
 				return PolicyDecision{
 					Decision:    DecisionDeny,
 					ReasonCodes: []string{"INVARIANT_DENY_PLAINTEXT_SECRET_DISK"},
-					Detail:      "Storing secrets in unencrypted local files is prohibited; use OS secret store",
+					Detail:      "Credential writes are restricted to an allowlisted OS secret store or vault target",
 				}
 			}
 		}

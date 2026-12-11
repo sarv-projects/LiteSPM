@@ -300,13 +300,14 @@ func adoptSkillCandidates(opts skillsAdoptOptions, safeName, projectRoot, home s
 			continue
 		}
 		dest := filepath.Join(dir, safeName)
-		if seen[dest] {
+		destKey := normPathKey(dest)
+		if seen[destKey] {
 			continue
 		}
 		if st, err := os.Lstat(dest); err != nil || !st.IsDir() {
 			continue
 		}
-		seen[dest] = true
+		seen[destKey] = true
 		out = append(out, adoptCandidate{agent: t, destDir: dest})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].destDir < out[j].destDir })
@@ -315,8 +316,9 @@ func adoptSkillCandidates(opts skillsAdoptOptions, safeName, projectRoot, home s
 
 // alreadyAdopted reports whether the ledger already names this directory.
 func alreadyAdopted(entries []skills.LedgerEntry, destDir string) bool {
+	want := normPathKey(destDir)
 	for _, e := range entries {
-		if e.DestDir == destDir {
+		if normPathKey(e.DestDir) == want {
 			return true
 		}
 	}

@@ -1270,10 +1270,12 @@ function Methodology() {
 
       <h2 className="pt-2 text-[17px] font-semibold">What we deliberately do not show</h2>
       <P>
-        There are <strong className="text-foreground">no download or install counts</strong>.
-        LiteSPM has no telemetry, by design, so it has nothing to count, and no upstream source
-        publishes a count we could repeat honestly. There are no star counts for the same reason,
-        and no health lights: LiteSPM does not check whether an installed server is running. A
+        There are <strong className="text-foreground">no synthetic LiteSPM download or install counters</strong>.
+        LiteSPM has no CLI telemetry, by design, so we do not track how often anyone installs a
+        package. Where upstream sources publish verifiable popularity signals — such as hydrated
+        GitHub star counts on repositories or upstream <code className="font-mono text-[12px]">skills.sh</code>{" "}
+        leaderboard counts — we attribute them directly to those sources. There are also no live
+        health lights: LiteSPM does not poll whether an installed server is currently running. A
         number that is not on this site is a number we do not have.
       </P>
 

@@ -50,7 +50,7 @@ import (
 
 // diskIndexSchema is bumped whenever the table layout or the scoring changes;
 // an index with another value is rebuilt.
-const diskIndexSchema = 5 // 2: gzip documents; 3: summary column; 4: hay column; 5: stars column
+const diskIndexSchema = 6 // 2: gzip documents; 3: summary column; 4: hay column; 5: stars column; 6: stars-first empty-query order
 
 const fieldSep = "\x1f"
 
@@ -60,6 +60,39 @@ type diskIndex struct {
 	releaseID      string
 	manifestDigest string
 	count          int
+
+	refMu sync.Mutex
+	refs  int
+}
+
+func (d *diskIndex) acquire() bool {
+	if d == nil {
+		return false
+	}
+	d.refMu.Lock()
+	defer d.refMu.Unlock()
+	if d.refs <= 0 {
+		return false
+	}
+	d.refs++
+	return true
+}
+
+func (d *diskIndex) release() {
+	if d == nil {
+		return
+	}
+	d.refMu.Lock()
+	if d.refs <= 0 {
+		d.refMu.Unlock()
+		return
+	}
+	d.refs--
+	shouldClose := d.refs == 0
+	d.refMu.Unlock()
+	if shouldClose && d.db != nil {
+		_ = d.db.Close()
+	}
 }
 
 func diskIndexDir(cacheDir string) string {
@@ -132,12 +165,12 @@ func openDiskIndex(cacheDir string, current *catalogbuild.CurrentPointer) (*disk
 		return nil, err
 	}
 	count, _ := strconv.Atoi(meta["count"])
-	return &diskIndex{db: db, path: path, releaseID: current.ReleaseID, manifestDigest: current.ManifestDigest, count: count}, nil
+	return &diskIndex{db: db, path: path, releaseID: current.ReleaseID, manifestDigest: current.ManifestDigest, count: count, refs: 1}, nil
 }
 
 func (d *diskIndex) close() {
-	if d != nil && d.db != nil {
-		_ = d.db.Close()
+	if d != nil {
+		d.release()
 	}
 }
 
@@ -270,7 +303,7 @@ func writeDiskIndex(cacheDir, path string, current *catalogbuild.CurrentPointer,
 	}
 	mark("commit")
 	for _, stmt := range []string{
-		`CREATE INDEX listings_order ON listings(name, id)`,
+		`CREATE INDEX listings_order ON listings(stars DESC, name, id)`,
 		`CREATE VIRTUAL TABLE fts USING fts5(lid, lname, ltitle, lsummary, lcats, lkws, content='listings', content_rowid='rid', tokenize='trigram')`,
 		`INSERT INTO fts(fts) VALUES('rebuild')`,
 		`INSERT INTO fts(fts) VALUES('optimize')`,
@@ -388,7 +421,7 @@ func (d *diskIndex) search(query string, opts SearchOptions) ([]*SearchResult, e
 
 	if len(tokens) == 0 {
 		if opts.Summary {
-			q := `SELECT id, summary FROM listings WHERE ` + strings.Join(where, " AND ") + ` ORDER BY name, id LIMIT ?`
+			q := `SELECT id, summary FROM listings WHERE ` + strings.Join(where, " AND ") + ` ORDER BY stars DESC, name, id LIMIT ?`
 			listings, err := d.querySummaries(q, append(args, limit))
 			if err != nil {
 				return nil, err
@@ -399,7 +432,7 @@ func (d *diskIndex) search(query string, opts SearchOptions) ([]*SearchResult, e
 			}
 			return out, nil
 		}
-		q := `SELECT id, doc FROM listings WHERE ` + strings.Join(where, " AND ") + ` ORDER BY name, id LIMIT ?`
+		q := `SELECT id, doc FROM listings WHERE ` + strings.Join(where, " AND ") + ` ORDER BY stars DESC, name, id LIMIT ?`
 		listings, err := d.queryListings(q, append(args, limit))
 		if err != nil {
 			return nil, err

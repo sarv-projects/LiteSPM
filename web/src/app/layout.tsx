@@ -3,7 +3,6 @@ import { Geist, Geist_Mono } from "next/font/google";
 import { ThemeProvider } from "next-themes";
 import "./globals.css";
 import { Toaster } from "@/components/ui/toaster";
-import facts from "@/lib/litespm/site-facts.json";
 
 const SHARE_DESCRIPTION = "Discover, preview, install and manage MCP servers, skills and plugins across supported AI coding agents. Local-first, reviewable, reversible.";
 

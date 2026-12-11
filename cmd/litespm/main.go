@@ -186,7 +186,7 @@ func main() {
 		}
 
 	case "catalog":
-		if hasFlag(os.Args[2:], "--help") || hasFlag(os.Args[2:], "-h") {
+		if len(os.Args) == 3 && (os.Args[2] == "--help" || os.Args[2] == "-h") {
 			runHelp([]string{"catalog"})
 			return
 		}
@@ -202,10 +202,6 @@ func main() {
 				}
 				runCatalogSync()
 			case "build":
-				if hasFlag(os.Args[3:], "--help") || hasFlag(os.Args[3:], "-h") {
-					runHelp([]string{"catalog"})
-					return
-				}
 				runCatalogBuild(os.Args[3:])
 			default:
 				fmt.Println("Usage: litespm catalog [sync|build]")
@@ -264,7 +260,7 @@ func main() {
 		runInvoke(os.Args[2:])
 
 	case "skills":
-		if hasFlag(os.Args[2:], "--help") || hasFlag(os.Args[2:], "-h") {
+		if len(os.Args) == 3 && (os.Args[2] == "--help" || os.Args[2] == "-h") {
 			fmt.Println(skillsUsageLine)
 			return
 		}
@@ -493,7 +489,11 @@ func runSelfUpdate(args []string) {
 	}
 
 	u := update.NewUpdater(update.DefaultReleaseManifestURL)
-	fmt.Printf("Checking for LiteSPM updates (current: v%s)...\n", Version)
+	curVer := Version
+	if curVer != "dev" && !strings.HasPrefix(curVer, "v") {
+		curVer = "v" + curVer
+	}
+	fmt.Printf("Checking for LiteSPM updates (current: %s)...\n", curVer)
 	status, info, err := u.CheckForUpdateWithOptions(ctx, Version, force)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Update check failed: %v\n", err)
@@ -501,7 +501,7 @@ func runSelfUpdate(args []string) {
 	}
 
 	if !status.UpdateAvailable {
-		fmt.Printf("LiteSPM is already up to date (v%s is latest).\n", Version)
+		fmt.Printf("LiteSPM is already up to date (%s is latest).\n", curVer)
 		return
 	}
 
@@ -515,7 +515,7 @@ func runSelfUpdate(args []string) {
 		os.Exit(1)
 	}
 
-	fmt.Printf("New version available: v%s (current: v%s)\n", status.LatestVersion, Version)
+	fmt.Printf("New version available: v%s (current: %s)\n", status.LatestVersion, curVer)
 	fmt.Printf("Release URL: %s\n", info.ReleaseURL)
 	execPath, err := os.Executable()
 	if err != nil {
@@ -640,9 +640,9 @@ func verifyDownloadedUpdate(ctx context.Context, u *update.Updater, info *update
 		fmt.Println("Signature verified (keyless: this repository's release workflow on a v-tag).")
 		return nil
 	case trust.ResultFailed:
-		return fmt.Errorf("signature verification FAILED for %s: %s ? the downloaded bytes do not match the release's signing identity; refusing to install them", binName, verdict.Detail)
+		return fmt.Errorf("signature verification FAILED for %s: %s — the downloaded bytes do not match the release's signing identity; refusing to install them", binName, verdict.Detail)
 	default:
-		return fmt.Errorf("release %s publishes a signature bundle for %s but it cannot be verified here (%s); refusing to install unverified bytes ? ensure the Sigstore trust root can be fetched to verify this release", info.Version, binName, verdict.Detail)
+		return fmt.Errorf("release %s publishes a signature bundle for %s but it cannot be verified here (%s); refusing to install unverified bytes — ensure the Sigstore trust root can be fetched to verify this release", info.Version, binName, verdict.Detail)
 	}
 }
 
@@ -749,11 +749,7 @@ func runSetup(args []string) {
 		}
 	}
 
-	var setupArgs []string
-	if len(os.Args) > 2 {
-		setupArgs = os.Args[2:]
-	}
-	autoYes := hasFlag(setupArgs, "--yes") || hasFlag(setupArgs, "-y") || hasFlag(args, "--yes") || hasFlag(args, "-y")
+	autoYes := hasFlag(args, "--yes") || hasFlag(args, "-y")
 	if allDetected {
 		if agentID != "" {
 			setupUsageError("cannot combine --all with --agent")
@@ -850,7 +846,7 @@ func confirmHostWrite(plan *host.HostChangePlan, yes bool) bool {
 	if yes {
 		return true
 	}
-	if !terminalUIAvailable(os.Stdin, os.Stdout) {
+	if !terminalUIAvailable(interactiveStdin(), os.Stdout) {
 		fmt.Fprintln(os.Stderr, "Refusing to change an agent config without confirmation in a non-interactive session. Review the plan above and re-run with --yes.")
 		return false
 	}
@@ -882,7 +878,7 @@ func applyHostSetup(ctx context.Context, hostID string, yes bool) int {
 		return 1
 	}
 
-	if terminalUIAvailable(os.Stdin, os.Stdout) {
+	if terminalUIAvailable(interactiveStdin(), os.Stdout) {
 		home := userHome()
 		lines := []string{uiKV("wrote", shortHome(result.ConfigPath, home))}
 		if result.BackupPath != "" {
@@ -912,7 +908,8 @@ func applyAllDetectedSetup(ctx context.Context, yes bool) int {
 	adapters := host.ListAdapters()
 	configured := 0
 	failed := 0
-	skipped := 0
+	alreadySetUp := 0
+	declined := 0
 
 	paths, err := config.ResolvePlatformPaths()
 	if err != nil {
@@ -937,7 +934,7 @@ func applyAllDetectedSetup(ctx context.Context, yes bool) int {
 
 		verification, vErr := adapter.VerifySetup(ctx)
 		if vErr == nil && verification != nil && verification.Registered {
-			skipped++
+			alreadySetUp++
 			fmt.Printf("○ %s is already configured (%s)\n", desc.DisplayName, cfgPath)
 			continue
 		}
@@ -952,7 +949,7 @@ func applyAllDetectedSetup(ctx context.Context, yes bool) int {
 		fmt.Printf("\n%s:\n", desc.DisplayName)
 		if !confirmHostWrite(plan, yes) {
 			fmt.Println("  Skipped — the change was not confirmed.")
-			skipped++
+			declined++
 			continue
 		}
 		result, aErr := adapter.ApplySetup(ctx, plan)
@@ -967,8 +964,8 @@ func applyAllDetectedSetup(ctx context.Context, yes bool) int {
 		installMarketplaceCommand(ctx, os.Stdout, desc.HostID, execPath)
 	}
 
-	fmt.Printf("\nBatch setup summary: %d configured · %d already set up · %d failed\n",
-		configured, skipped, failed)
+	fmt.Printf("\nBatch setup summary: %d configured · %d already set up · %d declined · %d failed\n",
+		configured, alreadySetUp, declined, failed)
 	if failed > 0 {
 		return 1
 	}
@@ -1407,13 +1404,17 @@ See also:
 
 // runSmartRemove unifies package removal and skills removal under `litespm remove <name>`.
 func runSmartRemove(ctx context.Context, args []string) {
-	if len(args) == 0 || hasFlag(args, "--help") || hasFlag(args, "-h") {
+	if hasFlag(args, "--help") || hasFlag(args, "-h") {
 		fmt.Println("Usage: litespm remove <package-id|skill-name|install-id> [flags]")
 		fmt.Println("\nRemoves an installed MCP server, plugin, or skill from your agent hosts.")
 		fmt.Println("\nFlags:")
 		fmt.Println("  --scope user|project  limit removal to global or project scope")
 		fmt.Println("  --all                 remove all matching instances")
 		return
+	}
+	if len(args) == 0 {
+		fmt.Fprintln(os.Stderr, "Usage: litespm remove <package-id|skill-name|install-id> [--scope user|project] [--all]")
+		os.Exit(2)
 	}
 
 	var target string
@@ -1434,7 +1435,11 @@ func runSmartRemove(ctx context.Context, args []string) {
 		default:
 			if strings.HasPrefix(args[i], "--scope=") {
 				scopeFilter = strings.ToLower(strings.TrimSpace(strings.TrimPrefix(args[i], "--scope=")))
-			} else if !strings.HasPrefix(args[i], "-") && target == "" {
+			} else if strings.HasPrefix(args[i], "-") {
+				fmt.Fprintf(os.Stderr, "Error: unknown flag %q\n", args[i])
+				fmt.Fprintln(os.Stderr, "Usage: litespm remove <package-id|skill-name|install-id> [--scope user|project] [--all]")
+				os.Exit(2)
+			} else if target == "" {
 				target = args[i]
 			}
 		}
@@ -1777,10 +1782,14 @@ func lookupNonEmpty(getenv func(string) string, key string) (string, bool) {
 
 // searchStatusLabel is the install-status cell for one row.
 func searchStatusLabel(l *domain.Listing, unicode bool) string {
+	return searchStatusLabelFor(l.IsInstallable(), unicode)
+}
+
+func searchStatusLabelFor(installable, unicode bool) string {
 	switch {
-	case l.IsInstallable() && unicode:
+	case installable && unicode:
 		return "✓ installable"
-	case l.IsInstallable():
+	case installable:
 		return "+ installable"
 	case unicode:
 		return "– listing only"
@@ -1806,15 +1815,25 @@ func formatCompactStars(n int) string {
 // order. The full id stays on its own line: it is the only string
 // `litespm install` accepts, so it is printed whole.
 func writeSearchTable(w io.Writer, results []*catalog.SearchResult, unicode bool) {
+	writeSearchTableWithClient(w, results, unicode, nil)
+}
+
+func writeSearchTableWithClient(w io.Writer, results []*catalog.SearchResult, unicode bool, cat *catalog.Client) {
+	isInst := func(l *domain.Listing) bool {
+		if cat != nil {
+			return cat.IsListingInstallable(l)
+		}
+		return l.IsInstallable()
+	}
 	installable := 0
 	for _, r := range results {
-		if r.Listing.IsInstallable() {
+		if isInst(r.Listing) {
 			installable++
 		}
 	}
 	fmt.Fprintf(w, "Found %d capabilities (%d installable):\n\n", len(results), installable)
-	fmt.Fprintf(w, "%-28s %-7s %-15s %-8s %-15s %s\n", "NAME / ID", "KIND", "PUBLISHER", "STARS", "STATUS", "SUMMARY")
-	fmt.Fprintln(w, strings.Repeat("-", 104))
+	header := []string{"NAME / ID", "KIND", "PUBLISHER", "STARS", "STATUS", "SUMMARY"}
+	rows := make([][]string, 0, len(results)*2)
 	for _, res := range results {
 		publisher := res.Listing.PublisherClaim.Name
 		if publisher == "" {
@@ -1824,11 +1843,17 @@ func writeSearchTable(w io.Writer, results []*catalog.SearchResult, unicode bool
 		if res.Listing.VerificationSummary.ScoreStars > 0 && unicode {
 			starsCol = "★ " + starsCol
 		}
-		fmt.Fprintf(w, "%-28s %-7s %-15s %-8s %-15s %s\n", truncate(res.Listing.Name, 28),
-			strings.ToUpper(string(res.Listing.Kind)), truncate(publisher, 15),
-			starsCol, searchStatusLabel(res.Listing, unicode), truncate(res.Listing.Summary, 38))
-		fmt.Fprintf(w, "  %s\n", res.Listing.ID)
+		rows = append(rows, []string{
+			truncate(res.Listing.Name, 28),
+			strings.ToUpper(string(res.Listing.Kind)),
+			truncate(publisher, 15),
+			starsCol,
+			searchStatusLabelFor(isInst(res.Listing), unicode),
+			truncate(res.Listing.Summary, 38),
+		})
+		rows = append(rows, []string{"  " + res.Listing.ID})
 	}
+	writeTable(w, "", header, rows)
 	if installable < len(results) {
 		fmt.Fprintln(w, "\nlisting only = searchable metadata; `litespm install` refuses it. Add --installable to hide those rows.")
 	}
@@ -1881,7 +1906,7 @@ func searchQueryArgs(args []string) (searchOptions, error) {
 			}
 			opts.limit = n
 		default:
-			if strings.HasPrefix(arg, "--") {
+			if strings.HasPrefix(arg, "-") {
 				return opts, fmt.Errorf("search takes --installable, --json and --limit (got %q)", arg)
 			}
 			words = append(words, arg)
@@ -1902,6 +1927,7 @@ type searchResultRow struct {
 	Summary        string `json:"summary"`
 	Version        string `json:"version,omitempty"`
 	Installability string `json:"installability,omitempty"`
+	Stars          int    `json:"stars,omitempty"`
 }
 
 // searchDocument is the `litespm search --json` payload (schema
@@ -1968,6 +1994,7 @@ func runSearch(opts searchOptions) {
 				Publisher:      res.Listing.PublisherClaim.Name,
 				Summary:        res.Listing.Summary,
 				Installability: string(res.Listing.Installability),
+				Stars:          res.Listing.VerificationSummary.ScoreStars,
 			}
 			if row.Publisher == "" {
 				row.Publisher = "community"
@@ -2002,7 +2029,7 @@ func runSearch(opts searchOptions) {
 		return
 	}
 
-	writeSearchTable(os.Stdout, results, searchGlyphsUnicode(os.Getenv, runtime.GOOS))
+	writeSearchTableWithClient(os.Stdout, results, searchGlyphsUnicode(os.Getenv, runtime.GOOS), catClient)
 }
 
 // installFlags holds the parsed command line for `litespm install`.
@@ -2514,7 +2541,7 @@ func runInstall(args []string) {
 		} else if !strings.Contains(flags.listingID, ":") {
 			// Short-slug alias resolution: e.g. "firecrawl-mcp-server" or "context7"
 			needle := strings.ToLower(strings.TrimSpace(flags.listingID))
-			hits := catClient.Search(flags.listingID, catalog.SearchOptions{Limit: 25})
+			hits := partitionInstallableWithClient(catClient.Search(flags.listingID, catalog.SearchOptions{Limit: 25}), catClient)
 			for _, hit := range hits {
 				if hit == nil || hit.Listing == nil {
 					continue
@@ -2565,7 +2592,7 @@ func runInstall(args []string) {
 	}
 
 	// Discovery-only rows are searchable metadata, not installable packages.
-	if !listing.IsInstallable() {
+	if !catClient.IsListingInstallable(listing) {
 		detail := "this listing is discovery-only metadata with no proven artifact"
 		auditCLIInstall(ctx, db, flags.listingID, "", "deny", "refused", detail)
 		printInstallFailure(os.Stderr, domain.ErrNotInstallable(listing.ID, detail))
@@ -3251,11 +3278,14 @@ func runDoctor(args []string) int {
 	repairMode := false
 	yesMode := false
 	for _, a := range args {
-		if a == "--repair" || a == "-r" || a == "--fix" {
+		switch a {
+		case "--repair", "-r", "--fix":
 			repairMode = true
-		}
-		if a == "--yes" || a == "-y" {
+		case "--yes", "-y":
 			yesMode = true
+		default:
+			fmt.Fprintf(os.Stderr, "Error: unknown argument %q\nUsage: litespm doctor [--repair|--fix] [--yes]\n", a)
+			return 2
 		}
 	}
 
@@ -4560,11 +4590,12 @@ func registerCoreHandlers(server *ipc.Server, db *state.DB, catClient *catalog.C
 		}
 		appr, aerr := db.GetApproval(ctx, approvalID)
 		if aerr != nil || appr == nil || appr.Actor != approvalActorHumanCLI || appr.Status != "active" ||
+			appr.SubjectType != "host.apply_setup" || appr.SubjectHash != req.HostID ||
 			(appr.ExpiresAt != nil && !time.Now().UTC().Before(appr.ExpiresAt.UTC())) {
-			recordAudit(ctx, db, "agent", "host.apply_setup", req.HostID, "deny", approvalID, "", "refused", "invalid or expired human approval")
+			recordAudit(ctx, db, "agent", "host.apply_setup", req.HostID, "deny", approvalID, "", "refused", "invalid, mismatched, or expired human approval")
 			return nil, &ipc.RPCError{
 				Code:    ipc.CodeInvalidParams,
-				Message: "LPSM-POLICY-APPROVAL-REQUIRED: approval is missing, expired, or not recorded by a human terminal session",
+				Message: "LPSM-POLICY-APPROVAL-REQUIRED: approval is missing, expired, not bound to this host setup, or not recorded by a human terminal session",
 			}
 		}
 		adapter, err := host.GetAdapter(req.HostID)
@@ -4585,8 +4616,13 @@ func registerCoreHandlers(server *ipc.Server, db *state.DB, catClient *catalog.C
 		if err != nil {
 			return nil, &ipc.RPCError{Code: ipc.CodeInternalError, Message: err.Error()}
 		}
+		if err := db.ConsumeApproval(ctx, approvalID, "host.apply_setup", req.HostID); err != nil {
+			recordAudit(ctx, db, "agent", "host.apply_setup", req.HostID, "deny", approvalID, "", "refused", err.Error())
+			return nil, &ipc.RPCError{Code: ipc.CodeInvalidParams, Message: err.Error()}
+		}
 		res, err := adapter.ApplySetup(ctx, plan)
 		if err != nil {
+			_ = db.RefundApproval(context.WithoutCancel(ctx), approvalID)
 			return nil, &ipc.RPCError{Code: ipc.CodeInternalError, Message: err.Error()}
 		}
 		_, _ = host.InstallMarketplaceCommand(ctx, req.HostID, host.MarketplaceCommandOptions{Binary: binPath})
@@ -5014,7 +5050,7 @@ func buildInstallPlan(ctx context.Context, catClient *catalog.Client, id, versio
 	// built and hashed — so the approval covers every directory the copy may
 	// touch. An explicit target resolves to exactly that target; an empty request
 	// resolves to the detected set, never to a superset of either.
-	hostChanges := hostChangesFor(ctx, listing, scope, targetHosts, mcpBinding)
+	hostChanges := hostChangesFor(ctx, listing, scope, projectRoot, targetHosts, mcpBinding)
 	if listing != nil && listing.Kind == domain.KindSkill {
 		requested := []string(nil)
 		if skillBinding != nil {
@@ -5206,7 +5242,7 @@ func planEffects(listing *domain.Listing, rec *domain.VersionRecord, targetHosts
 // left empty (rather than dropped or guessed) if the listing has no usable
 // name. MCP plans also seal the runtime and install options into each host
 // change's ValueJSON.
-func hostChangesFor(ctx context.Context, listing *domain.Listing, scope domain.InstallScope, targetHosts []string, binding *mcpInstallBinding) []domain.HostChange {
+func hostChangesFor(ctx context.Context, listing *domain.Listing, scope domain.InstallScope, projectRoot string, targetHosts []string, binding *mcpInstallBinding) []domain.HostChange {
 	if listing == nil || listing.Kind != domain.KindMCP || len(targetHosts) == 0 {
 		return nil
 	}
@@ -5218,7 +5254,11 @@ func hostChangesFor(ctx context.Context, listing *domain.Listing, scope domain.I
 	for _, hostID := range targetHosts {
 		configPath := ""
 		if adapter, aerr := host.GetAdapter(hostID); aerr == nil {
-			if p, derr := adapter.DetectConfig(ctx, scope); derr == nil {
+			if scope == domain.ScopeProject && projectRoot != "" {
+				if p, ok := host.ProjectConfigPathFor(adapter, projectRoot); ok {
+					configPath = p
+				}
+			} else if p, derr := adapter.DetectConfig(ctx, scope); derr == nil {
 				configPath = p
 			}
 		}

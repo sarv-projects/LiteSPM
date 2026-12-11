@@ -770,7 +770,7 @@ func runSkillsAdd(args []string) {
 	}
 	var replaced []string
 	preImageDigests := map[string]string{}
-	done, installErr := runWithSpinner(context.Background(), os.Stdin, os.Stdout,
+	done, installErr := runWithSpinner(context.Background(), os.Stdin, spinOut,
 		fmt.Sprintf("Installing %d skill%s into %d destination%s", len(selected), plural(len(selected)), len(ops), plural(len(ops))),
 		func() ([]installedSkill, error) {
 			var installed []installedSkill

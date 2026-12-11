@@ -232,9 +232,6 @@ func ParsePluginInstallManifest(data []byte) (*PluginInstallManifest, error) {
 			return nil, errorf(ErrCodeSchema, "%s: %s", field, errDetail(err))
 		}
 	}
-	if err := checkSafeField("description", doc.Description); err != nil {
-		return nil, err
-	}
 	if err := validatePluginAuthor(root); err != nil {
 		return nil, err
 	}
@@ -333,6 +330,12 @@ func parsePluginMCPServerMembers(members map[string]json.RawMessage) ([]PluginMC
 	servers := make([]PluginMCPServer, 0, len(names))
 	disabled := 0
 	for _, name := range names {
+		if strings.TrimSpace(name) == "" {
+			return nil, 0, errorf(ErrCodeSchema, "mcpServers: a server name must not be empty")
+		}
+		if err := checkSafeField("mcpServers."+name, name); err != nil {
+			return nil, 0, err
+		}
 		server, isDisabled, err := parsePluginMCPServer(name, members[name])
 		if err != nil {
 			return nil, 0, err
@@ -363,6 +366,9 @@ func parsePluginMCPServers(root map[string]json.RawMessage, doc *PluginInstallMa
 		ref := strings.TrimSpace(asText)
 		if ref == "" {
 			return nil, errorf(ErrCodeSchema, "mcpServers: the reference is empty")
+		}
+		if err := checkSafeField("mcpServers", ref); err != nil {
+			return nil, err
 		}
 		doc.MCPServersRef = ref
 		return nil, nil

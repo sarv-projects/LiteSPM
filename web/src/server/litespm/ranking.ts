@@ -80,7 +80,7 @@ const VENDOR_TIER2 = new Set([
 const FLAGSHIP_KEYS: Set<string> = new Set([
   // Official references & top-vendor servers (distinctive names)
   "playwrightmcp", "playwright", "chromedevtoolsmcp", "chromedevtools",
-  "context7", "desktopcommander", "firecrawl", "firecrawlmcpp",
+  "context7", "desktopcommander", "firecrawl", "firecrawlmcp",
   "figmadevelopermcp", "framelinkfigmamcp", "gitmcp", "browserbase",
   "mcpserverkubernetes", "kubernetesmcp", "hexstrikeai", "mobilemcp",
   "windowsmcp", "mcpchrome", "serena", "fastmcp", "mcpuse",

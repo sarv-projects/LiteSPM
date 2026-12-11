@@ -345,6 +345,10 @@ func openCLIPolicyEngine(dataRoot string) (*policy.Engine, func(), error) {
 // and receives the token an agent passes to request_install. Refuses to run
 // without an interactive terminal so an agent cannot script it.
 func runApprove(args []string) {
+	if hasFlag(args, "--help") || hasFlag(args, "-h") {
+		fmt.Println("Usage: litespm approve <plan-id>")
+		return
+	}
 	if len(args) != 1 || strings.HasPrefix(args[0], "-") {
 		fmt.Fprintln(os.Stderr, "Usage: litespm approve <plan-id>")
 		os.Exit(2)

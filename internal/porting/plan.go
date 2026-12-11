@@ -477,6 +477,7 @@ func planSkillItem(plan *CopyPlan, tgt *TargetCaps, s SourceSkill, strategy stri
 		SourceFingerprint: s.ContentDigest,
 		TargetFingerprint: existing.Digest,
 		Detail:            "target already has this skill, with different content",
+		ExistingManaged:   existing.Managed,
 	}
 	if existing.Digest != "" && existing.Digest == s.ContentDigest {
 		// Same content already at the target: not a conflict.
@@ -586,6 +587,13 @@ func (p *CopyPlan) ResolveConflicts(decisions map[string]string) error {
 		idx := p.itemIndex(c.Kind, c.ID)
 		if idx < 0 {
 			return fmt.Errorf("conflict %s %s has no plan row", c.Kind, c.ID)
+		}
+		if c.Kind == KindSkill && strategy == StrategyUseSource && !c.ExistingManaged {
+			c.Resolution = StrategyRefused
+			p.Conflicts[i] = c
+			p.Items[idx].Action = ActionSkipped
+			p.Items[idx].Reason = "conflict: use-source refused — the target skill directory was not created by LiteSPM, so copy will not overwrite it"
+			continue
 		}
 		// The write action the row would take if the source wins: a
 		// translated row stays translated through a use-source resolution.

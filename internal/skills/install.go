@@ -792,22 +792,30 @@ func discoverClaudePluginSkills(root string) []DiscoveredSkill {
 	}
 
 	rootClean := filepath.Clean(root)
+	rootResolved, rerr := filepath.EvalSymlinks(rootClean)
+	if rerr != nil {
+		rootResolved = rootClean
+	}
 	var out []DiscoveredSkill
 	seen := map[string]bool{}
 
 	checkDir := func(d string) {
 		dClean := filepath.Clean(d)
-		if seen[dClean] {
+		dResolved, err := filepath.EvalSymlinks(dClean)
+		if err != nil {
 			return
 		}
-		// Containment check: must stay within root
-		rel, err := filepath.Rel(rootClean, dClean)
-		if err != nil || strings.HasPrefix(rel, "..") || filepath.IsAbs(rel) {
+		if seen[dResolved] {
 			return
 		}
-		if sk, ok := skillAt(dClean); ok {
+		// Containment check: resolved real path must stay within resolved root.
+		rel, err := filepath.Rel(rootResolved, dResolved)
+		if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) || filepath.IsAbs(rel) {
+			return
+		}
+		if sk, ok := skillAt(dResolved); ok {
 			sk.Rel = rel
-			seen[dClean] = true
+			seen[dResolved] = true
 			out = append(out, sk)
 		}
 	}

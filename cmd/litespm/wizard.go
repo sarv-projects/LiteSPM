@@ -347,7 +347,10 @@ func (w *Wizard) runSetup(ctx context.Context) (bool, error) {
 				previewLines = append(previewLines, fmt.Sprintf("  • %-22s %s", b.adapter.Descriptor().DisplayName, shortHome(b.path, userHome())))
 			}
 			fmt.Fprintln(w.out, "")
-			uiHint(w.out, "Standard configuration targets detected for %d agents:\n%s", len(batch), strings.Join(previewLines, "\n"))
+			uiHint(w.out, "Standard configuration targets detected for %d agents:", len(batch))
+			for _, line := range previewLines {
+				uiHint(w.out, "%s", line)
+			}
 			confirmBatch, berr := w.askYesNo(fmt.Sprintf("Connect all %d agents with surgical backups?", len(batch)), true)
 			if berr == nil && confirmBatch {
 				for _, b := range batch {
@@ -1286,9 +1289,38 @@ func (w *Wizard) actionRunDoctor(ctx context.Context) error {
 		db = pdb
 		defer db.Close()
 	}
-	secretStore, _ := secrets.OpenSecretStore()
+	secretStore, storeErr := secrets.OpenSecretStore()
+	if storeErr != nil {
+		fmt.Fprintf(os.Stderr, "Warning: could not open credential store: %v\n", storeErr)
+	}
 	eng := doctor.NewEngine(w.paths, db, secretStore)
 	report := eng.RunChecks(ctx)
+	if storeErr != nil {
+		report.Checks = append(report.Checks, doctor.CheckResult{
+			ID:             "check_secrets_open",
+			Name:           "Secret Vault Availability",
+			Status:         doctor.StatusFail,
+			Category:       doctor.CategoryProvider,
+			Message:        fmt.Sprintf("the secure credential vault could not be opened: %v", storeErr),
+			Recommendation: "Provide a functional OS credential vault; LiteSPM refuses to store credentials in plaintext (ARCH/19).",
+		})
+		report.PassedCount, report.WarnCount, report.FailCount = 0, 0, 0
+		report.OverallStatus = doctor.StatusPass
+		for _, c := range report.Checks {
+			switch c.Status {
+			case doctor.StatusPass:
+				report.PassedCount++
+			case doctor.StatusWarn:
+				report.WarnCount++
+				if report.OverallStatus == doctor.StatusPass {
+					report.OverallStatus = doctor.StatusWarn
+				}
+			case doctor.StatusFail:
+				report.FailCount++
+				report.OverallStatus = doctor.StatusFail
+			}
+		}
+	}
 	if terminalUIAvailable(w.in, w.out) {
 		printDoctorReportTTY(w.out, report)
 	} else {
@@ -1562,7 +1594,13 @@ func (w *Wizard) actionSyncCatalog(ctx context.Context) error {
 // reference `skills` CLI does) with a detail block after selection. On a pipe
 // or a dumb terminal it keeps the numbered prompt, so scripted tests and
 // accessibility tools see the same catalog without needing a TTY.
-func (w *Wizard) pickCatalogResult(results []*catalog.SearchResult, query string) (*domain.Listing, error) {
+func (w *Wizard) pickCatalogResult(results []*catalog.SearchResult, query string, catClient *catalog.Client) (*domain.Listing, error) {
+	isInst := func(l *domain.Listing) bool {
+		if catClient != nil {
+			return catClient.IsListingInstallable(l)
+		}
+		return l.IsInstallable()
+	}
 	if terminalUIAvailable(w.in, w.out) {
 		items := make([]promptItem, 0, len(results)+1)
 		for _, res := range results {
@@ -1579,7 +1617,7 @@ func (w *Wizard) pickCatalogResult(results []*catalog.SearchResult, query string
 			if l.Summary != "" {
 				detail += "\n" + l.Summary
 			}
-			if !l.IsInstallable() {
+			if !isInst(l) {
 				detail += "\nCatalog metadata only: no verified source or launch line."
 			}
 			hint := l.PublisherClaim.Name
@@ -1589,7 +1627,7 @@ func (w *Wizard) pickCatalogResult(results []*catalog.SearchResult, query string
 			if l.VerificationSummary.ScoreStars > 0 {
 				hint += " · ★ " + formatCompactStars(l.VerificationSummary.ScoreStars)
 			}
-			if !l.IsInstallable() {
+			if !isInst(l) {
 				hint += " · listing only"
 			}
 			items = append(items, promptItem{
@@ -1626,7 +1664,7 @@ func (w *Wizard) pickCatalogResult(results []*catalog.SearchResult, query string
 		chosen := picked.Selected[0]
 		for _, res := range results {
 			if res.Listing != nil && res.Listing.ID == chosen {
-				w.printListingDetail(res.Listing)
+				w.printListingDetail(res.Listing, catClient)
 				return res.Listing, nil
 			}
 		}
@@ -1661,7 +1699,13 @@ func (w *Wizard) pickCatalogResult(results []*catalog.SearchResult, query string
 // printListingDetail is the preview shown before any install question. It
 // prints recorded fields only; a transport or launch line the catalog does not
 // carry is not guessed here.
-func (w *Wizard) printListingDetail(l *domain.Listing) {
+func (w *Wizard) printListingDetail(l *domain.Listing, catClient *catalog.Client) {
+	isInst := func(l *domain.Listing) bool {
+		if catClient != nil {
+			return catClient.IsListingInstallable(l)
+		}
+		return l.IsInstallable()
+	}
 	if terminalUIAvailable(w.in, w.out) {
 		lines := []string{uiKV("id", l.ID)}
 		if l.PublisherClaim.Name != "" {
@@ -1672,7 +1716,7 @@ func (w *Wizard) printListingDetail(l *domain.Listing) {
 			lines = append(lines, uiKV("summary", truncate(l.Summary, 90)))
 		}
 		tone, footer := "", ""
-		if !l.IsInstallable() {
+		if !isInst(l) {
 			tone, footer = "warn", "Catalog metadata only: no verified source or launch line, so it cannot be installed."
 		}
 		fmt.Fprintf(w.out, "\n%s\n", uiCard(w.out, tone, l.Name+"  ·  "+kindLabel(l.Kind), lines, footer))
@@ -1687,7 +1731,7 @@ func (w *Wizard) printListingDetail(l *domain.Listing) {
 	if l.Summary != "" {
 		fmt.Fprintf(w.out, "  summary:    %s\n", l.Summary)
 	}
-	if !l.IsInstallable() {
+	if !isInst(l) {
 		fmt.Fprintln(w.out, "  note:       catalog metadata only — this row has no verified source or launch line.")
 	}
 }
@@ -1722,7 +1766,7 @@ func (w *Wizard) actionFindAndInstall(ctx context.Context, db *state.DB) error {
 	if len(results) > 25 {
 		results = results[:25]
 	}
-	listing, err := w.pickCatalogResult(results, query)
+	listing, err := w.pickCatalogResult(results, query, catClient)
 	if err != nil {
 		return err
 	}
@@ -1738,7 +1782,7 @@ func (w *Wizard) actionFindAndInstall(ctx context.Context, db *state.DB) error {
 		fmt.Fprintln(w.out, "Nothing was changed.")
 		return nil
 	}
-	if !listing.IsInstallable() {
+	if !catClient.IsListingInstallable(listing) {
 		fmt.Fprintf(w.out, "\n%s is catalog metadata only: it has no verified source, so LiteSPM cannot install it.\n", listing.Name)
 		return nil
 	}

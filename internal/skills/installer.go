@@ -280,12 +280,22 @@ func (in *Installer) Install(ctx context.Context, req InstallRequest) (LedgerEnt
 // backup is "" for a fresh install, where only the fresh copy needs removing.
 // The original cause is always preserved.
 func (in *Installer) rollbackOverwrite(dst, backup string, cause error) error {
-	_ = os.RemoveAll(dst)
 	if backup == "" {
+		_ = os.RemoveAll(dst)
 		return cause
 	}
-	if err := os.Rename(backup, dst); err != nil {
-		return fmt.Errorf("%w; and restoring the previous copy failed (%v) — it is preserved at %s", cause, err, backup)
+	parent := filepath.Dir(dst)
+	staged := filepath.Join(parent, fmt.Sprintf(".%s.litespm-restore-%d", filepath.Base(dst), time.Now().UnixNano()))
+	if err := os.Rename(backup, staged); err != nil {
+		if cerr := copyDirVerbatim(backup, staged); cerr != nil {
+			_ = os.RemoveAll(staged)
+			return fmt.Errorf("%w; and staging restore from backup failed (%v) — previous copy is preserved at %s", cause, cerr, backup)
+		}
+		_ = os.RemoveAll(backup)
+	}
+	_ = os.RemoveAll(dst)
+	if err := os.Rename(staged, dst); err != nil {
+		return fmt.Errorf("%w; and restoring the previous copy failed (%v) — it is preserved at %s", cause, err, staged)
 	}
 	return cause
 }

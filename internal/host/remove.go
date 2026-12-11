@@ -507,30 +507,19 @@ func deleteObjectMember(text string, memberStart, memberEnd int) (string, error)
 	// it puts the comma before the comment rather than immediately before the
 	// member; without skipping it the comma dangles and the document stops
 	// parsing.
+	stripped := stripJSONComments(text)
 	j := memberStart
-	for j > 0 {
-		c := text[j-1]
-		if isJSONSpace(c) {
-			j--
-			continue
-		}
-		if c == ',' {
-			j--
-			for j > 0 && isJSONSpace(text[j-1]) {
-				j--
-			}
-			break
-		}
-		if c == '/' && j >= 2 && text[j-2] == '/' {
-			// Step back over this comment line and keep looking.
-			for j > 0 && text[j-1] != '\n' {
-				j--
-			}
-			continue
-		}
-		break
+	for j > 0 && isJSONSpace(stripped[j-1]) {
+		j--
 	}
-	return text[:j] + text[memberEnd:], nil
+	if j > 0 && stripped[j-1] == ',' {
+		j--
+		for j > 0 && isJSONSpace(stripped[j-1]) {
+			j--
+		}
+		return text[:j] + text[memberEnd:], nil
+	}
+	return text[:memberStart] + text[memberEnd:], nil
 }
 
 // stripTOMLEntry removes one `[prefix.litespm]` table and its keys.
@@ -550,7 +539,7 @@ func stripTOMLEntryNamed(content string, keyPath []string, serverName string) (s
 	removed := false
 
 	for _, line := range lines {
-		if tomlHeaderMatches(line, table) {
+		if tomlHeaderMatchesOrChild(line, table) {
 			skipping = true
 			removed = true
 			continue

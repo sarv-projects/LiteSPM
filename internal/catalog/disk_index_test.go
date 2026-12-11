@@ -148,6 +148,15 @@ func TestDiskIndexMatchesInMemorySearch(t *testing.T) {
 	}
 }
 
+func hasDiskIndex(c *Client) bool {
+	d := c.acquireDisk()
+	if d == nil {
+		return false
+	}
+	d.release()
+	return true
+}
+
 // A second client opens the index directly, without parsing the release.
 func TestClientReopensTheDiskIndexWithoutAFullLoad(t *testing.T) {
 	compiled := compileSampleRelease(t, "rel-2026-10-05-01", 1)
@@ -158,13 +167,13 @@ func TestClientReopensTheDiskIndexWithoutAFullLoad(t *testing.T) {
 	if _, err := client.Sync(context.Background()); err != nil {
 		t.Fatalf("Sync: %v", err)
 	}
-	if client.diskOrNil() == nil {
+	if !hasDiskIndex(client) {
 		t.Fatal("Sync did not build the disk index")
 	}
 	want := client.Search("postgres", SearchOptions{})
 
 	offline := NewClient("http://127.0.0.1:1", cacheDir, nil)
-	if offline.diskOrNil() == nil {
+	if !hasDiskIndex(offline) {
 		t.Fatal("a second client did not open the disk index")
 	}
 	if offline.index.Count() != 0 {
@@ -225,7 +234,7 @@ func TestLongLivedClientPicksUpANewRelease(t *testing.T) {
 	server.Close()
 
 	daemon := NewClient("http://127.0.0.1:1", cacheDir, nil)
-	if daemon.diskOrNil() == nil || daemon.currentReleaseID != "rel-2026-10-05-01" {
+	if !hasDiskIndex(daemon) || daemon.currentReleaseID != "rel-2026-10-05-01" {
 		t.Fatal("daemon did not open the first release's index")
 	}
 

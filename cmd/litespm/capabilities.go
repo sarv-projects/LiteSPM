@@ -202,7 +202,18 @@ func installedMCPServers(ctx context.Context, db *state.DB, client *catalog.Clie
 		scope       domain.InstallScope
 		projectRoot string
 	}
-	byEntryName := map[string]installRef{}
+	type entryScopeKey struct {
+		scope       domain.InstallScope
+		projectRoot string
+		entryName   string
+	}
+	normRoot := func(s domain.InstallScope, root string) string {
+		if s != domain.ScopeProject || root == "" {
+			return ""
+		}
+		return normPathKey(root)
+	}
+	byEntryName := map[entryScopeKey]installRef{}
 	for _, scope := range []domain.InstallScope{domain.ScopeUser, domain.ScopeProject} {
 		installs, lerr := db.ListInstalls(ctx, scope, "")
 		if lerr != nil {
@@ -212,18 +223,34 @@ func installedMCPServers(ctx context.Context, db *state.DB, client *catalog.Clie
 			if rec.Status != domain.InstallActive {
 				continue
 			}
-			listing, lerr2 := client.GetListing(rec.ListingID)
-			if lerr2 != nil || listing.Kind != domain.KindMCP {
+			var names []string
+			if listing, lerr2 := client.GetListing(rec.ListingID); lerr2 == nil {
+				if listing.Kind != domain.KindMCP {
+					continue
+				}
+				if name, nerr := serverEntryNameFor(listing); nerr == nil {
+					names = append(names, name)
+				}
+			} else if rec.Kind == domain.KindMCP {
+				// Adopted/copied MCP servers are not in the catalog index; fall
+				// back to their recorded component names on the install record.
+				if comps, cerr := db.ListInstallComponents(ctx, rec.InstallID); cerr == nil {
+					for _, comp := range comps {
+						if comp.Kind == domain.ComponentMCPProvider && comp.ComponentName != "" {
+							names = append(names, comp.ComponentName)
+						}
+					}
+				}
+			} else {
 				continue
 			}
-			name, nerr := serverEntryNameFor(listing)
-			if nerr != nil {
-				continue
+			for _, name := range names {
+				key := entryScopeKey{scope: rec.Scope, projectRoot: normRoot(rec.Scope, rec.ProjectRoot), entryName: name}
+				if _, seen := byEntryName[key]; seen {
+					continue
+				}
+				byEntryName[key] = installRef{installID: rec.InstallID, scope: rec.Scope, projectRoot: rec.ProjectRoot}
 			}
-			if _, seen := byEntryName[name]; seen {
-				continue
-			}
-			byEntryName[name] = installRef{installID: rec.InstallID, scope: rec.Scope, projectRoot: rec.ProjectRoot}
 		}
 	}
 
@@ -236,9 +263,14 @@ func installedMCPServers(ctx context.Context, db *state.DB, client *catalog.Clie
 			projectRoot string
 		}
 		scopes := []hostScope{{scope: domain.ScopeUser}}
+		seenScopes := map[hostScope]bool{{scope: domain.ScopeUser}: true}
 		for _, ref := range byEntryName {
 			if ref.scope == domain.ScopeProject && ref.projectRoot != "" {
-				scopes = append(scopes, hostScope{scope: domain.ScopeProject, projectRoot: ref.projectRoot})
+				dedupKey := hostScope{scope: domain.ScopeProject, projectRoot: normRoot(ref.scope, ref.projectRoot)}
+				if !seenScopes[dedupKey] {
+					seenScopes[dedupKey] = true
+					scopes = append(scopes, hostScope{scope: domain.ScopeProject, projectRoot: ref.projectRoot})
+				}
 			}
 		}
 		for _, hs := range scopes {
@@ -248,7 +280,11 @@ func installedMCPServers(ctx context.Context, db *state.DB, client *catalog.Clie
 				continue
 			}
 			for _, entry := range entries {
-				ref, known := byEntryName[entry.Name]
+				ref, known := byEntryName[entryScopeKey{
+					scope:       hs.scope,
+					projectRoot: normRoot(hs.scope, hs.projectRoot),
+					entryName:   entry.Name,
+				}]
 				if !known {
 					// Not installed by LiteSPM (a server the user configured by hand):
 					// not ours to probe, record, or later invoke.

@@ -31,11 +31,13 @@ type serializedVault struct {
 
 // FileEncryptedSecretStore provides a persistent encrypted secret vault on disk using AES-256-GCM.
 type FileEncryptedSecretStore struct {
-	vaultPath string
-	key       []byte
-	gcm       cipher.AEAD
-	entries   map[string]vaultDiskEntry
-	mu        sync.RWMutex
+	vaultPath   string
+	key         []byte
+	gcm         cipher.AEAD
+	entries     map[string]vaultDiskEntry
+	lastModTime time.Time
+	lastSize    int64
+	mu          sync.RWMutex
 }
 
 // NewFileEncryptedSecretStoreWithKey initializes or loads a persistent AES-256-GCM encrypted vault with an explicit 32-byte key.
@@ -114,6 +116,66 @@ func (s *FileEncryptedSecretStore) load() error {
 		return err
 	}
 	s.entries = entries
+	if info, statErr := os.Stat(s.vaultPath); statErr == nil {
+		s.lastModTime = info.ModTime()
+		s.lastSize = info.Size()
+	}
+	return nil
+}
+
+// reloadIfChanged refreshes the in-memory cache when another process has
+// modified, created, or removed the vault file on disk.
+func (s *FileEncryptedSecretStore) reloadIfChanged() error {
+	info, err := os.Stat(s.vaultPath)
+	if err != nil {
+		if os.IsNotExist(err) {
+			s.mu.Lock()
+			s.entries = make(map[string]vaultDiskEntry)
+			s.lastModTime = time.Time{}
+			s.lastSize = 0
+			s.mu.Unlock()
+			return nil
+		}
+		return err
+	}
+
+	s.mu.RLock()
+	unchanged := info.ModTime().Equal(s.lastModTime) && info.Size() == s.lastSize
+	s.mu.RUnlock()
+	if unchanged {
+		return nil
+	}
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	info, err = os.Stat(s.vaultPath)
+	if err != nil {
+		if os.IsNotExist(err) {
+			s.entries = make(map[string]vaultDiskEntry)
+			s.lastModTime = time.Time{}
+			s.lastSize = 0
+			return nil
+		}
+		return err
+	}
+	if info.ModTime().Equal(s.lastModTime) && info.Size() == s.lastSize {
+		return nil
+	}
+
+	entries, err := s.readEntries()
+	if err != nil {
+		if os.IsNotExist(err) {
+			s.entries = make(map[string]vaultDiskEntry)
+			s.lastModTime = time.Time{}
+			s.lastSize = 0
+			return nil
+		}
+		return fmt.Errorf("failed to reload encrypted vault: %w", err)
+	}
+	s.entries = entries
+	s.lastModTime = info.ModTime()
+	s.lastSize = info.Size()
 	return nil
 }
 
@@ -155,6 +217,10 @@ func (s *FileEncryptedSecretStore) mutate(fn func(entries map[string]vaultDiskEn
 		return fmt.Errorf("failed to persist encrypted vault: %w", err)
 	}
 	s.entries = entries
+	if info, statErr := os.Stat(s.vaultPath); statErr == nil {
+		s.lastModTime = info.ModTime()
+		s.lastSize = info.Size()
+	}
 	return nil
 }
 
@@ -225,6 +291,9 @@ func (s *FileEncryptedSecretStore) Put(ctx context.Context, namespace, key strin
 }
 
 func (s *FileEncryptedSecretStore) Get(ctx context.Context, ref SecretRef) ([]byte, error) {
+	if err := s.reloadIfChanged(); err != nil {
+		return nil, err
+	}
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
@@ -252,6 +321,9 @@ func (s *FileEncryptedSecretStore) Delete(ctx context.Context, ref SecretRef) er
 }
 
 func (s *FileEncryptedSecretStore) Exists(ctx context.Context, ref SecretRef) (bool, error) {
+	if err := s.reloadIfChanged(); err != nil {
+		return false, err
+	}
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
@@ -260,6 +332,9 @@ func (s *FileEncryptedSecretStore) Exists(ctx context.Context, ref SecretRef) (b
 }
 
 func (s *FileEncryptedSecretStore) ListMetadata(ctx context.Context, namespace string) ([]SecretMetadata, error) {
+	if err := s.reloadIfChanged(); err != nil {
+		return nil, err
+	}
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 

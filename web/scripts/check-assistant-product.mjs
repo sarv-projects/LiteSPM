@@ -11,7 +11,7 @@
 //
 // Usage: node scripts/check-assistant-product.mjs
 
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -19,14 +19,20 @@ import ts from "typescript";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const webRoot = path.dirname(here);
+const tempDirs = [];
 
 function loadModule(rel) {
   const source = readFileSync(path.join(webRoot, rel), "utf8");
-  const { outputText } = ts.transpileModule(source, {
+  let { outputText } = ts.transpileModule(source, {
     compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2020 },
     fileName: rel,
   });
+  outputText = outputText.replace(
+    /import\s+(\w+)\s+from\s+["']\.\.\/\.\.\/lib\/litespm\/site-facts\.json["'];?/,
+    (_, name) => `const ${name} = ${readFileSync(path.join(webRoot, "src/lib/litespm/site-facts.json"), "utf8").trim()};`,
+  );
   const dir = mkdtempSync(path.join(tmpdir(), "litespm-assistant-"));
+  tempDirs.push(dir);
   const file = path.join(dir, "module.mjs");
   writeFileSync(file, outputText);
   return import(pathToFileURL(file).href);
@@ -34,6 +40,7 @@ function loadModule(rel) {
 
 async function loadGateway() {
   const dir = mkdtempSync(path.join(tmpdir(), "litespm-llm-gateway-"));
+  tempDirs.push(dir);
   for (const [rel, filename] of [
     ["src/server/llm/providers.ts", "providers.mjs"],
     ["src/server/llm/gateway.ts", "gateway.mjs"],
@@ -51,6 +58,7 @@ async function loadGateway() {
   return import(pathToFileURL(path.join(dir, "gateway.mjs")).href);
 }
 
+try {
 const { routeAssistantIntent, assistantSystemPrompt } = await loadModule(
   "src/server/litespm/assistant-orchestrator.ts",
 );
@@ -149,6 +157,10 @@ if (!llmStatusRoute.includes("keyIds.size") || !llmStatusRoute.includes("keyless
 if (failures.length > 0) {
   console.error("Assistant product check failed:");
   for (const failure of failures) console.error(`  - ${failure}`);
-  process.exit(1);
+  process.exitCode = 1;
+} else {
+  console.log("Assistant product check passed.");
 }
-console.log("Assistant product check passed.");
+} finally {
+  for (const dir of tempDirs) rmSync(dir, { recursive: true, force: true });
+}

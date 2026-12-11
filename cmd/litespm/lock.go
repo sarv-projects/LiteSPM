@@ -88,8 +88,8 @@ func parseLockFlags(args []string) (lockFlags, error) {
 	return f, nil
 }
 
-func lockUsage() {
-	fmt.Println(`Usage:
+func lockUsage(w *os.File) {
+	fmt.Fprintln(w, `Usage:
   litespm lock                 resolve the manifest and write litespm.lock beside it
   litespm lock --check         recompute without writing; exit non-zero on drift (CI gate)
   litespm lock --sbom <format> emit an SBOM derived from the lock (cyclonedx-json|spdx-json)
@@ -361,11 +361,11 @@ func runLock(ctx context.Context, args []string) {
 	flags, err := parseLockFlags(args)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Lock error: %v\n\n", err)
-		lockUsage()
+		lockUsage(os.Stderr)
 		os.Exit(2)
 	}
 	if flags.showHelp {
-		lockUsage()
+		lockUsage(os.Stdout)
 		return
 	}
 

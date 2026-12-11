@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os/exec"
+	"regexp"
 	"sync"
 	"time"
 
@@ -345,6 +346,28 @@ func (s *Supervisor) SnapshotProvider(providerID string) (HandleSnapshot, error)
 	return handle.Snapshot(), nil
 }
 
+var stderrSecretPatterns = []*regexp.Regexp{
+	regexp.MustCompile(`(?i)\b(authorization\s*:\s*(?:bearer|basic|token)\s+)[^\s"']+`),
+	regexp.MustCompile(`(?i)\b(bearer\s+)[A-Za-z0-9._~+/=-]{8,}`),
+	regexp.MustCompile(`(?i)\b([a-z0-9_.-]*(?:api[_-]?key|access[_-]?token|refresh[_-]?token|secret|password|token)[a-z0-9_.-]*\s*[:=]\s*["']?)[^\s"',;]+`),
+	regexp.MustCompile(`\b(?:sk-[A-Za-z0-9_-]{16,}|ghp_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{22,}|AIza[0-9A-Za-z_-]{35}|nvapi-[A-Za-z0-9_-]{16,}|AKIA[0-9A-Z]{16})\b`),
+}
+
+func redactStderr(s string) string {
+	if s == "" {
+		return ""
+	}
+	out := s
+	for i, re := range stderrSecretPatterns {
+		if i < 3 {
+			out = re.ReplaceAllString(out, "${1}[REDACTED]")
+		} else {
+			out = re.ReplaceAllString(out, "[REDACTED]")
+		}
+	}
+	return out
+}
+
 // Snapshot locks the handle and copies its current runtime facts.
 func (h *ProviderHandle) Snapshot() HandleSnapshot {
 	h.mu.RLock()
@@ -360,8 +383,8 @@ func (h *ProviderHandle) Snapshot() HandleSnapshot {
 	}
 	h.mu.RUnlock()
 
-	// Bound the diagnostic payload: at most the last 2 KiB of stderr.
-	tail := h.StderrLogs()
+	// Bound and redact the diagnostic payload: at most the last 2 KiB of stderr.
+	tail := redactStderr(h.StderrLogs())
 	if len(tail) > 2048 {
 		tail = tail[len(tail)-2048:]
 	}

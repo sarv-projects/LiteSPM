@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"sort"
 	"strings"
 	"time"
 
@@ -53,7 +54,14 @@ func (a *AgentSkillsAdapter) Ingest(ctx context.Context, snapshotID string) (*In
 	var listings []*domain.Listing
 	var versions []*domain.VersionRecord
 
-	for filename, content := range a.documents {
+	filenames := make([]string, 0, len(a.documents))
+	for filename := range a.documents {
+		filenames = append(filenames, filename)
+	}
+	sort.Strings(filenames)
+
+	for _, filename := range filenames {
+		content := a.documents[filename]
 		doc, err := ParseSkillMarkdown(content)
 		if err != nil {
 			// Skip malformed documents

@@ -715,7 +715,11 @@ func installPluginFromListing(
 	// same pinned tree is the same install, and a different tree is a
 	// different one. Compute it before the first write so the journal can bind
 	// to it.
-	outcome.InstallID = fmt.Sprintf("inst_%s_%s_%s", scope, safeInstallIDPart(listing.ID), shortDigest(treeDigest))
+	scopePart := string(scope)
+	if scope == domain.ScopeProject && projectRoot != "" {
+		scopePart = "project_" + shortDigest(domain.WorkspaceIDForProjectRoot(projectRoot))
+	}
+	outcome.InstallID = fmt.Sprintf("inst_%s_%s_%s", scopePart, safeInstallIDPart(listing.ID), shortDigest(treeDigest))
 	journal, journalErr := lifecycle.BeginJournal(ctx, db, outcome.InstallID)
 	if journalErr != nil {
 		return nil, journalErr
@@ -832,7 +836,7 @@ func installPluginFromListing(
 				}
 				m := lifecycle.OwnedWrite(outcome.InstallID, listing.ID,
 					e.AgentID, string(scope), dest, "skill-dir",
-					"skills."+sk.SkillName, "", e.ContentDigest, "", "")
+					"skills."+sk.SkillName, e.PreImageDigest, e.ContentDigest, "", e.PreImageBackup)
 				if err := deployment.SaveMutationExec(ctx, tx, m); err != nil {
 					return fmt.Errorf("record the skill mutation for %s: %w", dest, err)
 				}
@@ -1083,6 +1087,9 @@ func preflightPluginHosts(
 			return domain.ErrInstallTargetUnavailable(fmt.Sprintf("host %q %s", hostID, reason))
 		}
 		for _, entry := range entries {
+			if entry.Endpoint != "" && len(entry.EnvNames) > 0 {
+				return remoteEnvRefusal(listing.ID, entry.Name)
+			}
 			if entry.Endpoint != "" {
 				if reason := remoteHostCapabilityReason(hostID, entry.Transport); reason != "" {
 					return domain.ErrInstallTargetUnavailable(fmt.Sprintf("host %q %s", hostID, reason))

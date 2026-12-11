@@ -188,7 +188,7 @@ func Scan(row Row) []Finding {
 	}
 
 	// 4. A credential in a public URL.
-	if looksLikeCredential(row.URL) {
+	if looksLikeCredential(row.URL) || looksLikeCredential(row.SkillSource) || (row.Artifact != nil && looksLikeCredential(row.Artifact.Repo)) {
 		add(RuleCredentialInURL, SeverityError,
 			"the row's URL carries what looks like a credential; a published catalogue is a public file")
 	}
@@ -240,8 +240,14 @@ func isInternal(metadata map[string]any) bool {
 	if !ok {
 		return false
 	}
-	b, ok := v.(bool)
-	return ok && b
+	switch t := v.(type) {
+	case bool:
+		return t
+	case string:
+		return strings.EqualFold(strings.TrimSpace(t), "true")
+	default:
+		return false
+	}
 }
 
 // looksLikeCredential reports whether a URL carries something that must not
@@ -263,16 +269,24 @@ func looksLikeCredential(raw string) bool {
 	}
 	lower := strings.ToLower(raw)
 	for _, marker := range []string{"apikey=", "api_key=", "api-key=", "access_token=", "token=", "password=", "secret="} {
-		if strings.Contains(lower, marker) {
+		rest := lower
+		for {
+			idx := strings.Index(rest, marker)
+			if idx < 0 {
+				break
+			}
 			// A placeholder is not a credential: ?key={api_key} names a
-			// variable for the publisher to substitute.
-			value := lower[strings.Index(lower, marker)+len(marker):]
-			if cut := strings.IndexAny(value, "&\"' "); cut >= 0 {
+			// variable for the publisher to substitute. Check every occurrence
+			// so a leading placeholder cannot mask a real secret later in the URL.
+			after := rest[idx+len(marker):]
+			value := after
+			if cut := strings.IndexAny(value, "&\"' #"); cut >= 0 {
 				value = value[:cut]
 			}
 			if value != "" && !strings.ContainsAny(value, "{}<>") {
 				return true
 			}
+			rest = after
 		}
 	}
 	return false

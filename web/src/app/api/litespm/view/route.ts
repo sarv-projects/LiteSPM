@@ -24,16 +24,34 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ ok: false, skipped: "database_not_configured" });
     }
 
-    const body = (await readJsonBody(request, 8_192)) as { linkKey?: string; kind?: string; name?: string };
-    const linkKey = body.linkKey?.trim();
+    let rawBody: unknown;
+    try {
+      rawBody = await readJsonBody(request, 8_192);
+    } catch (error) {
+      if (error instanceof RequestBodyTooLargeError) {
+        return NextResponse.json({ error: "Request body is too large" }, { status: 413 });
+      }
+      return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
+    }
+    if (!rawBody || typeof rawBody !== "object" || Array.isArray(rawBody)) {
+      return NextResponse.json({ error: "Request body must be a JSON object" }, { status: 400 });
+    }
+    const body = rawBody as { linkKey?: unknown; kind?: unknown; name?: unknown };
+    if (typeof body.linkKey !== "string") {
+      return NextResponse.json({ error: "linkKey must be a string" }, { status: 400 });
+    }
+    const linkKey = body.linkKey.trim();
     if (!linkKey) {
       return NextResponse.json({ error: "linkKey is required" }, { status: 400 });
     }
     if (linkKey.length > 300) {
       return NextResponse.json({ error: "linkKey is too long" }, { status: 400 });
     }
-    const kind = ["mcp", "skill", "plugin"].includes(body.kind ?? "") ? body.kind! : "mcp";
-    const name = (body.name?.trim() || linkKey).slice(0, 200);
+    if (body.name !== undefined && typeof body.name !== "string") {
+      return NextResponse.json({ error: "name must be a string" }, { status: 400 });
+    }
+    const kind = typeof body.kind === "string" && ["mcp", "skill", "plugin"].includes(body.kind) ? body.kind : "mcp";
+    const name = ((typeof body.name === "string" ? body.name.trim() : "") || linkKey).slice(0, 200);
 
     await getDatabase().packageView.upsert({
       where: { linkKey },

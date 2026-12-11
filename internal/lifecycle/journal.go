@@ -168,6 +168,15 @@ func (j *Journal) Abort(ctx context.Context) error {
 	return markJournal(ctx, j.db, j.journalID, "rolled_back")
 }
 
+// Fail marks an open journal failed when an in-memory rollback did not fully
+// restore every step.
+func (j *Journal) Fail(ctx context.Context) error {
+	if j == nil {
+		return nil
+	}
+	return markJournal(ctx, j.db, j.journalID, "failed")
+}
+
 // WriteRecoverySummary reports what RecoverOpenWrites did.
 type WriteRecoverySummary struct {
 	Examined   int
@@ -326,10 +335,34 @@ func rollbackSkillStep(step journalStep) error {
 	if step.BackupPath == "" {
 		return fmt.Errorf("the destination existed before the write but no pre-image backup was recorded")
 	}
-	if err := os.RemoveAll(step.Path); err != nil {
+	info, err := os.Stat(step.BackupPath)
+	if err != nil {
+		return fmt.Errorf("pre-image backup %s unavailable: %w", step.BackupPath, err)
+	}
+	if !info.IsDir() {
+		return fmt.Errorf("pre-image backup %s is not a directory", step.BackupPath)
+	}
+	parent := filepath.Dir(step.Path)
+	if err := os.MkdirAll(parent, 0o700); err != nil {
 		return err
 	}
-	return copyTree(step.BackupPath, step.Path)
+	staged, err := os.MkdirTemp(parent, ".litespm-restore-*")
+	if err != nil {
+		return err
+	}
+	if err := copyTree(step.BackupPath, staged); err != nil {
+		_ = os.RemoveAll(staged)
+		return fmt.Errorf("stage backup restore: %w", err)
+	}
+	if err := os.RemoveAll(step.Path); err != nil {
+		_ = os.RemoveAll(staged)
+		return err
+	}
+	if err := os.Rename(staged, step.Path); err != nil {
+		_ = os.RemoveAll(staged)
+		return err
+	}
+	return nil
 }
 
 func copyTree(src, dst string) error {

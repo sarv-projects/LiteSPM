@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"net/url"
 	"strings"
 	"time"
 )
@@ -97,10 +98,32 @@ func (l *Listing) IsInstallable() bool {
 	if l == nil {
 		return false
 	}
-	if l.Kind == KindSkill && strings.TrimSpace(l.Source.URL) != "" {
+	if l.Status == ListingStatusWithdrawn || l.Status == ListingStatusUnavailable {
+		return false
+	}
+	if l.Kind == KindSkill && isValidSkillSourceURL(l.Source.URL) {
 		return true
 	}
 	return l.Kind.InstallWired() && l.Installability.Effective() != InstallabilityDiscoveryOnly
+}
+
+func isValidSkillSourceURL(raw string) bool {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return false
+	}
+	u, err := url.Parse(trimmed)
+	if err != nil || u.Host == "" {
+		return false
+	}
+	if u.Scheme == "https" {
+		return true
+	}
+	if u.Scheme == "http" {
+		host := strings.ToLower(u.Hostname())
+		return host == "127.0.0.1" || host == "localhost" || host == "::1"
+	}
+	return false
 }
 
 // ListingStatus represents publication lifecycle status.

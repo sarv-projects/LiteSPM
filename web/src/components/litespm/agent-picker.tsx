@@ -5,6 +5,7 @@ import { Check, Cpu, Search, X } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import { useApp } from "@/lib/litespm/router";
+import facts from "@/lib/litespm/site-facts.json";
 
 export interface AgentOption {
   id: string;
@@ -21,7 +22,7 @@ const POPULAR_AGENTS: AgentOption[] = [
   { id: "opencode", name: "OpenCode", kind: "both", remoteCapable: true, configPath: "~/.config/opencode/opencode.jsonc" },
   { id: "cline", name: "Cline", kind: "both", remoteCapable: true, configPath: "~/.cline/data/settings/cline_mcp_settings.json" },
   { id: "gemini-cli", name: "Gemini CLI", kind: "both", remoteCapable: true, configPath: "~/.gemini/settings.json" },
-  { id: "github-copilot-cli", name: "GitHub Copilot CLI", kind: "both", remoteCapable: true },
+  { id: "github-copilot", name: "GitHub Copilot", kind: "both", remoteCapable: true },
   { id: "pi-agent", name: "Pi Agent", kind: "both", remoteCapable: true, configPath: "~/.pi/agent/mcp.json" },
   { id: "grok-build", name: "Grok Build", kind: "both", remoteCapable: true, configPath: "~/.grok/config.toml" },
   { id: "roo", name: "Roo Code", kind: "both", remoteCapable: true, configPath: "<project>/.roo/mcp.json" },
@@ -138,7 +139,7 @@ export function AgentPickerModal() {
               autoFocus
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search 52 catalog hosts (Claude Code, Codex, Cursor, OpenCode…)"
+              placeholder={`Search ${facts.hosts} catalog hosts (Claude Code, Codex, Cursor, OpenCode…)`}
               className="w-full bg-transparent text-[13px] outline-none placeholder:text-muted-foreground"
             />
           </div>

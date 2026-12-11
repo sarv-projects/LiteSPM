@@ -140,22 +140,53 @@ func rollbackConfigWriteLocked(targetPath, backupPath, expectedDigest string) er
 	return AtomicWriteFileIfUnchanged(targetPath, preimage, 0600, current, true)
 }
 
+// resolveSymlinkChain resolves the full symlink chain for targetPath.
+// When targetPath does not exist yet (or is a dangling symlink), it follows
+// any symlink hops and resolves the parent directory chain plus basename.
+func resolveSymlinkChain(targetPath string) (string, error) {
+	if resolved, err := filepath.EvalSymlinks(targetPath); err == nil {
+		return resolved, nil
+	}
+	cur := targetPath
+	for depth := 0; depth < 40; depth++ {
+		fi, err := os.Lstat(cur)
+		if err != nil {
+			if os.IsNotExist(err) {
+				break
+			}
+			return "", err
+		}
+		if fi.Mode()&os.ModeSymlink == 0 {
+			break
+		}
+		link, err := os.Readlink(cur)
+		if err != nil {
+			return "", err
+		}
+		if !filepath.IsAbs(link) {
+			link = filepath.Join(filepath.Dir(cur), link)
+		}
+		cur = link
+		if resolved, err := filepath.EvalSymlinks(cur); err == nil {
+			return resolved, nil
+		}
+	}
+	parent := filepath.Dir(cur)
+	if resolvedParent, err := filepath.EvalSymlinks(parent); err == nil {
+		return filepath.Join(resolvedParent, filepath.Base(cur)), nil
+	}
+	return filepath.Clean(cur), nil
+}
+
 func resolveAtomicTarget(targetPath string) (string, error) {
-	fi, err := os.Lstat(targetPath)
-	if err != nil {
+	if _, err := os.Lstat(targetPath); err != nil {
 		return "", fmt.Errorf("inspect host config target %s: %w", targetPath, err)
 	}
-	if fi.Mode()&os.ModeSymlink == 0 {
-		return targetPath, nil
-	}
-	link, err := os.Readlink(targetPath)
+	resolved, err := resolveSymlinkChain(targetPath)
 	if err != nil {
 		return "", fmt.Errorf("resolve host config symlink %s: %w", targetPath, err)
 	}
-	if !filepath.IsAbs(link) {
-		link = filepath.Join(filepath.Dir(targetPath), link)
-	}
-	return link, nil
+	return resolved, nil
 }
 
 // syncParentDir flushes a directory entry so a rename into it survives a crash.
@@ -170,16 +201,9 @@ func syncParentDir(dir string) {
 }
 
 func atomicWriteFile(targetPath string, data []byte, perm os.FileMode, expected []byte, expectedExists, compare bool) error {
-	resolved := targetPath
-	if fi, err := os.Lstat(targetPath); err == nil && fi.Mode()&os.ModeSymlink != 0 {
-		link, err := os.Readlink(targetPath)
-		if err != nil {
-			return fmt.Errorf("resolving symlink %s: %w", targetPath, err)
-		}
-		if !filepath.IsAbs(link) {
-			link = filepath.Join(filepath.Dir(targetPath), link)
-		}
-		resolved = link
+	resolved, err := resolveSymlinkChain(targetPath)
+	if err != nil {
+		return fmt.Errorf("resolving symlink %s: %w", targetPath, err)
 	}
 
 	effective := perm
@@ -235,20 +259,10 @@ func atomicWriteFile(targetPath string, data []byte, perm os.FileMode, expected 
 		return err
 	}
 	if compare {
-		currentResolved := targetPath
-		if fi, err := os.Lstat(targetPath); err == nil && fi.Mode()&os.ModeSymlink != 0 {
-			link, err := os.Readlink(targetPath)
-			if err != nil {
-				_ = os.Remove(tmpName)
-				return fmt.Errorf("resolving symlink %s before replacement: %w", targetPath, err)
-			}
-			if !filepath.IsAbs(link) {
-				link = filepath.Join(filepath.Dir(targetPath), link)
-			}
-			currentResolved = link
-		} else if err != nil && !os.IsNotExist(err) {
+		currentResolved, err := resolveSymlinkChain(targetPath)
+		if err != nil {
 			_ = os.Remove(tmpName)
-			return fmt.Errorf("checking target %s before replacement: %w", targetPath, err)
+			return fmt.Errorf("resolving symlink %s before replacement: %w", targetPath, err)
 		}
 		if filepath.Clean(currentResolved) != filepath.Clean(resolved) {
 			_ = os.Remove(tmpName)

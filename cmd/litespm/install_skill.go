@@ -250,7 +250,11 @@ func installSkillFromListing(
 	}
 
 	now := time.Now().UTC()
-	outcome.InstallID = fmt.Sprintf("inst_%s_%s_%s", scope, safeInstallIDPart(listing.ID), shortDigest(outcome.ContentDigest))
+	scopePart := string(scope)
+	if scope == domain.ScopeProject && projectRoot != "" {
+		scopePart = "project_" + shortDigest(domain.WorkspaceIDForProjectRoot(projectRoot))
+	}
+	outcome.InstallID = fmt.Sprintf("inst_%s_%s_%s", scopePart, safeInstallIDPart(listing.ID), shortDigest(outcome.ContentDigest))
 	if err := journal.SetInstallID(ctx, outcome.InstallID); err != nil {
 		return nil, errors.Join(err, txn.Rollback())
 	}
@@ -301,9 +305,10 @@ func installSkillFromListing(
 			return fmt.Errorf("record the installed component: %w", err)
 		}
 		for i, dest := range outcome.Destinations {
+			entry := outcome.LedgerEntries[i]
 			m := lifecycle.OwnedWrite(outcome.InstallID, listing.ID,
 				"skills-ledger", string(scope), dest, "skill-dir",
-				"skills."+outcome.SkillName, "", outcome.LedgerEntries[i].ContentDigest, "", "")
+				"skills."+outcome.SkillName, entry.PreImageDigest, entry.ContentDigest, "", entry.PreImageBackup)
 			if err := deployment.SaveMutationExec(ctx, tx, m); err != nil {
 				return fmt.Errorf("record the deployment mutation for %s: %w", dest, err)
 			}
@@ -357,6 +362,17 @@ func undoSkillInstall(ledger *skills.Ledger, e skills.LedgerEntry) error {
 	}
 	if err := os.RemoveAll(e.DestDir); err != nil && !os.IsNotExist(err) {
 		return fmt.Errorf("removing skill directory %s: %w", e.DestDir, err)
+	}
+	if e.PreImageBackup != "" {
+		if err := os.Rename(e.PreImageBackup, e.DestDir); err != nil {
+			if !isCrossDeviceError(err) {
+				return fmt.Errorf("restoring skill backup %s: %w", e.PreImageBackup, err)
+			}
+			if cerr := skills.CopySkillDir(e.PreImageBackup, e.DestDir); cerr != nil {
+				return fmt.Errorf("restoring skill backup %s to %s across filesystems: %w", e.PreImageBackup, e.DestDir, cerr)
+			}
+			_ = os.RemoveAll(e.PreImageBackup)
+		}
 	}
 	return nil
 }

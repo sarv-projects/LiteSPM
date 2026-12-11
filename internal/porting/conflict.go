@@ -71,6 +71,9 @@ type Conflict struct {
 	// Resolution is the strategy decision already applied ("" = unresolved,
 	// which only the `ask` strategy produces).
 	Resolution string
+	// ExistingManaged records whether an existing target skill directory was
+	// created by LiteSPM. Non-skill conflicts leave this false.
+	ExistingManaged bool
 }
 
 // Key identifies a conflict inside a plan (kind and id together, because the

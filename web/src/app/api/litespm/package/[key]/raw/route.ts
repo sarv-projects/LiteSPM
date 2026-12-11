@@ -24,7 +24,19 @@ export async function GET(request: NextRequest, { params }: Props) {
     });
   }
 
-  const detail = await getPackageDetail(decodedKey);
+  let detail;
+  try {
+    detail = await getPackageDetail(decodedKey);
+  } catch (error) {
+    console.error("litespm raw package detail failed", error);
+    return new NextResponse("# Error Loading Package\n\nFailed to load package details from the LiteSPM catalog.\n", {
+      status: 500,
+      headers: {
+        "Content-Type": "text/markdown; charset=utf-8",
+        "Cache-Control": "no-store",
+      },
+    });
+  }
   if (!detail.found || !detail.detail) {
     const safeKey = decodedKey.replace(/[`\r\n\x00-\x1f\x7f<>[\]()]/g, "").slice(0, 120);
     return new NextResponse(`# Package Not Found\n\nThe requested package \`${safeKey}\` was not found in the LiteSPM catalog.\n`, {
@@ -35,7 +47,15 @@ export async function GET(request: NextRequest, { params }: Props) {
 
   const p = detail.detail;
   const name = displayPackageName(p.name);
-  const installCmd = `litespm install ${p.id}`;
+  const installSection = p.installable
+    ? `## Installation
+
+\`\`\`bash
+litespm install ${p.id}
+\`\`\``
+    : `## Installation
+
+This listing is discovery-only and cannot be installed automatically with \`litespm install\`. Configure it manually using the upstream source below.`;
 
   const markdown = `# ${name}
 
@@ -47,11 +67,7 @@ export async function GET(request: NextRequest, { params }: Props) {
 - **Score:** ${typeof p.rankScore === "number" ? `${Math.round(p.rankScore)}/100` : "N/A"}
 - **Installable:** ${p.installable ? "Yes" : "Discovery-only (Manual configuration)"}
 
-## Installation
-
-\`\`\`bash
-${installCmd}
-\`\`\`
+${installSection}
 
 ## Upstream & Source
 - **Repository:** ${p.repoUrl || p.source || "Not specified"}

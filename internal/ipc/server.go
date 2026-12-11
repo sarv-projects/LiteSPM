@@ -196,12 +196,13 @@ func (s *Server) handleConnection(conn net.Conn) {
 	}()
 
 	codec := NewLineDelimitedCodec(conn)
-	writeResp := func(resp *Response) {
+	writeResp := func(resp *Response) error {
 		writeMu.Lock()
 		defer writeMu.Unlock()
 		_ = conn.SetWriteDeadline(time.Now().Add(5 * time.Second))
-		_ = codec.WriteResponse(resp)
+		werr := codec.WriteResponse(resp)
 		_ = conn.SetWriteDeadline(time.Time{})
+		return werr
 	}
 
 	// Peer authentication runs before the first request is read: a connection
@@ -223,13 +224,11 @@ func (s *Server) handleConnection(conn net.Conn) {
 	s.mu.RUnlock()
 
 	handshaken := false
-	writeRPCError := func(id *json.RawMessage, code int, msg string) {
+	writeRPCError := func(id *json.RawMessage, code int, msg string) error {
 		if id == nil {
-			return
+			return nil
 		}
-		_ = conn.SetWriteDeadline(time.Now().Add(5 * time.Second))
-		_ = codec.WriteResponse(&Response{JSONRPC: "2.0", ID: id, Error: &RPCError{Code: code, Message: msg}})
-		_ = conn.SetWriteDeadline(time.Time{})
+		return writeResp(&Response{JSONRPC: "2.0", ID: id, Error: &RPCError{Code: code, Message: msg}})
 	}
 
 	for {
@@ -293,14 +292,16 @@ func (s *Server) handleConnection(conn net.Conn) {
 						resp.Result = json.RawMessage(b)
 					}
 				}
-				_ = conn.SetWriteDeadline(time.Now().Add(5 * time.Second))
-				_ = codec.WriteResponse(resp)
-				_ = conn.SetWriteDeadline(time.Time{})
+				if err := writeResp(resp); err != nil {
+					return
+				}
 			}
 			continue
 		}
 		if !handshaken {
-			writeRPCError(req.ID, CodeUnauthorized, "daemon.handshake is required before any other method")
+			if err := writeRPCError(req.ID, CodeUnauthorized, "daemon.handshake is required before any other method"); err != nil {
+				return
+			}
 			continue
 		}
 
@@ -311,16 +312,16 @@ func (s *Server) handleConnection(conn net.Conn) {
 
 		if !exists {
 			if req.ID != nil {
-				_ = conn.SetWriteDeadline(time.Now().Add(5 * time.Second))
-				_ = codec.WriteResponse(&Response{
+				if err := writeResp(&Response{
 					JSONRPC: "2.0",
 					ID:      req.ID,
 					Error: &RPCError{
 						Code:    CodeMethodNotFound,
 						Message: fmt.Sprintf("method %q not found", req.Method),
 					},
-				})
-				_ = conn.SetWriteDeadline(time.Time{})
+				}); err != nil {
+					return
+				}
 			}
 			continue
 		}
@@ -330,7 +331,9 @@ func (s *Server) handleConnection(conn net.Conn) {
 		select {
 		case sem <- struct{}{}:
 		default:
-			writeRPCError(req.ID, CodeRateLimited, "too many concurrent requests; retry later")
+			if err := writeRPCError(req.ID, CodeRateLimited, "too many concurrent requests; retry later"); err != nil {
+				return
+			}
 			continue
 		}
 
@@ -346,16 +349,16 @@ func (s *Server) handleConnection(conn net.Conn) {
 				cancelMu.Unlock()
 				cancel()
 				<-sem
-				_ = conn.SetWriteDeadline(time.Now().Add(5 * time.Second))
-				_ = codec.WriteResponse(&Response{
+				if err := writeResp(&Response{
 					JSONRPC: "2.0",
 					ID:      req.ID,
 					Error: &RPCError{
 						Code:    CodeInvalidRequest,
 						Message: fmt.Sprintf("duplicate request id %s already in flight", idKey),
 					},
-				})
-				_ = conn.SetWriteDeadline(time.Time{})
+				}); err != nil {
+					return
+				}
 				continue
 			}
 			cancelFuncs[idKey] = cancel

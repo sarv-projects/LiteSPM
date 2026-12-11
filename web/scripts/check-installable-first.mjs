@@ -12,7 +12,7 @@
 //
 // Usage: node scripts/check-installable-first.mjs
 
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -26,11 +26,11 @@ const { outputText } = ts.transpileModule(read("src/server/litespm/ranking.ts"),
   fileName: "ranking.ts",
 });
 const dir = mkdtempSync(path.join(tmpdir(), "litespm-installable-first-"));
-writeFileSync(path.join(dir, "ranking.mjs"), outputText);
-const { installableFirst } = await import(pathToFileURL(path.join(dir, "ranking.mjs")).href);
-
 const failures = [];
 const fail = (message) => failures.push(message);
+try {
+writeFileSync(path.join(dir, "ranking.mjs"), outputText);
+const { installableFirst } = await import(pathToFileURL(path.join(dir, "ranking.mjs")).href);
 
 // Sorted best-first by score; "d" rows are discovery-only.
 const sorted = [
@@ -78,6 +78,19 @@ for (const sortCase of ["publisher", "kind"]) {
 const tail = /default:[\s\S]*?\n  }\n/.exec(search)?.[0] ?? "";
 if (tail.includes("installableFirst")) fail('search.ts: the explicit "name" sort must not be reordered');
 
+// Wiring in d1-catalog.ts.
+const d1Catalog = read("src/server/litespm/d1-catalog.ts");
+const d1Wiring = [
+  /case "stars":[\s\S]*?ORDER BY c\."installable" DESC/,
+  /case "rank":[\s\S]*?ORDER BY c\."installable" DESC/,
+  /default:[\s\S]*?ORDER BY c\."installable" DESC[\s\S]*?ORDER BY c\."installable" DESC/,
+];
+for (const pattern of d1Wiring) {
+  if (!pattern.test(d1Catalog)) {
+    fail(`d1-catalog.ts: installable DESC ordering missing for ${pattern.source.slice(0, 24)}`);
+  }
+}
+
 // The methodology page prints the score components; they must match the code.
 const ranking = await import(pathToFileURL(path.join(dir, "ranking.mjs")).href);
 const breakdown = ranking.rankScoreBreakdown({ name: "x", kind: "mcp", publisher: { name: "x" } });
@@ -95,6 +108,9 @@ for (const [part, max] of Object.entries(codeMax)) {
   if (!new RegExp(`part: "${part}", max: ${max},`).test(docs)) {
     fail(`docs.tsx: methodology table row "${part}" does not show the code maximum ${max}`);
   }
+}
+} finally {
+  rmSync(dir, { recursive: true, force: true });
 }
 
 if (failures.length > 0) {

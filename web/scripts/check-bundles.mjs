@@ -11,7 +11,7 @@
 //
 // Usage: node scripts/check-bundles.mjs
 
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -19,6 +19,7 @@ import ts from "typescript";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const webRoot = path.dirname(here);
+const tempDirs = [];
 
 function loadModule(rel) {
   const source = readFileSync(path.join(webRoot, rel), "utf8");
@@ -27,6 +28,7 @@ function loadModule(rel) {
     fileName: rel,
   });
   const dir = mkdtempSync(path.join(tmpdir(), "litespm-bundles-"));
+  tempDirs.push(dir);
   const file = path.join(dir, "module.mjs");
   writeFileSync(file, outputText);
   return import(pathToFileURL(file).href);
@@ -36,7 +38,9 @@ const failures = [];
 const fail = (message) => failures.push(message);
 
 const DIFFICULTIES = new Set(["Beginner", "Intermediate", "Advanced"]);
+let bundles = [];
 
+try {
 const { uniqueListings, normalizeListing } = await loadModule("src/server/litespm/discovery.ts");
 const { availabilityOf } = await loadModule("src/server/litespm/availability.ts");
 
@@ -44,7 +48,7 @@ const catalog = JSON.parse(readFileSync(path.join(webRoot, "data", "catalog.json
 const byId = new Map(uniqueListings(catalog.map(normalizeListing)).map((row) => [row.id, row]));
 
 const file = JSON.parse(readFileSync(path.join(webRoot, "data", "bundles.json"), "utf8"));
-const bundles = Array.isArray(file.bundles) ? file.bundles : [];
+bundles = Array.isArray(file.bundles) ? file.bundles : [];
 
 if (bundles.length < 8 || bundles.length > 35) {
   fail(`expected 8-35 bundles, found ${bundles.length}`);
@@ -78,6 +82,9 @@ for (const bundle of bundles) {
       fail(`${where}: ${id} is not installable (${availabilityOf(row).id})`);
     }
   }
+}
+} finally {
+  for (const dir of tempDirs) rmSync(dir, { recursive: true, force: true });
 }
 
 if (failures.length > 0) {

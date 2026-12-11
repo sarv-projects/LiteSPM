@@ -29,7 +29,8 @@ import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
 import { useApp, exploreHash } from "@/lib/litespm/router";
 import { useWatchlist } from "@/lib/litespm/hooks";
-import { displayPackageName } from "@/lib/litespm/format";
+import { displayPackageName, formatFull } from "@/lib/litespm/format";
+import facts from "@/lib/litespm/site-facts.json";
 import type { AssistantCitation, AssistantMeta, CompareColumn, PackageDetailData } from "@/lib/litespm/types";
 import { AvailabilityBadge, KindBadge } from "./primitives";
 import { InstallBar } from "./install-bar";
@@ -110,9 +111,13 @@ export function assistantFallbackQueries(question: string): string[] {
 function CodeBlockSnippet({ code, lang }: { code: string; lang?: string }) {
   const [copied, setCopied] = React.useState(false);
   const copy = () => {
-    navigator.clipboard.writeText(code);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    navigator.clipboard
+      ?.writeText(code)
+      .then(() => {
+        setCopied(true);
+        setTimeout(() => setCopied(false), 2000);
+      })
+      .catch(() => {});
   };
   return (
     <div className="relative my-2.5 rounded-xl border border-border/80 bg-muted/40 p-3 font-mono text-[11.5px]">
@@ -546,7 +551,7 @@ function DynamicWidgetOrCode({
 function ThinkingState({ statusText }: { statusText?: string | null }) {
   const [step, setStep] = React.useState(0);
   const steps = [
-    "Consulting 69,376 catalog listings…",
+    `Consulting ${formatFull(facts.listings)} catalog listings…`,
     "Searching local architecture & host specs…",
     "Synthesizing verified citations & commands…",
   ];
@@ -656,13 +661,17 @@ function RichAnswer({ text, onOpenLink }: { text: string; onOpenLink: (href: str
         if (block.type === "list") {
           const Tag = block.ordered ? "ol" : "ul";
           return (
-            <div key={i} className="space-y-2 border-l-2 border-brand/25 pl-3">
+            <Tag
+              key={i}
+              className={cn(
+                "space-y-1.5 pl-5 text-[13px] leading-relaxed text-foreground/90",
+                block.ordered ? "list-decimal" : "list-disc",
+              )}
+            >
               {block.items.map((item, j) => (
-                <p key={j} className="text-[13px] leading-relaxed text-foreground/90">
-                  {renderInline(item, onOpenLink)}
-                </p>
+                <li key={j}>{renderInline(item, onOpenLink)}</li>
               ))}
-            </div>
+            </Tag>
           );
         }
 
@@ -970,7 +979,14 @@ export function Assistant() {
   }, []);
 
   const stop = React.useCallback(() => {
+    if (coolingTimerRef.current) {
+      clearTimeout(coolingTimerRef.current);
+      coolingTimerRef.current = null;
+    }
     abortRef.current?.abort();
+    setBusy(false);
+    setWaitingFirstToken(false);
+    setStatusText(null);
   }, []);
 
   // Bounded "cooling poll": if the gateway reports all keys cooling, wait out
@@ -979,13 +995,17 @@ export function Assistant() {
   const coolingRetryRef = React.useRef(0);
   const coolingTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   React.useEffect(() => () => {
-    if (coolingTimerRef.current) clearTimeout(coolingTimerRef.current);
+    if (coolingTimerRef.current) {
+      clearTimeout(coolingTimerRef.current);
+      coolingTimerRef.current = null;
+    }
+    abortRef.current?.abort();
   }, []);
 
   const send = React.useCallback(
     async (text: string, options?: { retry?: boolean; coolingAttempt?: number }) => {
       const question = text.trim();
-      if (!question || busy) return;
+      if (!question || (busy && !options?.retry)) return;
       const coolingAttempt = options?.coolingAttempt ?? 0;
       if (coolingAttempt === 0) coolingRetryRef.current = 0;
       setError(null);

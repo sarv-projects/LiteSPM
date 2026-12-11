@@ -103,8 +103,9 @@ func (db *DB) ApplyMigrations(ctx context.Context, backupDir string) error {
 		holdsData := currentAppliedVersion > 0
 		if !holdsData {
 			var tables int
-			if err := db.raw.QueryRow(
-				`SELECT count(*) FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%';`,
+			if err := db.raw.QueryRowContext(
+				ctx,
+				`SELECT count(*) FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name != 'schema_migrations';`,
 			).Scan(&tables); err != nil {
 				return fmt.Errorf("inspect the database before migrating: %w", err)
 			}
@@ -182,7 +183,11 @@ func (db *DB) applyOne(ctx context.Context, m Migration) (err error) {
 		}
 		violations++
 	}
+	rowsErr := rows.Err()
 	_ = rows.Close()
+	if rowsErr != nil {
+		return fmt.Errorf("migration v%d foreign key check iteration failed: %w", m.Version, rowsErr)
+	}
 	if violations > 0 {
 		return fmt.Errorf("migration v%d would leave %d foreign key violation(s) (first: %s); rolled back", m.Version, violations, first)
 	}

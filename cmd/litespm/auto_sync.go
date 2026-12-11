@@ -264,7 +264,10 @@ func foregroundFirstSync(paths *config.PlatformPaths, w io.Writer) {
 	}
 	defer unlock()
 	client, cfg := newSyncClient(paths)
-	tty := isTerminal(os.Stderr)
+	tty := false
+	if f, ok := w.(*os.File); ok {
+		tty = isTerminal(f)
+	}
 	lastPrint := time.Time{}
 	client.SetProgress(func(done, total int64) {
 		if !tty || time.Since(lastPrint) < 150*time.Millisecond && done < total {

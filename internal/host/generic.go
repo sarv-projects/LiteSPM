@@ -397,7 +397,7 @@ func parseTOMLComponents(content, path string) []PreExistingComponent {
 			continue
 		}
 		name := strings.TrimSuffix(strings.TrimPrefix(header, "[mcp_servers."), "]")
-		if name == "" || name == litespmServerName || name == legacyServerName {
+		if name == "" || tomlHasUnquotedDot(name) || name == litespmServerName || name == legacyServerName {
 			continue
 		}
 		out = append(out, PreExistingComponent{
@@ -422,7 +422,8 @@ func (a *GenericAdapter) RenderManualSetup(binaryPath string) string {
 	switch a.Target.Shape {
 	case ShapeLocalArray:
 		argv := append([]string{bin}, bridgeArgs(a.Target.ID)...)
-		snippet = fmt.Sprintf("{\n  \"type\": \"local\",\n  \"command\": [\"%s\"]\n}", strings.Join(argv, "\", \""))
+		argvJSON, _ := json.Marshal(argv)
+		snippet = fmt.Sprintf("{\n  \"type\": \"local\",\n  \"command\": %s\n}", string(argvJSON))
 	case ShapeLocalTypedString:
 		snippet = fmt.Sprintf("{\n  \"type\": \"local\",\n  \"command\": %q,\n  \"args\": [\"bridge\", \"stdio\", \"--host\", %q]\n}", bin, a.Target.ID)
 	case ShapeStdioTyped:
@@ -437,7 +438,7 @@ func (a *GenericAdapter) RenderManualSetup(binaryPath string) string {
 	// The snippet must be pasteable as-is, so it names the server: an entry
 	// object in place of the server name is not valid JSON, and a user who
 	// pastes it gets a config the host cannot read.
-	return fmt.Sprintf("# %s\n{\n  %q: {\n    %q: %s\n  }\n}", a.Target.ID, key, litespmServerName, indentJSON(snippet, "    "))
+	return fmt.Sprintf("// %s\n{\n  %q: {\n    %q: %s\n  }\n}", a.Target.ID, key, litespmServerName, indentJSON(snippet, "    "))
 }
 
 func indentJSON(s, pad string) string {
@@ -517,7 +518,7 @@ func stripJSONComments(s string) string {
 // must use this rather than strict json.Unmarshal: the writer preserves the
 // user's comments, so the diff guard must read the same dialect it writes.
 func ParseJSONC(raw []byte) (map[string]any, error) {
-	text := stripTrailingCommas(stripJSONComments(string(raw)))
+	text := stripTrailingCommas(stripJSONComments(strings.TrimPrefix(string(raw), "\uFEFF")))
 	if strings.TrimSpace(text) == "" {
 		return map[string]any{}, nil
 	}
@@ -534,7 +535,7 @@ func ParseJSONC(raw []byte) (map[string]any, error) {
 // parseConfigJSON parses a host config, tolerating comments and trailing commas
 // when the target declares that the format allows them (JSONC).
 func parseConfigJSON(t BridgeTarget, raw []byte) (map[string]any, error) {
-	text := string(raw)
+	text := strings.TrimPrefix(string(raw), "\uFEFF")
 	if t.TolerateComments {
 		text = stripJSONComments(text)
 		text = stripTrailingCommas(text)

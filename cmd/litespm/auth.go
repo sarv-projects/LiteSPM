@@ -288,6 +288,7 @@ func runAuthLogin(ctx context.Context, out, errOut io.Writer, env *authEnv, args
 		fmt.Fprintf(errOut, "Auth error: %v\n", err)
 		return 1
 	}
+	defer listener.Close()
 	session, err := broker.StartAuth(ctx, auth.AuthStartRequest{
 		ProviderID:   opts.provider,
 		ClientID:     opts.clientID,

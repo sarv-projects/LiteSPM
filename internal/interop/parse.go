@@ -212,10 +212,9 @@ func checkSafeField(field, value string) error {
 	if strings.ContainsRune(value, 0) {
 		return errorf(ErrCodeUnsafe, "%s contains a NUL byte", field)
 	}
-	if filepath.IsAbs(value) || strings.HasPrefix(value, "/") ||
-		(len(value) >= 3 && value[1] == ':' && (value[2] == '/' || value[2] == '\\')) ||
-		strings.HasPrefix(value, `\\`) {
-		return errorf(ErrCodeUnsafe, "%s is an absolute path (%q); import only accepts paths relative to the file that declares them", field, value)
+	if filepath.IsAbs(value) || strings.HasPrefix(value, "/") || strings.HasPrefix(value, `\`) ||
+		(len(value) >= 2 && ((value[0] >= 'a' && value[0] <= 'z') || (value[0] >= 'A' && value[0] <= 'Z')) && value[1] == ':') {
+		return errorf(ErrCodeUnsafe, "%s is an absolute or drive-prefixed path (%q); import only accepts paths relative to the file that declares them", field, value)
 	}
 	for _, seg := range strings.FieldsFunc(value, func(r rune) bool { return r == '/' || r == '\\' }) {
 		if seg == ".." {

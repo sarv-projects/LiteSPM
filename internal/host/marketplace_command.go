@@ -256,14 +256,7 @@ func claimOwnedRoot(root string) error {
 }
 
 func writeOwnedFile(path, content string) error {
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return err
-	}
-	tmp := path + ".litespm-tmp"
-	if err := os.WriteFile(tmp, []byte(content), 0o644); err != nil {
-		return err
-	}
-	return os.Rename(tmp, path)
+	return AtomicWriteFile(path, []byte(content), 0o644)
 }
 
 // removeEmptyParents removes up to depth now-empty parent directories, so a

@@ -94,7 +94,7 @@ func skillSourcesForBridge(
 		if err != nil {
 			continue
 		}
-		seenDirs[dir] = struct{}{}
+		seenDirs[normPathKey(dir)] = struct{}{}
 		seenIDs[inst.ListingID] = struct{}{}
 		out = append(out, bridgeSkillSource{
 			ID:          inst.ListingID,
@@ -130,7 +130,8 @@ func skillSourcesForBridge(
 			}
 			scope = domain.ScopeProject
 		}
-		if _, ok := seenDirs[entry.DestDir]; ok {
+		dirKey := normPathKey(entry.DestDir)
+		if _, ok := seenDirs[dirKey]; ok {
 			continue
 		}
 		sp, err := skills.LoadSkillFromDirectory(entry.DestDir)
@@ -146,7 +147,7 @@ func skillSourcesForBridge(
 			id = id + "@" + suffix
 		}
 		seenIDs[id] = struct{}{}
-		seenDirs[entry.DestDir] = struct{}{}
+		seenDirs[dirKey] = struct{}{}
 		out = append(out, bridgeSkillSource{
 			ID:      id,
 			Name:    sp.Name,

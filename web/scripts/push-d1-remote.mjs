@@ -4,9 +4,10 @@ import { readdirSync } from "node:fs";
 import path from "node:path";
 
 const d1Dir = path.join(process.cwd(), "tmp-d1");
+const seedNum = (name) => Number.parseInt(name.slice(5, -4), 10);
 const seeds = readdirSync(d1Dir)
   .filter((f) => /^seed-\d+\.sql$/.test(f))
-  .sort();
+  .sort((a, b) => seedNum(a) - seedNum(b));
 
 const files = ["schema.sql", ...seeds];
 const isWin = process.platform === "win32";

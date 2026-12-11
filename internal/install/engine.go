@@ -778,8 +778,34 @@ func moveOrCopyDir(src, dst string) error {
 		return nil
 	}
 
-	// Fallback to recursive copy if cross-device link
-	if err := os.MkdirAll(dst, 0700); err != nil {
+	// Fallback to recursive copy staged in a sibling temp dir, then swap into
+	// dst before removing src so a mid-copy failure never leaves dst partial or
+	// deletes src prematurely.
+	parent := filepath.Dir(dst)
+	if err := os.MkdirAll(parent, 0o700); err != nil {
+		return err
+	}
+	tmp, err := os.MkdirTemp(parent, ".litespm-move-*")
+	if err != nil {
+		return err
+	}
+	if err := copyDirPreserving(src, tmp); err != nil {
+		_ = os.RemoveAll(tmp)
+		return err
+	}
+	if err := os.Rename(tmp, dst); err != nil {
+		_ = os.RemoveAll(tmp)
+		return err
+	}
+	return os.RemoveAll(src)
+}
+
+func copyDirPreserving(src, dst string) error {
+	srcInfo, err := os.Lstat(src)
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(dst, srcInfo.Mode().Perm()); err != nil {
 		return err
 	}
 
@@ -792,31 +818,48 @@ func moveOrCopyDir(src, dst string) error {
 		s := filepath.Join(src, entry.Name())
 		d := filepath.Join(dst, entry.Name())
 
-		if entry.IsDir() {
-			if err := moveOrCopyDir(s, d); err != nil {
+		info, err := os.Lstat(s)
+		if err != nil {
+			return err
+		}
+		switch {
+		case info.Mode()&os.ModeSymlink != 0:
+			target, err := os.Readlink(s)
+			if err != nil {
 				return err
 			}
-		} else {
+			if err := os.Symlink(target, d); err != nil {
+				return err
+			}
+		case info.IsDir():
+			if err := copyDirPreserving(s, d); err != nil {
+				return err
+			}
+		default:
 			in, err := os.Open(s)
 			if err != nil {
 				return err
 			}
-			out, err := os.Create(d)
+			out, err := os.OpenFile(d, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, info.Mode().Perm())
 			if err != nil {
 				in.Close()
 				return err
 			}
-			if _, err := io.Copy(out, in); err != nil {
-				in.Close()
-				out.Close()
-				return err
+			_, copyErr := io.Copy(out, in)
+			inErr := in.Close()
+			outErr := out.Close()
+			if copyErr != nil {
+				return copyErr
 			}
-			in.Close()
-			out.Close()
+			if inErr != nil {
+				return inErr
+			}
+			if outErr != nil {
+				return outErr
+			}
 		}
 	}
-
-	return os.RemoveAll(src)
+	return nil
 }
 
 // installSubjectHash is the approval subject for an install that has no

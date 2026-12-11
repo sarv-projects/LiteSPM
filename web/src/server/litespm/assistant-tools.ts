@@ -92,7 +92,8 @@ export async function executeAssistantTool(
       data: {
         id: host.id, name: host.name, format: host.kind, keyPath: host.keyPath,
         shape: host.shape, userPath: host.userPath, projectOnly: !!host.projectOnly,
-        projectScope: !!host.projectScope, remote: !!host.remote,
+        projectScope: !!host.projectScope, projectPath: host.projectPath ?? null,
+        remote: !!host.remote,
         remoteTransports: host.remoteTransports ?? [],
         supportedOS: host.supportedOS ?? ["win", "mac", "linux"],
         docsUrl: host.docsUrl ?? null,

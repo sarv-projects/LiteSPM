@@ -216,6 +216,13 @@ func extractZip(r io.ReaderAt, size int64, stagingDir string, limits ExtractionL
 			return nil, domain.ErrArchiveSlip(fmt.Sprintf("prohibited file type detected in archive: %s (mode: %v)", f.Name, f.Mode()))
 		}
 
+		if relPath == "." {
+			if isDir || f.FileInfo().IsDir() {
+				continue
+			}
+			return nil, domain.ErrArchiveSlip(fmt.Sprintf("illegal root entry: %s", f.Name))
+		}
+
 		targetPath := filepath.Join(stagingDir, filepath.FromSlash(relPath))
 		if !strings.HasPrefix(targetPath, stagingDir+string(filepath.Separator)) && targetPath != stagingDir {
 			return nil, domain.ErrArchiveSlip(fmt.Sprintf("path traversal escape: %s", f.Name))
@@ -309,6 +316,12 @@ func extractTarGz(r io.ReaderAt, size int64, stagingDir string, limits Extractio
 			return nil, fmt.Errorf("tar read error: %w", err)
 		}
 
+		// Skip PAX extended/global metadata headers (e.g. git archive's
+		// pax_global_header) so they are never written as literal files.
+		if hdr.Typeflag == tar.TypeXGlobalHeader || hdr.Typeflag == tar.TypeXHeader {
+			continue
+		}
+
 		fileCount++
 		if fileCount > limits.MaxFileCount {
 			return nil, domain.ErrArchiveSlip(fmt.Sprintf("archive exceeds max file count limit of %d", limits.MaxFileCount))
@@ -328,9 +341,19 @@ func extractTarGz(r io.ReaderAt, size int64, stagingDir string, limits Extractio
 			return nil, err
 		}
 
-		// Prohibit symlinks, hardlinks, FIFOs, devices
+		// Prohibit symlinks, hardlinks, FIFOs, devices, and any non-regular/non-dir type
 		if hdr.Typeflag == tar.TypeSymlink || hdr.Typeflag == tar.TypeLink || hdr.Typeflag == tar.TypeFifo || hdr.Typeflag == tar.TypeChar || hdr.Typeflag == tar.TypeBlock {
 			return nil, domain.ErrArchiveSlip(fmt.Sprintf("prohibited tar entry type (%c) for %s", hdr.Typeflag, hdr.Name))
+		}
+		if hdr.Typeflag != tar.TypeReg && hdr.Typeflag != tar.TypeRegA && hdr.Typeflag != tar.TypeDir {
+			return nil, domain.ErrArchiveSlip(fmt.Sprintf("unsupported tar entry type (%c) for %s", hdr.Typeflag, hdr.Name))
+		}
+
+		if relPath == "." {
+			if isDir || hdr.Typeflag == tar.TypeDir {
+				continue
+			}
+			return nil, domain.ErrArchiveSlip(fmt.Sprintf("illegal root entry: %s", hdr.Name))
 		}
 
 		targetPath := filepath.Join(stagingDir, filepath.FromSlash(relPath))
@@ -403,7 +426,7 @@ func validateAndNormalizePath(name string, maxPathLength int, seenLower map[stri
 	isDir := strings.HasSuffix(name, "/") || strings.HasSuffix(name, "\\")
 
 	// Convert backslashes to forward slashes and clean
-	normalized := filepath.ToSlash(name)
+	normalized := strings.ReplaceAll(name, "\\", "/")
 	cleaned := filepath.Clean(normalized)
 
 	// Reject absolute paths, relative escapes, drive letters, and root-anchored paths cross-platform

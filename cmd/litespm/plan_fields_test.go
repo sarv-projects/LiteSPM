@@ -278,14 +278,14 @@ func TestVersionRecordForFailsSoft(t *testing.T) {
 func TestHostChangesForSkipsNonMCPKinds(t *testing.T) {
 	ctx := context.Background()
 	skill := &domain.Listing{ID: "skill:test:demo", Kind: domain.KindSkill, Name: "demo"}
-	if got := hostChangesFor(ctx, skill, domain.ScopeUser, []string{"claude-code"}, nil); got != nil {
+	if got := hostChangesFor(ctx, skill, domain.ScopeUser, "", []string{"claude-code"}, nil); got != nil {
 		t.Errorf("a skill install writes no host config, got %+v", got)
 	}
-	if got := hostChangesFor(ctx, nil, domain.ScopeUser, []string{"claude-code"}, nil); got != nil {
+	if got := hostChangesFor(ctx, nil, domain.ScopeUser, "", []string{"claude-code"}, nil); got != nil {
 		t.Errorf("a nil listing produces no host changes, got %+v", got)
 	}
 	mcp := &domain.Listing{ID: "mcp:test:demo", Kind: domain.KindMCP, Name: "demo"}
-	if got := hostChangesFor(ctx, mcp, domain.ScopeUser, nil, nil); got != nil {
+	if got := hostChangesFor(ctx, mcp, domain.ScopeUser, "", nil, nil); got != nil {
 		t.Errorf("no target host means no host changes, got %+v", got)
 	}
 }
