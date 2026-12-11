@@ -283,6 +283,17 @@ export function InstallSection({
                 copiedLabel="Copied apply command"
               />
             </div>
+            <div>
+              <p className="mb-1 text-[11px] font-medium text-muted-foreground">
+                3. Verify installed &amp; check host health:
+              </p>
+              <InstallBar
+                command={`litespm list --agent ${shellArg(host)} && litespm doctor`}
+                label="Verify"
+                copyLabel="Copy verify command"
+                copiedLabel="Copied verify command"
+              />
+            </div>
           </div>
           <p className="mt-2.5 text-[12px] leading-relaxed text-muted-foreground">
             Writes <span className="font-mono text-[11px]">{host}</span>&apos;s own config —

@@ -15,6 +15,136 @@ export interface HeroHostSpec {
   hash: string;
 }
 
+export interface HeroPresetSpec {
+  key: string;
+  label: string;
+  packageId: string;
+  linkKey: string;
+  name: string;
+  kind: "MCP" | "SKILL";
+  publisher: string;
+  repo: string;
+  repoStars: string;
+  provenanceNote: string;
+  scenario: ScenarioId;
+  installCmd: (host: HeroHostSpec) => string;
+  configSnippet: (host: HeroHostSpec) => string;
+  verifySummary: string;
+}
+
+export const HERO_PRESETS: Record<string, HeroPresetSpec> = {
+  context7: {
+    key: "context7",
+    label: "Docs & Libraries",
+    packageId: "mcp:builtin:mcp-registry:io.github.upstash-context7",
+    linkKey: "mcp:builtin:mcp-registry:io.github.upstash-context7",
+    name: "Context7",
+    kind: "MCP",
+    publisher: "upstash",
+    repo: "upstash/context7",
+    repoStars: "66.1k repo stars",
+    provenanceNote: "Official registry entry · Streamable HTTP · SHA-256 pre-image backup",
+    scenario: "mcp",
+    installCmd: (host) => `litespm install context7 --agent ${host.id}`,
+    configSnippet: (host) =>
+      host.format === "TOML"
+        ? `[mcp_servers.context7]\nurl = "https://mcp.context7.com/mcp"`
+        : `"mcpServers": {\n  "context7": { "url": "https://mcp.context7.com/mcp" }\n}`,
+    verifySummary: "tools/list handshake OK (2 tools loaded)",
+  },
+  github: {
+    key: "github",
+    label: "GitHub",
+    packageId: "mcp:builtin:mcp-registry:io.github.github-github-mcp-server",
+    linkKey: "mcp:builtin:mcp-registry:io.github.github-github-mcp-server",
+    name: "GitHub MCP Server",
+    kind: "MCP",
+    publisher: "github",
+    repo: "github/github-mcp-server",
+    repoStars: "Official GitHub repo",
+    provenanceNote: "Official registry entry · Published launch metadata · Reversible",
+    scenario: "mcp",
+    installCmd: (host) => `litespm install github --agent ${host.id}`,
+    configSnippet: (host) =>
+      host.format === "TOML"
+        ? `[mcp_servers.github]\ncommand = "npx"\nargs = ["-y", "@modelcontextprotocol/server-github"]`
+        : `"mcpServers": {\n  "github": { "command": "npx", "args": ["-y", "@modelcontextprotocol/server-github"] }\n}`,
+    verifySummary: "litespm doctor OK (github server reachable)",
+  },
+  pdf: {
+    key: "pdf",
+    label: "Read PDFs",
+    packageId: "skill:anthropics:pdf",
+    linkKey: "skill:anthropics:pdf",
+    name: "PDF Skill",
+    kind: "SKILL",
+    publisher: "anthropics",
+    repo: "anthropics/skills",
+    repoStars: "Official Anthropic repo",
+    provenanceNote: "Verified SKILL.md frontmatter · Portable across 81 skill targets",
+    scenario: "skills",
+    installCmd: (host) => `litespm skills add anthropics/skills --skill pdf --agent ${host.id}`,
+    configSnippet: (host) =>
+      `# Writes portable SKILL.md into ${host.name}\n~/.agents/skills/pdf/SKILL.md\n# Tracked in local ledger with pre-image receipt`,
+    verifySummary: "litespm list OK (pdf skill active & tracked)",
+  },
+  browser: {
+    key: "browser",
+    label: "Browser & Web",
+    packageId: "mcp:builtin:mcp-registry:io.github.microsoft-playwright-mcp",
+    linkKey: "mcp:builtin:mcp-registry:io.github.microsoft-playwright-mcp",
+    name: "Playwright MCP",
+    kind: "MCP",
+    publisher: "microsoft",
+    repo: "microsoft/playwright-mcp",
+    repoStars: "Official Microsoft repo",
+    provenanceNote: "Published stdio launch command · Previewed diff before write",
+    scenario: "mcp",
+    installCmd: (host) => `litespm install playwright --agent ${host.id}`,
+    configSnippet: (host) =>
+      host.format === "TOML"
+        ? `[mcp_servers.playwright]\ncommand = "npx"\nargs = ["@playwright/mcp@latest"]`
+        : `"mcpServers": {\n  "playwright": { "command": "npx", "args": ["@playwright/mcp@latest"] }\n}`,
+    verifySummary: "litespm doctor OK (browser automation tools ready)",
+  },
+  postgres: {
+    key: "postgres",
+    label: "Databases",
+    packageId: "mcp:builtin:mcp-registry:postgres",
+    linkKey: "mcp:builtin:mcp-registry:postgres",
+    name: "PostgreSQL MCP",
+    kind: "MCP",
+    publisher: "modelcontextprotocol",
+    repo: "modelcontextprotocol/servers",
+    repoStars: "Official MCP repo",
+    provenanceNote: "Read-only query schema inspection · Reversible config write",
+    scenario: "mcp",
+    installCmd: (host) => `litespm install postgres --agent ${host.id}`,
+    configSnippet: (host) =>
+      host.format === "TOML"
+        ? `[mcp_servers.postgres]\ncommand = "npx"\nargs = ["-y", "@modelcontextprotocol/server-postgres"]`
+        : `"mcpServers": {\n  "postgres": { "command": "npx", "args": ["-y", "@modelcontextprotocol/server-postgres"] }\n}`,
+    verifySummary: "litespm doctor OK (schema tools verified)",
+  },
+  "frontend design": {
+    key: "frontend design",
+    label: "UI Design",
+    packageId: "skill:anthropics:frontend-design",
+    linkKey: "skill:anthropics:frontend-design",
+    name: "Frontend Design Skill",
+    kind: "SKILL",
+    publisher: "anthropics",
+    repo: "anthropics/skills",
+    repoStars: "Official Anthropic repo",
+    provenanceNote: "Verified SKILL.md · Portable across 81 skill targets",
+    scenario: "skills",
+    installCmd: (host) => `litespm skills add anthropics/skills --skill frontend-design --agent ${host.id}`,
+    configSnippet: (host) =>
+      `# Writes portable SKILL.md into ${host.name}\n~/.agents/skills/frontend-design/SKILL.md\n# Tracked in local ledger with pre-image receipt`,
+    verifySummary: "litespm list OK (frontend-design skill active)",
+  },
+};
+
 export const HERO_HOSTS: HeroHostSpec[] = [
   { id: "claude-code", name: "Claude Code", configPath: "~/.claude.json", format: "JSON", hash: "sha256:9f4c2a" },
   { id: "cursor", name: "Cursor", configPath: "~/.cursor/mcp.json", format: "JSON", hash: "sha256:3b8e11" },
@@ -31,7 +161,7 @@ interface ScriptLine {
 
 const SCENARIO_ORDER: ScenarioId[] = ["mcp", "skills", "undo"];
 
-function buildScenarios(host: HeroHostSpec): Record<
+function buildScenarios(host: HeroHostSpec, preset: HeroPresetSpec): Record<
   ScenarioId,
   {
     title: string;
@@ -39,36 +169,39 @@ function buildScenarios(host: HeroHostSpec): Record<
     lines: ScriptLine[];
   }
 > {
+  const isSkill = preset.kind === "SKILL";
   return {
     mcp: {
       title: "Install MCP",
-      description: `Demo: install Context7 into ${host.name} (${host.format})`,
+      description: `Preview: ${isSkill ? "Context7" : preset.name} → ${host.name} (${host.format})`,
       lines: [
-        { kind: "cmd", text: `litespm install context7 --agent ${host.id}`, delay: 220 },
-        { kind: "ok", text: "✓ Found io.github.upstash/context7 (Streamable HTTP)", delay: 240 },
+        { kind: "cmd", text: isSkill ? `litespm install context7 --agent ${host.id}` : preset.installCmd(host), delay: 220 },
+        { kind: "ok", text: `✓ Verified source: ${isSkill ? "upstash/context7" : preset.repo}`, delay: 240 },
         { kind: "dim", text: `  Previewing ${host.format} diff for ${host.name}:`, delay: 180 },
-        { kind: "out", text: `  + ${host.configPath} → mcpServers.context7`, delay: 200 },
+        { kind: "out", text: `  + ${host.configPath} → mcpServers.${isSkill ? "context7" : preset.key.replace(/\s+/g, "-")}`, delay: 200 },
         { kind: "sha", text: `  Pre-image backup saved`, badge: host.hash, delay: 240 },
-        { kind: "written", text: `  Ready in ${host.name}`, badge: "✓ Written", delay: 240 },
+        { kind: "written", text: `  Config written for ${host.name}`, badge: "✓ Written", delay: 220 },
+        { kind: "written", text: `  Tool check: ${isSkill ? "tools/list handshake OK" : preset.verifySummary}`, badge: "✓ Verified", delay: 240 },
       ],
     },
     skills: {
       title: "Add Skill",
-      description: `Demo: add portable SKILL.md workflow to ${host.name}`,
+      description: `Preview: ${isSkill ? preset.name : "PDF Skill"} → ${host.name}`,
       lines: [
-        { kind: "cmd", text: `litespm skills add anthropics/skills --skill pdf --agent ${host.id}`, delay: 220 },
-        { kind: "ok", text: "✓ Verified SKILL.md frontmatter (anthropics/skills)", delay: 240 },
+        { kind: "cmd", text: isSkill ? preset.installCmd(host) : `litespm skills add anthropics/skills --skill pdf --agent ${host.id}`, delay: 220 },
+        { kind: "ok", text: `✓ Verified SKILL.md frontmatter (${isSkill ? preset.repo : "anthropics/skills"})`, delay: 240 },
         { kind: "dim", text: `  Writing portable skill into ${host.name}:`, delay: 180 },
-        { kind: "out", text: `  → ~/.agents/skills/pdf (${host.name})`, delay: 200 },
+        { kind: "out", text: `  → ~/.agents/skills/${isSkill ? preset.key.replace(/\s+/g, "-") : "pdf"} (${host.name})`, delay: 200 },
         { kind: "sha", text: "  Ledger receipt recorded", badge: host.hash, delay: 220 },
-        { kind: "written", text: "  Skill pdf tracked in local ledger", badge: "✓ Written", delay: 240 },
+        { kind: "written", text: `  Skill tracked in local ledger`, badge: "✓ Written", delay: 220 },
+        { kind: "written", text: `  Tool check: ${isSkill ? preset.verifySummary : "litespm list OK (pdf active)"}`, badge: "✓ Verified", delay: 240 },
       ],
     },
     undo: {
       title: "Restore Backup",
-      description: "Demo: byte-exact restore (blocked if edited later)",
+      description: "Preview: byte-exact restore (blocked if edited later)",
       lines: [
-        { kind: "cmd", text: `litespm restore inst_${host.id.replace(/-/g, "_")}_context7`, delay: 220 },
+        { kind: "cmd", text: `litespm restore inst_${host.id.replace(/-/g, "_")}_${preset.key.replace(/\s+/g, "_")}`, delay: 220 },
         { kind: "dim", text: `  Checking ${host.configPath} against pre-image hash...`, delay: 200 },
         { kind: "sha", text: "  Pre-image hash verified (no later edits)", badge: `${host.hash} matched`, delay: 240 },
         { kind: "written", text: `  Restored ${host.configPath} byte-for-byte`, badge: "✓ Restored", delay: 240 },
@@ -136,12 +269,16 @@ export function TerminalHero({
   hostsLabel,
   framed = false,
   activeHost = "claude-code",
+  activePreset = HERO_PRESETS.context7,
+  interrupted = false,
 }: {
   className?: string;
   hostsCount?: number;
   hostsLabel?: string;
   framed?: boolean;
   activeHost?: HeroHostId;
+  activePreset?: HeroPresetSpec;
+  interrupted?: boolean;
 }) {
   const tabRefs = React.useRef<Record<ScenarioId, HTMLButtonElement | null>>({
     mcp: null,
@@ -152,23 +289,42 @@ export function TerminalHero({
     () => HERO_HOSTS.find((h) => h.id === activeHost) ?? HERO_HOSTS[0],
     [activeHost],
   );
-  const scenarios = React.useMemo(() => buildScenarios(hostSpec), [hostSpec]);
-  const [scenario, setScenario] = React.useState<ScenarioId>("mcp");
+  const scenarios = React.useMemo(() => buildScenarios(hostSpec, activePreset), [hostSpec, activePreset]);
+  const [scenario, setScenario] = React.useState<ScenarioId>(activePreset.scenario);
+  const [showDiff, setShowDiff] = React.useState(false);
   const activeScenario = scenarios[scenario];
   const lines = activeScenario.lines;
 
   const [paused, setPaused] = React.useState(false);
   const hoveredRef = React.useRef(false);
-  const [visible, setVisible] = React.useState(0);
+  const [visible, setVisible] = React.useState(interrupted ? lines.length : 0);
   const [typed, setTyped] = React.useState("");
-  const [streaming, setStreaming] = React.useState(true);
+  const [streaming, setStreaming] = React.useState(!interrupted);
   const [copied, setCopied] = React.useState(false);
   const [runKey, setRunKey] = React.useState(0);
 
+  // Sync scenario and immediately show populated state when visitor interrupts via search/chips
+  React.useEffect(() => {
+    setScenario(activePreset.scenario);
+    if (interrupted) {
+      setStreaming(false);
+      setPaused(true);
+      setVisible(scenarios[activePreset.scenario].lines.length);
+      setTyped("");
+    } else {
+      setRunKey((k) => k + 1);
+    }
+  }, [activePreset, interrupted, scenarios]);
+
   // Smoothly replay staged line-by-line animation when host changes
   React.useEffect(() => {
-    setRunKey((k) => k + 1);
-  }, [activeHost]);
+    if (interrupted) {
+      setVisible(lines.length);
+      setTyped("");
+    } else {
+      setRunKey((k) => k + 1);
+    }
+  }, [activeHost, interrupted, lines.length]);
 
   // Smooth line-by-line staged CLI execution stream (command typed -> SHA-256 badge -> Written pill)
   React.useEffect(() => {
@@ -455,12 +611,35 @@ export function TerminalHero({
         />
       </div>
 
+      {/* Expandable Exact Config Diff Preview */}
+      {showDiff && (
+        <div className="border-t border-white/10 bg-black/35 px-4 py-3 font-mono text-[11px] leading-relaxed text-emerald-200/90">
+          <div className="mb-1 flex items-center justify-between text-[10px] uppercase tracking-wider text-white/50">
+            <span>Target: {hostSpec.configPath} ({hostSpec.format})</span>
+            <span>Preview only (--dry-run)</span>
+          </div>
+          <pre className="overflow-x-auto whitespace-pre text-emerald-300/95">
+            {activePreset.configSnippet(hostSpec)}
+          </pre>
+        </div>
+      )}
+
       {/* Footer Status Bar */}
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 bg-white/[0.02] px-4 py-2 font-mono text-[10.5px] text-white/60">
-        <span>{activeScenario.description}</span>
+        <div className="flex items-center gap-2.5">
+          <span>{activeScenario.description}</span>
+          <button
+            type="button"
+            aria-expanded={showDiff}
+            onClick={() => setShowDiff((v) => !v)}
+            className="rounded border border-emerald-400/35 bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-300 transition-colors hover:bg-emerald-500/20"
+          >
+            {showDiff ? "Hide diff" : "Preview diff"}
+          </button>
+        </div>
         <span className="flex shrink-0 items-center gap-1.5 font-medium text-emerald-400/90">
           <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-          {hostsLabel ?? `50 published hosts (${hostsCount} on main)`}
+          {hostsLabel ?? `${hostsCount} MCP hosts (50 in v0.6.0)`}
         </span>
       </div>
     </div>

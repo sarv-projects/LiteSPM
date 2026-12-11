@@ -428,7 +428,7 @@ export function MarketplaceView({
             Find it once. Install it everywhere.
           </h1>
           <p className="mt-1 max-w-2xl text-[13px] leading-relaxed text-muted-foreground">
-            Search 55,113 installable MCP servers, skills, and plugins (68,933 indexed) across 50 published MCP hosts (52 in main, 81 skill targets in catalog), then copy the exact{" "}
+            Search 55,113 installable MCP servers, skills, and plugins (68,933 indexed) across 52 MCP hosts (50 in v0.6.0, 47 remote-capable, 81 skill targets), then copy the exact{" "}
             <code className="font-mono">litespm install</code> command.{" "}
             <NavLink to="/docs/methodology" className="whitespace-nowrap font-medium text-brand hover:underline">
               How we rank

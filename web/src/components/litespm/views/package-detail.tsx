@@ -1354,7 +1354,13 @@ function QuickStats({
         Quick stats
       </h2>
       <dl className="mt-2">
-        {stars != null && <FactRow label="Stars">{nf.format(stars)}</FactRow>}
+        {stars != null && (
+          <FactRow label={data.kind === "skill" ? "Repo stars" : "GitHub stars"}>
+            <span title="Repository-level GitHub star count (shared across items in multi-package repositories)">
+              {nf.format(stars)}
+            </span>
+          </FactRow>
+        )}
         {repo?.forks != null && <FactRow label="Forks">{nf.format(repo.forks)}</FactRow>}
         {repo?.license && <FactRow label="License">{repo.license}</FactRow>}
         {repo?.language && <FactRow label="Language">{repo.language}</FactRow>}

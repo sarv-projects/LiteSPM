@@ -80,8 +80,8 @@ export function TrendingLeaderboard() {
             </h2>
             <p className="mt-1.5 max-w-2xl text-[13px] leading-relaxed text-muted-foreground">
               Rankings sourced from <strong className="text-foreground">skills.sh weekly installs</strong> and{" "}
-              <strong className="text-foreground">GitHub stars</strong>. Install commands are shown only when the
-              exact publisher repository and package ID match the LiteSPM catalog (50 published MCP hosts, 52 on main).
+              <strong className="text-foreground">repository GitHub stars</strong>. Install commands are shown only when the
+              exact publisher repository and package ID match the LiteSPM catalog (52 MCP hosts; 50 in v0.6.0).
             </p>
           </div>
 

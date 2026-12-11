@@ -61,7 +61,7 @@ import hostsData from "../../../../data/hosts.json";
 import { IN_AGENT } from "@/lib/litespm/in-agent";
 import { InstallBar } from "../install-bar";
 import { NavLink } from "../nav-link";
-import { HERO_HOSTS, TerminalHero, type HeroHostId } from "../terminal";
+import { HERO_HOSTS, HERO_PRESETS, TerminalHero, type HeroHostId } from "../terminal";
 import { KindBadge, SectionHeading } from "../primitives";
 import { PopularBundles } from "./bundles";
 
@@ -231,6 +231,8 @@ export function HomeView() {
   const [showcaseTab, setShowcaseTab] = React.useState<ShowcaseTab>("connect");
   const [showcaseApplied, setShowcaseApplied] = React.useState(false);
   const [heroHost, setHeroHost] = React.useState<HeroHostId>("claude-code");
+  const [heroPresetKey, setHeroPresetKey] = React.useState<string>("context7");
+  const [heroInterrupted, setHeroInterrupted] = React.useState(false);
   const [marqueePaused, setMarqueePaused] = React.useState(false);
   const [stickyVisible, setStickyVisible] = React.useState(false);
   const [stickyCopied, setStickyCopied] = React.useState(false);
@@ -374,6 +376,8 @@ export function HomeView() {
   ];
 
   const activeHostSpec = HERO_HOSTS.find((h) => h.id === heroHost) ?? HERO_HOSTS[0];
+  const activeHeroPreset = HERO_PRESETS[heroPresetKey] ?? HERO_PRESETS.context7;
+  const snapshotDate = facts.releaseId.replace(/^rel-/, "").slice(0, 10);
 
   return (
     <div className="flex flex-col">
@@ -451,7 +455,7 @@ export function HomeView() {
                 <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-brand" />
               </span>
               {cliVersion ? `${formatVersion(cliVersion)} on npm` : `v${facts.npmVersion.replace(/^v/, "")} on npm`} ·{" "}
-              {`${stats?.hosts ?? facts.hosts} MCP hosts`}
+              {`${stats?.hosts ?? facts.hosts} MCP hosts (50 released)`}
             </p>
 
             <h1 className="mt-5 text-[clamp(2.25rem,4.9vw,3.85rem)] font-semibold leading-[1.03] tracking-[-0.04em] text-foreground">
@@ -460,39 +464,11 @@ export function HomeView() {
             </h1>
 
             <p className="mt-4 max-w-[56ch] text-[15px] leading-relaxed text-muted-foreground sm:text-[16px]">
-              MCP servers, skills, and supported plugins ({counts ? `${formatFull(counts.all)} indexed` : `${formatFull(facts.listings)} indexed`},{" "}
-              {stats ? `${formatFull(stats.installable)}` : "55,113"} installable) across {stats?.hosts ?? facts.hosts} MCP hosts.{" "}
-              <strong className="font-medium text-foreground">Preview changes before applying. Restore when the backup still matches.</strong>
+              Search MCP servers, skills, and plugins across {stats?.hosts ?? facts.hosts} MCP hosts.{" "}
+              <strong className="font-medium text-foreground">Choose your agent to preview exact config changes, verify tools load, and restore safely.</strong>
             </p>
 
-            {/* Primary CTA Pair (WEB-05/WEB-09) */}
-            <div className="mt-5 flex flex-wrap items-center gap-2.5">
-              <Button
-                type="button"
-                onClick={() =>
-                  navigate(
-                    exploreHash(
-                      { installable: "1", ...(selectedAgent ? { host: selectedAgent } : {}) },
-                      "all",
-                    ),
-                  )
-                }
-                className="btn-shine h-10 rounded-xl bg-brand px-4 text-[13.5px] font-semibold text-brand-foreground hover:bg-brand/90"
-              >
-                Find tools for my agent <ArrowRight className="ml-1.5 h-4 w-4" aria-hidden="true" />
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => installBarRef.current?.scrollIntoView({ behavior: "smooth", block: "center" })}
-                className="h-10 rounded-xl px-4 text-[13.5px] font-semibold"
-              >
-                <Terminal className="mr-1.5 h-4 w-4 text-brand" aria-hidden="true" />
-                Install LiteSPM
-              </Button>
-            </div>
-
-            {/* Primary Action 1: Prominent search bar + 5 plain-English task chips */}
+            {/* Primary Action 1: Prominent search bar + interactive task chips wired to live preview */}
             <form
               onSubmit={(e) => {
                 e.preventDefault();
@@ -513,7 +489,18 @@ export function HomeView() {
                 <input
                   type="search"
                   value={heroQuery}
-                  onChange={(e) => setHeroQuery(e.target.value)}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setHeroQuery(val);
+                    setHeroInterrupted(true);
+                    const lower = val.toLowerCase();
+                    if (lower.includes("pdf")) setHeroPresetKey("pdf");
+                    else if (lower.includes("git")) setHeroPresetKey("github");
+                    else if (lower.includes("play") || lower.includes("brow") || lower.includes("web")) setHeroPresetKey("browser");
+                    else if (lower.includes("post") || lower.includes("sql") || lower.includes("data")) setHeroPresetKey("postgres");
+                    else if (lower.includes("ui") || lower.includes("front") || lower.includes("design")) setHeroPresetKey("frontend design");
+                    else if (lower.includes("doc") || lower.includes("context")) setHeroPresetKey("context7");
+                  }}
                   placeholder="Search 68,000+ MCP servers, skills & plugins..."
                   aria-label="Search 68,000+ MCP servers, skills & plugins"
                   className="h-12 w-full min-w-0 bg-transparent px-3 text-[14px] text-foreground placeholder:text-muted-foreground/80 focus:outline-none"
@@ -536,19 +523,35 @@ export function HomeView() {
                 </Button>
               </div>
               <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-                <span className="mr-0.5 text-[11.5px] font-medium text-muted-foreground">Try:</span>
-                {HERO_TASK_CHIPS.map((chip) => (
-                  <NavLink
-                    key={chip.label}
-                    to={exploreHash(
-                      { q: chip.q, installable: "1", ...(selectedAgent ? { host: selectedAgent } : {}) },
-                      "all",
-                    )}
-                    className="inline-flex items-center rounded-full border border-border/70 bg-card/80 px-2.5 py-1 text-[12px] font-medium text-foreground/85 transition-colors hover:border-brand/45 hover:bg-brand-soft hover:text-brand"
-                  >
-                    {chip.label}
-                  </NavLink>
-                ))}
+                <span className="mr-0.5 text-[11.5px] font-medium text-muted-foreground">Preview task:</span>
+                {HERO_TASK_CHIPS.map((chip) => {
+                  const active = heroPresetKey === chip.q;
+                  return (
+                    <button
+                      key={chip.label}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => {
+                        setHeroPresetKey(chip.q);
+                        setHeroInterrupted(true);
+                      }}
+                      className={cn(
+                        "inline-flex cursor-pointer items-center rounded-full border px-2.5 py-1 text-[12px] font-medium transition-colors",
+                        active
+                          ? "border-brand/50 bg-brand-soft text-brand font-semibold"
+                          : "border-border/70 bg-card/80 text-foreground/85 hover:border-brand/45 hover:bg-brand-soft hover:text-brand",
+                      )}
+                    >
+                      {chip.label}
+                    </button>
+                  );
+                })}
+                <NavLink
+                  to={exploreHash({ installable: "1", ...(selectedAgent ? { host: selectedAgent } : {}) }, "all")}
+                  className="ml-1 inline-flex items-center text-[12px] font-medium text-brand hover:underline"
+                >
+                  Browse all →
+                </NavLink>
               </div>
             </form>
 
@@ -672,6 +675,9 @@ export function HomeView() {
                 </dd>
               </NavLink>
             </dl>
+            <p className="mt-2 font-mono text-[11px] text-muted-foreground/85">
+              Catalog snapshot: {snapshotDate} · 50 released hosts in v{facts.npmVersion} ({facts.hosts} on main, {facts.remoteHosts} remote-capable)
+            </p>
             {statsError && (
               <p className="mt-2 flex items-center gap-2 text-[11.5px] text-muted-foreground">
                 <span>Live catalog stats could not be loaded.</span>
@@ -727,6 +733,41 @@ export function HomeView() {
                 })}
               </div>
             </div>
+
+            {/* Live Candidate Package Provenance Card — surfaces trust BEFORE copying any command */}
+            <div className="mb-3 rounded-xl border border-border/75 bg-card/95 p-3 shadow-xs backdrop-blur-sm">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="rounded bg-brand-soft px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wide text-brand">
+                      {activeHeroPreset.kind}
+                    </span>
+                    <span className="truncate text-[13px] font-semibold text-foreground">
+                      {activeHeroPreset.name}
+                    </span>
+                    <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/35 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium text-emerald-600 dark:text-emerald-400">
+                      <ShieldCheck className="h-3 w-3" aria-hidden="true" />
+                      Installable
+                    </span>
+                  </div>
+                  <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-[11px] text-muted-foreground">
+                    <span>{activeHeroPreset.repo}</span>
+                    <span aria-hidden="true">·</span>
+                    <span>{activeHeroPreset.repoStars}</span>
+                  </p>
+                  <p className="mt-1 text-[11.5px] text-muted-foreground">
+                    {activeHeroPreset.provenanceNote}
+                  </p>
+                </div>
+                <NavLink
+                  to={`/package/${encodeURIComponent(activeHeroPreset.linkKey)}`}
+                  className="shrink-0 rounded-lg border border-border/70 bg-muted/40 px-2.5 py-1 text-[11.5px] font-medium text-foreground transition-colors hover:border-brand/50 hover:text-brand"
+                >
+                  Inspect →
+                </NavLink>
+              </div>
+            </div>
+
             <div className="relative">
               {/* Architectural corner registration marks */}
               <span aria-hidden="true" className="pointer-events-none absolute -left-2 -top-2 h-3 w-3 border-l border-t border-brand/45" />
@@ -737,8 +778,10 @@ export function HomeView() {
                 <TerminalHero
                   framed
                   activeHost={heroHost}
+                  activePreset={activeHeroPreset}
+                  interrupted={heroInterrupted}
                   hostsCount={stats?.hosts ?? facts.hosts}
-                  hostsLabel={`${stats?.hosts ?? facts.hosts} MCP hosts`}
+                  hostsLabel={`${stats?.hosts ?? facts.hosts} MCP hosts (50 in v${facts.npmVersion.replace(/^v/, "")})`}
                 />
               </div>
             </div>
