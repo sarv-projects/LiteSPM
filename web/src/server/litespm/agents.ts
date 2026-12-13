@@ -12,6 +12,7 @@ import { HOSTS, SKILL_TARGETS, bridgeSnippet, hostPath, hostPathIsHomeDerived, h
 import { availabilityOf } from "./availability";
 import { readPrecomputedJson } from "./d1-catalog";
 import { listingIdentity } from "./discovery";
+import { dedupeKey } from "./ranking";
 import { getDataset } from "./dataset";
 import type { Listing } from "./types";
 
@@ -69,7 +70,10 @@ const globalForAgentRows = globalThis as unknown as {
 export async function buildAgentRows(): Promise<AgentRow[]> {
   const precomputed = await readPrecomputedJson<{ agents: AgentRow[] }>("agents.json");
   if (precomputed?.agents) return precomputed.agents;
-  globalForAgentRows.__litespmAgentRowsV2 ??= computeAgentRows();
+  globalForAgentRows.__litespmAgentRowsV2 ??= computeAgentRows().catch((err) => {
+    globalForAgentRows.__litespmAgentRowsV2 = undefined;
+    throw err;
+  });
   return globalForAgentRows.__litespmAgentRowsV2;
 }
 
@@ -252,8 +256,10 @@ export async function buildAgentDetail(id: string): Promise<AgentDetail | null> 
   const identity = HOST_IDENTITIES.find((i) => i.id === row.slug);
 
   // Recompute the compatible set for this host with the one host-matching
-  // rule (`hostIdsFor`), then measure the breakdown the detail page prints.
+  // rule (`hostIdsFor`), deduplicated by `dk` (consistent with catalog search),
+  // then measure the breakdown the detail page prints.
   const compatible: Listing[] = [];
+  const seenKeys = new Set<string>();
   const kinds = { mcp: 0, skill: 0, plugin: 0 };
   const categories = new Map<string, number>();
   let installable = 0;
@@ -275,6 +281,9 @@ export async function buildAgentDetail(id: string): Promise<AgentDetail | null> 
         continue;
       }
     }
+    const dk = dedupeKey(item);
+    if (seenKeys.has(dk)) continue;
+    seenKeys.add(dk);
     compatible.push(item);
     kinds[item.kind] += 1;
     if (availabilityOf(item).installable) installable += 1;
@@ -298,6 +307,10 @@ export async function buildAgentDetail(id: string): Promise<AgentDetail | null> 
       bridgeSnippets[os] = bridgeSnippet(adapter, "litespm", os);
     }
   }
+  const preferredPlatform: PlatformOS | undefined =
+    (bridgeSnippets.linux ? "linux" : undefined) ??
+    (bridgeSnippets.mac ? "mac" : undefined) ??
+    (bridgeSnippets.win ? "win" : undefined);
 
   const setup: AgentSetupFacts = {
     hostId: adapter?.id,
@@ -305,7 +318,11 @@ export async function buildAgentDetail(id: string): Promise<AgentDetail | null> 
     format: adapter?.kind,
     keyPath: adapter?.keyPath,
     shape: adapter?.shape,
-    userPath: adapter ? hostPath(adapter, "linux") || undefined : undefined,
+    userPath: adapter
+      ? (preferredPlatform ? platformPaths[preferredPlatform] : undefined) ||
+        hostPath(adapter, "linux") ||
+        undefined
+      : undefined,
     platformPaths: adapter ? platformPaths : undefined,
     bridgeSnippets: adapter ? bridgeSnippets : undefined,
     windowsPathHomeDerived: adapter ? hostPathIsHomeDerived(adapter, "win") : undefined,
@@ -320,7 +337,8 @@ export async function buildAgentDetail(id: string): Promise<AgentDetail | null> 
       skillTarget && skillTarget.hasGlobal ? undefined : skillTarget ? "project scope only" : undefined,
     skillUniversal: skillTarget?.universal,
     skillHasGlobal: skillTarget?.hasGlobal,
-    bridgeSnippet: adapter && bridgeSnippets.linux ? bridgeSnippets.linux : undefined,
+    bridgeSnippet:
+      adapter && preferredPlatform ? bridgeSnippets[preferredPlatform] : undefined,
     setupCommand: adapter ? `litespm host setup ${adapter.id}` : undefined,
   };
 

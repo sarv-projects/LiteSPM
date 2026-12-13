@@ -16,10 +16,32 @@ export function InsightsView({ initial }: { initial?: InsightsResponse } = {}) {
 
   React.useEffect(() => {
     if (initial) return;
+    let cancelled = false;
     fetch("/api/litespm/insights")
-      .then((r) => r.json())
-      .then((response: InsightsResponse) => setData(response))
-      .catch(() => setError(true));
+      .then((r) => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return r.json();
+      })
+      .then((response: unknown) => {
+        if (cancelled) return;
+        const candidate = response as Partial<InsightsResponse> | null;
+        if (
+          !candidate ||
+          typeof candidate !== "object" ||
+          !candidate.totals ||
+          typeof candidate.totals.unique !== "number"
+        ) {
+          setError(true);
+          return;
+        }
+        setData(candidate as InsightsResponse);
+      })
+      .catch(() => {
+        if (!cancelled) setError(true);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [initial]);
 
   if (error) {

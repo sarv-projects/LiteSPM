@@ -13,7 +13,7 @@
 //
 // The routes default to the ones a reader lands on. Pass others as arguments:
 //
-//   npm run audit:a11y -- /explore/ /agents/claude-code/ /package/
+//   npm run audit:a11y -- /marketplace /agent/claude-code /docs/getting-started
 //
 // The exit code is non-zero when a violation is found, so it can be a CI step
 // on a machine that can run the server.
@@ -29,18 +29,18 @@ const root = join(here, "..");
 const ORIGIN = process.env.A11Y_ORIGIN || "http://127.0.0.1:8788";
 const DEFAULT_ROUTES = [
   "/",
-  "/explore/",
-  "/agents/",
-  "/agents/claude-code/",
-  "/categories/",
-  "/compare/",
-  "/insights/",
-  "/package/",
-  "/how-it-works/",
-  "/get-started/",
-  "/status/",
-  "/security/",
-  "/support/",
+  "/marketplace",
+  "/bundles",
+  "/agents",
+  "/agent/claude-code",
+  "/compare",
+  "/insights",
+  "/docs",
+  "/docs/getting-started",
+  "/docs/install-flow",
+  "/docs/security",
+  "/docs/troubleshooting",
+  "/publish",
 ];
 const routes = process.argv.slice(2).filter((arg) => !arg.startsWith("-"));
 const targets = routes.length ? routes : DEFAULT_ROUTES;

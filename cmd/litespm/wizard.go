@@ -1292,6 +1292,8 @@ func (w *Wizard) actionRunDoctor(ctx context.Context) error {
 	secretStore, storeErr := secrets.OpenSecretStore()
 	if storeErr != nil {
 		fmt.Fprintf(os.Stderr, "Warning: could not open credential store: %v\n", storeErr)
+	} else if secretStore != nil {
+		defer secretStore.Close()
 	}
 	eng := doctor.NewEngine(w.paths, db, secretStore)
 	report := eng.RunChecks(ctx)
@@ -2753,22 +2755,44 @@ func (w *Wizard) removableItems(ctx context.Context, db *state.DB) ([]removableI
 	}
 
 	// Skills the ledger names but no install record covers (`skills add`).
+	// executeSkillsRemove deletes by (skillName, scope) across all agents in
+	// that scope, so group ledger rows by (skillName, scope) and show every
+	// destination directory that removal will actually delete before consent.
 	entries, lerr := loadSkillLedgerEntries(w.paths)
 	if lerr != nil {
 		return items, nil
 	}
+	type skillGroupKey struct {
+		name  string
+		scope string
+	}
+	groupOrder := make([]skillGroupKey, 0)
+	groupDests := make(map[skillGroupKey][]string)
+	hasUncovered := make(map[skillGroupKey]bool)
 	for _, e := range entries {
-		if covered[e.DestDir] {
+		key := skillGroupKey{name: e.SkillName, scope: e.Scope}
+		if _, exists := groupDests[key]; !exists {
+			groupOrder = append(groupOrder, key)
+		}
+		groupDests[key] = append(groupDests[key], e.DestDir)
+		if !covered[e.DestDir] && installIDForPath(installRows, e.DestDir) == "" {
+			hasUncovered[key] = true
+		}
+	}
+	for _, key := range groupOrder {
+		if !hasUncovered[key] {
 			continue
 		}
-		if installIDForPath(installRows, e.DestDir) != "" {
-			continue
+		dests := uniqueStrings(groupDests[key])
+		label := fmt.Sprintf("%s — skill (installed for %s)", key.name, installScopeLabel(mutationScope(key.scope)))
+		if len(dests) > 1 {
+			label = fmt.Sprintf("%s — skill (installed for %s, %d destinations)", key.name, installScopeLabel(mutationScope(key.scope)), len(dests))
 		}
 		items = append(items, removableItem{
-			label:      fmt.Sprintf("%s — skill (installed for %s)", e.SkillName, installScopeLabel(mutationScope(e.Scope))),
-			dests:      []string{e.DestDir},
-			skillName:  e.SkillName,
-			skillScope: e.Scope,
+			label:      label,
+			dests:      dests,
+			skillName:  key.name,
+			skillScope: key.scope,
 		})
 	}
 	return items, nil

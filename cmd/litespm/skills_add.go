@@ -191,11 +191,17 @@ func parseSkillsAddArgs(args []string) (skillsAddOptions, error) {
 }
 
 func runSkillsAdd(args []string) {
+	if code := runSkillsAddCode(args); code != 0 {
+		os.Exit(code)
+	}
+}
+
+func runSkillsAddCode(args []string) int {
 	opts, err := parseSkillsAddArgs(args)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Error: %v\n\n", err)
 		skillsAddUsage()
-		os.Exit(2)
+		return 2
 	}
 
 	interactive := stdinIsTerminal() && !opts.yes && !opts.jsonOut
@@ -207,7 +213,7 @@ func runSkillsAdd(args []string) {
 	platformPaths, err := config.ResolvePlatformPaths()
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Error resolving platform paths: %v\n", err)
-		os.Exit(1)
+		return 1
 	}
 
 	out := bufio.NewWriter(os.Stdout)
@@ -268,7 +274,7 @@ func runSkillsAdd(args []string) {
 	fetched, fetchErr := runWithSpinner(context.Background(), os.Stdin, spinOut, "Fetching source", fetch)
 	if fetchErr != nil {
 		fmt.Fprintf(os.Stderr, "Error: %v\n", fetchErr)
-		os.Exit(1)
+		return 1
 	}
 	src, workRoot, cleanup := fetched.src, fetched.root, fetched.cleanup
 	defer cleanup()
@@ -304,7 +310,7 @@ func runSkillsAdd(args []string) {
 	found, err = skills.DiscoverSkillsIncludingRoot(scanRoot, discoveryOpts)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
-		os.Exit(1)
+		return 1
 	}
 	// A skill marked metadata.internal is hidden from listing and refused for
 	// install unless INSTALL_INTERNAL_SKILLS is set. FilterVisibleSkills hands
@@ -316,10 +322,10 @@ func runSkillsAdd(args []string) {
 		if len(hidden) > 0 {
 			fmt.Fprintf(os.Stderr, "No installable skills found: %d skill(s) are marked internal. Set %s=1 to install them.\n",
 				len(hidden), skills.InternalSkillsEnvVar)
-			os.Exit(1)
+			return 1
 		}
 		fmt.Fprintln(os.Stderr, "No installable skills found (need SKILL.md with name and description).")
-		os.Exit(1)
+		return 1
 	}
 
 	if opts.list {
@@ -327,7 +333,7 @@ func runSkillsAdd(args []string) {
 		for _, f := range found {
 			fmt.Printf("  %-28s %s\n", f.Pkg.Name, f.Pkg.Description)
 		}
-		return
+		return 0
 	}
 
 	// --- Skill selection ---
@@ -359,7 +365,7 @@ func runSkillsAdd(args []string) {
 				fmt.Fprintf(os.Stderr, " %s", f.Pkg.Name)
 			}
 			fmt.Fprintln(os.Stderr)
-			os.Exit(1)
+			return 1
 		}
 	} else if len(found) == 1 || opts.yes || !interactive {
 		if !interactive && len(found) > 1 && !opts.yes {
@@ -382,7 +388,7 @@ func runSkillsAdd(args []string) {
 				selected = matching
 			} else {
 				fmt.Fprintln(os.Stderr, "Error: multiple skills found; re-run with --skill <name> (repeatable) or --yes in non-interactive mode.")
-				os.Exit(1)
+				return 1
 			}
 		} else {
 			selected = found
@@ -417,11 +423,11 @@ func runSkillsAdd(args []string) {
 			})
 			if promptErr != nil {
 				fmt.Fprintf(os.Stderr, "Error selecting installation scope: %v\n", promptErr)
-				os.Exit(1)
+				return 1
 			}
 			if picked.Cancelled || len(picked.Selected) == 0 {
 				fmt.Fprintln(out, "Cancelled.")
-				return
+				return 0
 			}
 			opts.scope = picked.Selected[0]
 		} else {
@@ -453,7 +459,7 @@ func runSkillsAdd(args []string) {
 		expanded, err := expandAgentSelection(opts.agents)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "Error: %v\n", err)
-			os.Exit(1)
+			return 1
 		}
 		agents = expanded
 	}
@@ -469,7 +475,7 @@ func runSkillsAdd(args []string) {
 		}
 		if len(agents) == 0 {
 			fmt.Fprintln(os.Stderr, "Error: no agents selected and none detected; re-run with --agent <host-id> (repeatable) in non-interactive mode.")
-			os.Exit(1)
+			return 1
 		}
 	}
 
@@ -490,11 +496,11 @@ func runSkillsAdd(args []string) {
 			})
 			if promptErr != nil {
 				fmt.Fprintf(os.Stderr, "Error selecting skills: %v\n", promptErr)
-				os.Exit(1)
+				return 1
 			}
 			if result.Cancelled || len(result.Selected) == 0 {
 				fmt.Fprintln(out, "Cancelled.")
-				return
+				return 0
 			}
 			for _, id := range result.Selected {
 				index, convErr := strconv.Atoi(id)
@@ -514,7 +520,7 @@ func runSkillsAdd(args []string) {
 			picked, err = parseNumberSelection(answer, len(found))
 			if err != nil || len(picked) == 0 {
 				fmt.Fprintln(os.Stderr, "Error: no skills selected.")
-				os.Exit(1)
+				return 1
 			}
 		}
 		for _, idx := range picked {
@@ -578,11 +584,11 @@ func runSkillsAdd(args []string) {
 			})
 			if promptErr != nil {
 				fmt.Fprintf(os.Stderr, "Error selecting agents: %v\n", promptErr)
-				os.Exit(1)
+				return 1
 			}
 			if result.Cancelled || len(result.Selected) == 0 {
 				fmt.Fprintln(out, "Cancelled.")
-				return
+				return 0
 			}
 			agents = result.Selected
 		} else {
@@ -627,7 +633,7 @@ func runSkillsAdd(args []string) {
 				picked, err := parseNumberSelection(answer, len(ids))
 				if err != nil {
 					fmt.Fprintln(os.Stderr, "Error: invalid agent selection.")
-					os.Exit(1)
+					return 1
 				}
 				for _, idx := range picked {
 					agents = append(agents, ids[idx])
@@ -635,29 +641,29 @@ func runSkillsAdd(args []string) {
 			}
 			if len(agents) == 0 {
 				fmt.Fprintln(os.Stderr, "Error: no agents selected and none detected.")
-				os.Exit(1)
+				return 1
 			}
 		}
 	}
 
 	if opts.rename != "" && len(selected) > 1 {
 		fmt.Fprintf(os.Stderr, "Error: cannot use --rename / --as when installing multiple skills (%d selected; use --skill <name> to pick one).\n", len(selected))
-		os.Exit(1)
+		return 1
 	}
 
 	ops, planErr := skills.PlanInstallWithRename(selected, agents, opts.scope, project, home, opts.rename)
 	if planErr != nil {
 		fmt.Fprintf(os.Stderr, "Error: %v\n", planErr)
-		os.Exit(1)
+		return 1
 	}
 	if len(ops) == 0 {
 		fmt.Fprintln(os.Stderr, "Error: nothing to install.")
-		os.Exit(1)
+		return 1
 	}
 
 	if !interactive && !opts.yes {
 		fmt.Fprintln(os.Stderr, "Error: refusing to install non-interactively without --yes.")
-		os.Exit(1)
+		return 1
 	}
 
 	// Refuse an overwrite before the summary instead of failing halfway
@@ -667,7 +673,7 @@ func runSkillsAdd(args []string) {
 	if overwrites > 0 && !opts.force {
 		if !interactive {
 			fmt.Fprintf(os.Stderr, "Error: %d destination(s) already contain these skills. Re-run with --force to replace them (a backup is kept).\n", overwrites)
-			os.Exit(1)
+			return 1
 		}
 		replace := false
 		if interactiveTUI {
@@ -681,10 +687,10 @@ func runSkillsAdd(args []string) {
 			if err := runSkillsAddForm(out, field); err != nil {
 				if errors.Is(err, huh.ErrUserAborted) {
 					fmt.Fprintln(out, "Cancelled.")
-					return
+					return 0
 				}
 				fmt.Fprintf(os.Stderr, "Error confirming overwrite: %v\n", err)
-				os.Exit(1)
+				return 1
 			}
 		} else {
 			fmt.Fprintf(out, "◇  %d destination(s) already exist. Replace them with a backup? [y/N] > ", overwrites)
@@ -694,7 +700,7 @@ func runSkillsAdd(args []string) {
 		}
 		if !replace {
 			fmt.Fprintln(out, "Cancelled. Nothing was changed.")
-			return
+			return 0
 		}
 		opts.force = true
 	}
@@ -715,10 +721,10 @@ func runSkillsAdd(args []string) {
 				if err := runSkillsAddForm(out, field); err != nil {
 					if errors.Is(err, huh.ErrUserAborted) {
 						fmt.Fprintln(out, "Cancelled.")
-						return
+						return 0
 					}
 					fmt.Fprintf(os.Stderr, "Error confirming installation: %v\n", err)
-					os.Exit(1)
+					return 1
 				}
 			} else {
 				fmt.Fprint(out, "◇  Proceed with installation? [y/N] > ")
@@ -731,7 +737,7 @@ func runSkillsAdd(args []string) {
 		}
 		if !proceed {
 			fmt.Fprintln(out, "Cancelled. Nothing was changed.")
-			return
+			return 0
 		}
 	}
 
@@ -744,7 +750,7 @@ func runSkillsAdd(args []string) {
 	ledger, ledgerErr := skills.OpenLedger(skills.LedgerPath(platformPaths.DataRoot))
 	if ledgerErr != nil {
 		fmt.Fprintf(os.Stderr, "Error opening the install ledger: %v\n", ledgerErr)
-		os.Exit(1)
+		return 1
 	}
 
 	// The policy engine gates every write and runs with its real tiers: the
@@ -756,7 +762,7 @@ func runSkillsAdd(args []string) {
 	policyEngine, closePolicy, policyErr := openCLIPolicyEngine(platformPaths.DataRoot)
 	if policyErr != nil {
 		fmt.Fprintf(os.Stderr, "Error loading the policy engine: %v\n", policyErr)
-		os.Exit(1)
+		return 1
 	}
 	defer closePolicy()
 	checker := enginePolicyChecker(policyEngine, func(context.Context, skills.PolicyRequest, string) bool {
@@ -800,7 +806,7 @@ func runSkillsAdd(args []string) {
 		})
 	if installErr != nil {
 		fmt.Fprintf(os.Stderr, "Error: %v\n", installErr)
-		os.Exit(1)
+		return 1
 	}
 	if !opts.jsonOut {
 		// The disclosure AGENTS.md promises for --force: every replaced
@@ -829,10 +835,11 @@ func runSkillsAdd(args []string) {
 			"installed": done,
 		})
 		fmt.Println(string(payload))
-		return
+		return 0
 	}
 
 	printCompletion(out, src, selected, done, home)
+	return 0
 }
 
 // skillPromptItems shapes discovered skills for the searchable picker. The

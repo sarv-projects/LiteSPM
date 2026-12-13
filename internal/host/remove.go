@@ -163,12 +163,12 @@ func PlanRemoval(ctx context.Context, adapter HostAdapter, backupDir string) (*H
 	// the first parse failure is surfaced so a corrupt config is never
 	// misreported as clean.
 	proposed, removed := orig, false
-	effective := spec.KeyPath
+	var removedPaths [][]string
 	var candidateErr error
 	for _, candidate := range spec.effectiveKeyPaths() {
 		attempt := spec
 		attempt.KeyPath = candidate
-		updated, didRemove, err := stripBridgeEntry(orig, attempt)
+		updated, didRemove, err := stripBridgeEntry(proposed, attempt)
 		if err != nil {
 			if candidateErr == nil {
 				candidateErr = err
@@ -176,12 +176,13 @@ func PlanRemoval(ctx context.Context, adapter HostAdapter, backupDir string) (*H
 			continue
 		}
 		if didRemove {
-			proposed, removed, effective = updated, true, candidate
+			proposed = updated
+			removed = true
+			removedPaths = append(removedPaths, candidate)
 			candidateErr = nil
-			break
 		}
 	}
-	if candidateErr != nil {
+	if !removed && candidateErr != nil {
 		return nil, nil, fmt.Errorf("%s: %w", adapter.Descriptor().DisplayName, candidateErr)
 	}
 	if !removed {
@@ -192,7 +193,6 @@ func PlanRemoval(ctx context.Context, adapter HostAdapter, backupDir string) (*H
 			Reason:     "the litespm entry is not present in this file",
 		}, nil
 	}
-	spec.KeyPath = effective
 
 	// Never write a config we cannot read back. The JSON branch re-parses;
 	// the TOML branch used to write its merge unchecked, so a writer bug could
@@ -204,20 +204,24 @@ func PlanRemoval(ctx context.Context, adapter HostAdapter, backupDir string) (*H
 			return nil, nil, fmt.Errorf("%s: removal would produce invalid JSON, refusing to write: %w",
 				adapter.Descriptor().DisplayName, err)
 		}
-		if inspectNamedEntry(verify, spec.KeyPath, litespmServerName) || inspectNamedEntry(verify, spec.KeyPath, legacyServerName) {
-			return nil, nil, fmt.Errorf("%s: removal did not take effect, refusing to write",
-				adapter.Descriptor().DisplayName)
+		for _, kp := range removedPaths {
+			if inspectNamedEntry(verify, kp, litespmServerName) || inspectNamedEntry(verify, kp, legacyServerName) {
+				return nil, nil, fmt.Errorf("%s: removal did not take effect, refusing to write",
+					adapter.Descriptor().DisplayName)
+			}
 		}
 	case FormatTOML:
 		if verr := verifyTOMLDocument(proposed); verr != nil {
 			return nil, nil, fmt.Errorf("%s: %s: removal would produce invalid TOML, refusing to write: %w",
 				adapter.Descriptor().DisplayName, TOMLInvalidCode, verr)
 		}
-		table := "[" + strings.Join(append(append([]string{}, spec.KeyPath...), litespmServerName), ".") + "]"
-		legacy := "[" + strings.Join(append(append([]string{}, spec.KeyPath...), legacyServerName), ".") + "]"
-		if tomlTableRegistered(proposed, table) || tomlTableRegistered(proposed, legacy) {
-			return nil, nil, fmt.Errorf("%s: removal did not take effect, refusing to write",
-				adapter.Descriptor().DisplayName)
+		for _, kp := range removedPaths {
+			table := "[" + strings.Join(append(append([]string{}, kp...), litespmServerName), ".") + "]"
+			legacy := "[" + strings.Join(append(append([]string{}, kp...), legacyServerName), ".") + "]"
+			if tomlTableRegistered(proposed, table) || tomlTableRegistered(proposed, legacy) {
+				return nil, nil, fmt.Errorf("%s: removal did not take effect, refusing to write",
+					adapter.Descriptor().DisplayName)
+			}
 		}
 	}
 
@@ -275,8 +279,19 @@ func stripJSONEntry(content string, keyPath []string) (string, bool, error) {
 // stripJSONEntryNamed deletes the member named serverName from the object at
 // keyPath.
 func stripJSONEntryNamed(content string, keyPath []string, serverName string) (string, bool, error) {
+	const utf8BOM = "\uFEFF"
+	hasBOM := strings.HasPrefix(content, utf8BOM)
+	if hasBOM {
+		content = strings.TrimPrefix(content, utf8BOM)
+	}
+	restoreBOM := func(s string) string {
+		if hasBOM {
+			return utf8BOM + s
+		}
+		return s
+	}
 	if strings.TrimSpace(content) == "" {
-		return content, false, nil
+		return restoreBOM(content), false, nil
 	}
 	locatable := stripTrailingCommas(stripJSONComments(content))
 
@@ -289,7 +304,7 @@ func stripJSONEntryNamed(content string, keyPath []string, serverName string) (s
 		return "", false, fmt.Errorf("parsing config to remove %q: %w", serverName, err)
 	}
 	if !found {
-		return content, false, nil
+		return restoreBOM(content), false, nil
 	}
 
 	objText := content[objStart:objEnd]
@@ -298,7 +313,7 @@ func stripJSONEntryNamed(content string, keyPath []string, serverName string) (s
 		return "", false, fmt.Errorf("parsing config to remove %q: %w", serverName, err)
 	}
 	if !present {
-		return content, false, nil
+		return restoreBOM(content), false, nil
 	}
 
 	// jsonValueSpan locates the VALUE. A member is `"key": value`, so the key
@@ -336,7 +351,7 @@ func stripJSONEntryNamed(content string, keyPath []string, serverName string) (s
 		}
 		break
 	}
-	return merged, true, nil
+	return restoreBOM(merged), true, nil
 }
 
 // dropDanglingCommaBeforeBrace removes a `,` left immediately before a closing
@@ -344,8 +359,43 @@ func stripJSONEntryNamed(content string, keyPath []string, serverName string) (s
 // forbids it. It runs only when the document no longer parses, so a well-formed
 // removal is never touched.
 func dropDanglingCommaBeforeBrace(text string) (string, bool) {
+	inString := false
+	escaped := false
 	for i := 0; i < len(text); i++ {
-		if text[i] != '}' {
+		c := text[i]
+		if inString {
+			if escaped {
+				escaped = false
+			} else if c == '\\' {
+				escaped = true
+			} else if c == '"' {
+				inString = false
+			}
+			continue
+		}
+		if c == '"' {
+			inString = true
+			continue
+		}
+		if c == '/' && i+1 < len(text) {
+			if text[i+1] == '/' {
+				for i < len(text) && text[i] != '\n' {
+					i++
+				}
+				continue
+			}
+			if text[i+1] == '*' {
+				i += 2
+				for i+1 < len(text) && !(text[i] == '*' && text[i+1] == '/') {
+					i++
+				}
+				if i+1 < len(text) {
+					i++
+				}
+				continue
+			}
+		}
+		if c != '}' {
 			continue
 		}
 		j := i - 1
@@ -476,11 +526,12 @@ func deleteObjectMember(text string, memberStart, memberEnd int) (string, error)
 			// carry one, that comma already separated it from the next member
 			// and the preceding comma is still doing its job.
 			if trailing == "" {
+				stripped := stripJSONComments(out)
 				j := lineStart
-				for j > 0 && isJSONSpace(out[j-1]) {
+				for j > 0 && isJSONSpace(stripped[j-1]) {
 					j--
 				}
-				if j > 0 && out[j-1] == ',' {
+				if j > 0 && stripped[j-1] == ',' {
 					out = out[:j-1] + out[j:]
 				}
 			}

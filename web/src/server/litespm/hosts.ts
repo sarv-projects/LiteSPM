@@ -225,13 +225,14 @@ export const REMOTE_HOSTS = HOSTS.filter((h) => h.remote === true);
  * spelling to be configured for it.
  */
 export function isRemoteTransport(transport?: string | null): boolean {
-  return Boolean(transport) && transport !== "stdio";
+  const value = (transport ?? "").trim().toLowerCase();
+  return Boolean(value) && value !== "stdio" && value !== "local";
 }
 
 /** Map catalog transport spellings to the registry's transport vocabulary. */
-function registryTransport(raw?: string | null): string {
-  const value = (raw ?? "").trim();
-  if (["", "http", "streamableHttp", "remote", "streamable-http"].includes(value)) {
+export function registryTransport(raw?: string | null): string {
+  const value = (raw ?? "").trim().toLowerCase();
+  if (["", "http", "streamablehttp", "remote", "streamable-http"].includes(value)) {
     return "streamable-http";
   }
   return value;
@@ -296,15 +297,15 @@ export function hostsFor(
  * those values.
  */
 function remoteHostsFor(transport?: string | null): HostAdapter[] {
-  const wanted = (transport ?? "").toLowerCase();
+  const wanted = registryTransport(transport);
   return HOSTS.filter((host) => {
     if (!host.remote) return false;
+    const transports = (host.remoteTransports ?? []).map((value) => registryTransport(value));
+    if (transports.length === 0) return true;
     if (!wanted || wanted === "streamable-http" || wanted === "http") {
-      const transports = (host.remoteTransports ?? []).map((value) => value.toLowerCase());
-      return transports.length === 0 || transports.includes("streamable-http") || transports.includes("http");
+      return transports.includes("streamable-http") || transports.includes("http");
     }
-    const transports = (host.remoteTransports ?? []).map((value) => value.toLowerCase());
-    return transports.length === 0 || transports.includes(wanted);
+    return transports.includes(wanted);
   });
 }
 

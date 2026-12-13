@@ -466,9 +466,12 @@ func writeAuditSARIF(path string, findings []scan.Finding) error {
 		Schema:  "https://json.schemastore.org/sarif-2.1.0.json",
 		Version: "2.1.0",
 	}
-	run := sarifRun{}
+	run := sarifRun{
+		Results: make([]sarifResult, 0, len(findings)),
+	}
 	run.Tool.Driver.Name = "litespm"
 	run.Tool.Driver.InformationURI = "https://github.com/sarv-projects/LiteSPM"
+	run.Tool.Driver.Rules = make([]sarifRule, 0, len(scan.Rules)+1)
 
 	byRule := map[string][]scan.Finding{}
 	for _, f := range findings {

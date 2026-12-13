@@ -80,6 +80,12 @@ func (a *GrokMarketplaceAdapter) Ingest(ctx context.Context, snapshotID string, 
 			continue
 		}
 		cleanID := slugifyName(firstNonEmpty(p.ID, p.Name))
+		if cleanID == "" {
+			cleanID = slugifyName(name)
+		}
+		if cleanID == "" {
+			continue
+		}
 		listingID := domain.NewListingID(domain.KindPlugin, a.sourceID, cleanID)
 
 		ver := firstNonEmpty(p.Version, "0.0.0-unknown")

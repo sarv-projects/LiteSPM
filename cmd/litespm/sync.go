@@ -407,15 +407,23 @@ func executeSync(ctx context.Context, out io.Writer, opts syncOptions) (*syncRep
 		}
 
 		ledger, lErr := skills.OpenLedger(skills.LedgerPath(paths.DataRoot))
-		if lErr == nil {
+		if lErr != nil {
+			report.Errors = append(report.Errors, fmt.Sprintf("open skills ledger: %v", lErr))
+			if !opts.jsonOut {
+				fmt.Fprintf(out, "%s  failed to open skills ledger: %v\n", uiRedS.Render("■"), lErr)
+			}
+		} else {
 			type skillsRecResult struct {
 				installedCount int
 				newEntries     []skills.LedgerEntry
 				copyErrors     []string
 			}
 
-			recRes, _ := runWithSpinner(ctx, interactiveStdin(), out, "Reconciling skills across detected agent trees", func() (*skillsRecResult, error) {
-				entries, _ := ledger.All()
+			recRes, recErr := runWithSpinner(ctx, interactiveStdin(), out, "Reconciling skills across detected agent trees", func() (*skillsRecResult, error) {
+				entries, aErr := ledger.All()
+				if aErr != nil {
+					return nil, fmt.Errorf("read skills ledger: %w", aErr)
+				}
 				installedSkillsByName := make(map[string]skills.LedgerEntry)
 				for _, e := range entries {
 					if e.Scope != "" && e.Scope != "global" {
@@ -473,6 +481,12 @@ func executeSync(ctx context.Context, out io.Writer, opts syncOptions) (*syncRep
 					copyErrors:     copyErrors,
 				}, nil
 			})
+			if recErr != nil {
+				report.Errors = append(report.Errors, recErr.Error())
+				if !opts.jsonOut {
+					fmt.Fprintf(out, "%s  skills reconcile failed: %v\n", uiRedS.Render("■"), recErr)
+				}
+			}
 
 			if recRes != nil {
 				for _, ce := range recRes.copyErrors {

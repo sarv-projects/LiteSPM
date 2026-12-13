@@ -9,7 +9,7 @@
 # Usage:
 #   .\scripts\litespm-sync.ps1
 
-$ErrorActionPreference = "Continue"
+$ErrorActionPreference = "Stop"
 
 Write-Host ""
 Write-Host "◆ LiteSPM Automatic Sync" -ForegroundColor Cyan
@@ -36,5 +36,8 @@ Write-Host "• Executing unified agent, config, and capability sync..." -Foregr
 
 Write-Host ""
 Write-Host "✓ Auto-sync complete!" -ForegroundColor Green
+Write-Host "All detected agents, configs, and skills are synchronized." -ForegroundColor DarkGray
+Write-Host ""
+lete!" -ForegroundColor Green
 Write-Host "All detected agents, configs, and skills are synchronized." -ForegroundColor DarkGray
 Write-Host ""

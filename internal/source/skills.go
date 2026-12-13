@@ -71,6 +71,9 @@ func (a *AgentSkillsAdapter) Ingest(ctx context.Context, snapshotID string) (*In
 		if doc.Name == "" {
 			doc.Name = strings.TrimSuffix(filename, ".md")
 		}
+		if strings.TrimSpace(doc.Version) == "" {
+			doc.Version = "0.0.0-unknown"
+		}
 		if len(doc.Categories) == 0 {
 			doc.Categories = []string{"skills", "workflows"}
 		}

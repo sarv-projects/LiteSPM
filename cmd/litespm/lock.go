@@ -334,7 +334,8 @@ func frozenVersionFor(dir, listingID, requestedVersion string) (string, error) {
 // runLock is the CLI entry point for `litespm lock` and its modes.
 func runLock(ctx context.Context, args []string) {
 	// Support `litespm lock export --format cyclonedx|spdx` as an alias for `--sbom`.
-	if len(args) > 0 && args[0] == "export" {
+	isExport := len(args) > 0 && args[0] == "export"
+	if isExport {
 		normalizeSBOM := func(v string) string {
 			switch strings.ToLower(strings.TrimSpace(v)) {
 			case "cyclonedx":
@@ -347,7 +348,12 @@ func runLock(ctx context.Context, args []string) {
 		}
 		var mapped []string
 		for i := 1; i < len(args); i++ {
-			if args[i] == "--format" && i+1 < len(args) {
+			if args[i] == "--format" {
+				if i+1 >= len(args) {
+					fmt.Fprintln(os.Stderr, "Lock error: --format requires a value (cyclonedx or spdx)")
+					lockUsage(os.Stderr)
+					os.Exit(2)
+				}
 				mapped = append(mapped, "--sbom", normalizeSBOM(args[i+1]))
 				i++
 			} else if strings.HasPrefix(args[i], "--format=") {
@@ -367,6 +373,11 @@ func runLock(ctx context.Context, args []string) {
 	if flags.showHelp {
 		lockUsage(os.Stdout)
 		return
+	}
+	if isExport && flags.sbom == "" {
+		fmt.Fprintln(os.Stderr, "Lock error: 'lock export' requires --format <cyclonedx|spdx> (or --sbom <format>)")
+		lockUsage(os.Stderr)
+		os.Exit(2)
 	}
 
 	cwd, err := os.Getwd()

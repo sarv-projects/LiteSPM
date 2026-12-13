@@ -126,14 +126,27 @@ func Parse(data []byte) (*Lock, error) {
 
 func stripLockComment(line string) string {
 	inStr := false
+	escaped := false
 	for i := 0; i < len(line); i++ {
+		if inStr {
+			if escaped {
+				escaped = false
+				continue
+			}
+			if line[i] == '\\' {
+				escaped = true
+				continue
+			}
+			if line[i] == '"' {
+				inStr = false
+			}
+			continue
+		}
 		switch line[i] {
 		case '"':
-			inStr = !inStr
+			inStr = true
 		case '#':
-			if !inStr {
-				return line[:i]
-			}
+			return line[:i]
 		}
 	}
 	return line

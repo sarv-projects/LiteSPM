@@ -54,11 +54,11 @@ const COMMANDS: Array<{ cmd: string; description: string; example?: string; grou
   { group: "Install & manage", cmd: "litespm lock", description: "Resolve litespm.yml into a deterministic litespm.lock. --check catches drift in CI; --sbom emits CycloneDX or SPDX; --verify re-checks the lock digest." },
   { group: "Install & manage", cmd: "litespm import <format> <path>", description: "Plan an import from skills-lock.json, server.json, a marketplace manifest or plugin.json into litespm.yml. Nothing is written without --apply." },
 
-  { group: "Connect", cmd: "litespm install bundle:<id>", description: "Preview (CLI main / upcoming release; not yet in npm v0.6.0). Installs every listing in a curated bundle as one command. On v0.6.0, copy the tested per-package `litespm install <id>` commands from the Bundles page.", example: "litespm install bundle:docs-grounded-coding --dry-run" },
+  { group: "Connect", cmd: "litespm install bundle:<id>", description: `Preview (CLI main / upcoming release; not yet in npm v${facts.npmVersion}). Installs every listing in a curated bundle as one command. On v${facts.npmVersion}, copy the tested per-package \`litespm install <id>\` commands from the Bundles page.`, example: "litespm install bundle:docs-grounded-coding --dry-run" },
   { group: "Connect", cmd: "litespm", description: "Open the setup and management wizard. Finds agents on your machine, shows the exact file it will touch, and asks before writing. Its menu can update the catalog, find and install, remove, list, or connect another agent." },
   { group: "Connect", cmd: "litespm setup [--agent <host-id>]", description: "Connect one agent, or use --all for every detected host. Each host is previewed and backed up separately before it is written.", example: "litespm setup --agent codex" },
-  { group: "Connect", cmd: "litespm host list|detect|setup|remove", description: "List every supported adapter and the file it writes, detect the ones on this machine, connect one (this also installs the agent's in-agent marketplace command), or remove LiteSPM's entry. host remove <id> removes that command too. In-agent marketplace commands ship in the repository's next release (0.6.1); npm currently serves 0.6.0.", example: "litespm host detect" },
-  { group: "Connect", cmd: "litespm marketplace", description: "Preview (CLI main / upcoming release; on v0.6.0 use `litespm list --json` for local ledger inspection). Opens the local browser marketplace wired to your machine's ledger." },
+  { group: "Connect", cmd: "litespm host list|detect|setup|remove", description: `List every supported adapter and the file it writes, detect the ones on this machine, connect one (this also installs the agent's in-agent marketplace command), or remove LiteSPM's entry. host remove <id> removes that command too. In-agent marketplace commands ship in the repository's next release (0.6.1); npm currently serves ${facts.npmVersion}.`, example: "litespm host detect" },
+  { group: "Connect", cmd: "litespm marketplace", description: `Preview (CLI main / upcoming release; on v${facts.npmVersion} use \`litespm list --json\` for local ledger inspection). Opens the local browser marketplace wired to your machine's ledger.` },
   { group: "Connect", cmd: "litespm marketplace rows --json", description: "Print the marketplace view model as JSON - the one thing every in-agent popup renders. Narrow it with --query <text>, --host <id>, --kind mcp|skill|plugin|installed, --limit <n> and --installable (0.6.1, unreleased)." },
   { group: "Connect", cmd: "litespm bridge stdio --host <id>", description: `Run the ${facts.bridgeTools}-tool MCP bridge a connected agent talks to. The bridge speaks stdio and forwards to the local daemon.`, example: "litespm bridge stdio --host codex" },
   { group: "Connect", cmd: "litespm daemon serve", description: "Run the single-writer background supervisor and local IPC engine in the foreground. Recovery runs before the listener binds." },
@@ -357,7 +357,7 @@ function GettingStarted() {
               <tr>
                 <td className="py-1.5 pr-4 font-mono font-medium text-brand">v{facts.npmVersion} (npm)</td>
                 <td className="py-1.5 pr-4">50 MCP hosts / {facts.skillTargets} skill targets</td>
-                <td className="py-1.5 text-muted-foreground">Core install, skills CLI, --dry-run, restore, lockfile, browser marketplace</td>
+                <td className="py-1.5 text-muted-foreground">Core install, skills CLI, --dry-run, restore, lockfile, web marketplace</td>
               </tr>
               <tr>
                 <td className="py-1.5 pr-4 font-mono font-medium text-foreground">main (source preview)</td>
@@ -376,7 +376,7 @@ function GettingStarted() {
             npm install -g litespm
           </code>
           <p className="text-[11.5px] leading-relaxed text-muted-foreground">
-            Installs the <code className="font-mono">litespm</code> CLI on your PATH for daily use with Node 22.22.2+.
+            Installs the <code className="font-mono">litespm</code> CLI on your PATH for daily use (requires Node 18+, tested on Node 22.22.2+).
             Interactive runs check for signed updates automatically.
           </p>
         </div>
@@ -457,8 +457,8 @@ litespm catalog sync        # optional: refresh the catalog right now`}
         <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">
           <strong className="text-foreground">v{facts.npmVersion}</strong> (published on npm and GitHub
           Releases) includes automatic catalog sync, SQLite FTS search caching, 50 MCP host
-          adapters, and 81 skill targets. In-agent <C>/litespm-marketplace</C> popups and the 2
-          newest host adapters (52 total) are on <C>main</C> (preview for v0.6.1) and are not yet
+          adapters, and {facts.skillTargets} skill targets. In-agent <C>/litespm-marketplace</C> popups and the {facts.hosts - 50}{" "}
+          newest host adapters ({facts.hosts} total) are on <C>main</C> (preview for v0.6.1) and are not yet
           in the published <C>v{facts.npmVersion}</C> npm/binary release.
         </p>
       </div>
@@ -532,7 +532,7 @@ function Commands() {
       <h2 className="pt-3 text-[17px] font-semibold">Install flags</h2>
       <P>
         Accepted by <code className="rounded bg-muted/60 px-1 font-mono text-[12px]">litespm install</code>{" "}
-        in the current release (0.6.0):
+        in the current release (v{facts.npmVersion}):
       </P>
       <div className="flex flex-wrap gap-1.5">
         {INSTALL_FLAGS.map((flag) => (
@@ -671,8 +671,8 @@ function ReleaseNote() {
       <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">
         In-agent marketplace popups and slash commands ship in{" "}
         <strong className="text-foreground">v0.6.1</strong> (currently in the repository; npm
-        currently serves <strong className="text-foreground">v{facts.npmVersion}</strong>). Run{" "}
-        <C>litespm marketplace</C> in any terminal for the browser view on v{facts.npmVersion}.
+        currently serves <strong className="text-foreground">v{facts.npmVersion}</strong>). Browse
+        the web marketplace or run <C>litespm search</C> / <C>litespm list --json</C> on v{facts.npmVersion}.
       </p>
     </div>
   );

@@ -234,7 +234,7 @@ export function Header() {
             <Search className="h-4 w-4" />
           </button>
 
-          <AgentPickerButton className="hidden xl:inline-flex" />
+          <AgentPickerButton className="hidden lg:inline-flex" />
 
           <button
             id="assistant-launcher"

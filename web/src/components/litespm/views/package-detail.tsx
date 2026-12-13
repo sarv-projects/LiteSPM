@@ -445,7 +445,7 @@ function PackageDetailBody({ data }: { data: PackageDetailData }) {
         </div>
       </div>
 
-      <PackageSummary text={data.summary} />
+      <PackageSummary key={data.linkKey} text={data.summary} />
 
       {/* Also available as — the same tool under other kinds or publishers */}
       {data.alsoAvailable.length > 0 && (

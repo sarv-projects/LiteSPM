@@ -476,3 +476,118 @@ func TestResolveMultiVersionListingUnchanged(t *testing.T) {
 		t.Errorf("want LPSM-RESOLVE-CONFLICT, got: %v", err)
 	}
 }
+
+func TestCaretAndTildeExcludeNextMajorMinorPrereleases(t *testing.T) {
+	cases := []struct {
+		constraint string
+		version    string
+		want       bool
+	}{
+		{"^1.2.3", "1.2.3", true},
+		{"^1.2.3", "1.9.9", true},
+		{"^1.2.3", "2.0.0", false},
+		{"^1.2.3", "2.0.0-alpha.1", false},
+		{"^1.2.3", "2.0.0-0", false},
+		{"^0.2.3", "0.2.9", true},
+		{"^0.2.3", "0.3.0-alpha.1", false},
+		{"^0.2.3", "0.3.0-0", false},
+		{"~1.2.3", "1.2.9", true},
+		{"~1.2.3", "1.3.0", false},
+		{"~1.2.3", "1.3.0-alpha.1", false},
+		{"~1.2.3", "1.3.0-0", false},
+	}
+	for _, tc := range cases {
+		c, err := ParseConstraint(tc.constraint)
+		if err != nil {
+			t.Fatalf("ParseConstraint(%q): %v", tc.constraint, err)
+		}
+		v, err := ParseVersion(tc.version)
+		if err != nil {
+			t.Fatalf("ParseVersion(%q): %v", tc.version, err)
+		}
+		if got := c.Matches(v); got != tc.want {
+			t.Errorf("constraint %q Matches(%q) = %v, want %v", tc.constraint, tc.version, got, tc.want)
+		}
+	}
+}
+
+func TestResolvePrunesOrphanedDiamondNodes(t *testing.T) {
+	ctx := context.Background()
+	provider := &mockProvider{
+		versions: map[string][]ListingVersionMetadata{
+			"mcp:ex:root": {
+				{
+					Version: "1.0.0",
+					Dependencies: []domain.DependencyConstraint{
+						{ListingID: "mcp:ex:a", Constraint: "*"},
+						{ListingID: "mcp:ex:b", Constraint: "*"},
+					},
+				},
+			},
+			"mcp:ex:a": {
+				{
+					Version: "1.0.0",
+					Dependencies: []domain.DependencyConstraint{
+						{ListingID: "mcp:ex:c", Constraint: "*"},
+					},
+				},
+			},
+			"mcp:ex:b": {
+				{
+					Version: "1.0.0",
+					Dependencies: []domain.DependencyConstraint{
+						{ListingID: "mcp:ex:c", Constraint: "<2.0.0"},
+					},
+				},
+			},
+			"mcp:ex:c": {
+				{
+					Version: "2.0.0",
+					Dependencies: []domain.DependencyConstraint{
+						{ListingID: "mcp:ex:orphan", Constraint: "*"},
+					},
+				},
+				{
+					Version: "1.0.0",
+				},
+			},
+			"mcp:ex:orphan": {
+				{Version: "1.0.0"},
+			},
+		},
+	}
+
+	res, err := NewResolver(provider).Resolve(ctx, "mcp:ex:root", "*")
+	if err != nil {
+		t.Fatalf("Resolve: %v", err)
+	}
+	if res.SelectedVersions["mcp:ex:c"] != "1.0.0" {
+		t.Fatalf("mcp:ex:c = %q, want 1.0.0", res.SelectedVersions["mcp:ex:c"])
+	}
+	if _, ok := res.SelectedVersions["mcp:ex:orphan"]; ok {
+		t.Errorf("orphaned node mcp:ex:orphan remained in SelectedVersions")
+	}
+	if _, ok := res.Nodes["mcp:ex:orphan"]; ok {
+		t.Errorf("orphaned node mcp:ex:orphan remained in Nodes")
+	}
+	if _, ok := res.ResolvedRanges["mcp:ex:orphan"]; ok {
+		t.Errorf("orphaned node mcp:ex:orphan remained in ResolvedRanges")
+	}
+}
+
+func TestResolveEmptyVersionFallsBackToImplicit(t *testing.T) {
+	ctx := context.Background()
+	const id = "skill:ex:empty-ver"
+	provider := &mockProvider{
+		versions: map[string][]ListingVersionMetadata{
+			id: {{Version: ""}},
+		},
+	}
+	res, err := NewResolver(provider).Resolve(ctx, id, "*")
+	if err != nil {
+		t.Fatalf("Resolve: %v", err)
+	}
+	if res.SelectedVersions[id] != ImplicitVersion {
+		t.Errorf("SelectedVersion = %q, want %q", res.SelectedVersions[id], ImplicitVersion)
+	}
+}

@@ -297,7 +297,7 @@ export function TerminalHero({
 
   const [paused, setPaused] = React.useState(false);
   const hoveredRef = React.useRef(false);
-  const [visible, setVisible] = React.useState(interrupted ? lines.length : 0);
+  const [visible, setVisible] = React.useState(lines.length);
   const [typed, setTyped] = React.useState("");
   const [streaming, setStreaming] = React.useState(!interrupted);
   const [copied, setCopied] = React.useState(false);
@@ -615,11 +615,25 @@ export function TerminalHero({
       {showDiff && (
         <div className="border-t border-white/10 bg-black/35 px-4 py-3 font-mono text-[11px] leading-relaxed text-emerald-200/90">
           <div className="mb-1 flex items-center justify-between text-[10px] uppercase tracking-wider text-white/50">
-            <span>Target: {hostSpec.configPath} ({hostSpec.format})</span>
+            <span>
+              {scenario === "skills"
+                ? `Target: ~/.agents/skills/${activePreset.kind === "SKILL" ? activePreset.key.replace(/\s+/g, "-") : "pdf"}/SKILL.md (SKILL.md)`
+                : scenario === "undo"
+                  ? `Target: ${hostSpec.configPath} (${hostSpec.format} — restore backup)`
+                  : `Target: ${hostSpec.configPath} (${hostSpec.format})`}
+            </span>
             <span>Preview only (--dry-run)</span>
           </div>
           <pre className="overflow-x-auto whitespace-pre text-emerald-300/95">
-            {activePreset.configSnippet(hostSpec)}
+            {scenario === "skills"
+              ? activePreset.kind === "SKILL"
+                ? activePreset.configSnippet(hostSpec)
+                : `# Writes portable SKILL.md into ${hostSpec.name}\n~/.agents/skills/pdf/SKILL.md\n# Tracked in local ledger with pre-image receipt`
+              : scenario === "undo"
+                ? `# Restores ${hostSpec.configPath} byte-for-byte from backup\n# Verified pre-image SHA-256: ${hostSpec.hash}\n# Aborts if file was modified after install`
+                : activePreset.kind === "SKILL"
+                  ? HERO_PRESETS.context7.configSnippet(hostSpec)
+                  : activePreset.configSnippet(hostSpec)}
           </pre>
         </div>
       )}

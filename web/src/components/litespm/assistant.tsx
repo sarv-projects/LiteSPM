@@ -933,14 +933,30 @@ export function Assistant() {
   }, [messages, rememberChats, mounted]);
 
   const wasOpen = React.useRef(false);
+  const previousFocusRef = React.useRef<HTMLElement | null>(null);
   React.useEffect(() => {
+    let focusTimer: number | undefined;
     if (open) {
-      window.setTimeout(() => inputRef.current?.focus(), 50);
+      if (!wasOpen.current && document.activeElement instanceof HTMLElement) {
+        previousFocusRef.current = document.activeElement;
+      }
+      focusTimer = window.setTimeout(() => inputRef.current?.focus(), 50);
     } else if (wasOpen.current) {
-      // Closing returns focus to the launcher instead of dropping it on <body>.
-      document.getElementById("assistant-launcher")?.focus();
+      // Closing returns focus to the previously focused trigger (or visible launcher)
+      // instead of dropping it on <body> when #assistant-launcher is hidden on mobile.
+      const prev = previousFocusRef.current;
+      const launcher = document.getElementById("assistant-launcher");
+      const target =
+        (prev && prev.isConnected && prev.offsetParent !== null ? prev : null) ??
+        (launcher && launcher.offsetParent !== null ? launcher : null) ??
+        document.querySelector<HTMLElement>('button[aria-label="Open menu"]');
+      target?.focus();
+      previousFocusRef.current = null;
     }
     wasOpen.current = open;
+    return () => {
+      if (focusTimer !== undefined) window.clearTimeout(focusTimer);
+    };
   }, [open]);
 
   // Escape closes the panel — unless the user is mid-composition in the
@@ -1027,6 +1043,7 @@ export function Assistant() {
 
       let hasReceivedFirstToken = false;
       let proseStarted = false;
+      let scheduledCoolingRetry = false;
       let streamSources: AssistantSource[] = [];
       // Abort a stalled remote LLM stream and fall back to the catalog. The
       // window is deliberately wider than the observed cold-start latency.
@@ -1151,6 +1168,7 @@ export function Assistant() {
             return prev;
           });
           if (retryDelay !== null) {
+            scheduledCoolingRetry = true;
             coolingRetryRef.current += 1;
             setStatusText("Keys are cooling — retrying shortly…");
             coolingTimerRef.current = setTimeout(() => {
@@ -1161,7 +1179,6 @@ export function Assistant() {
         }
       };
 
-      let scheduledCoolingRetry = false;
       try {
         const response = await fetch("/api/litespm/assistant", {
           method: "POST",
@@ -1244,7 +1261,7 @@ export function Assistant() {
       } catch (err: unknown) {
         clearTimeout(timeoutId);
         if (controller.signal.aborted) {
-          if (!hasReceivedFirstToken) {
+          if (controller.signal.reason === "TIMEOUT" && !hasReceivedFirstToken) {
             setError("The assistant took too long to respond. Please try again.");
           } else {
             patchLast({ streaming: false });

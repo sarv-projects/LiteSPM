@@ -270,7 +270,7 @@ func RemoveServerEntry(ctx context.Context, hostID, name string, scope domain.In
 	for _, kp := range paths {
 		attemptSpec := spec
 		attemptSpec.KeyPath = kp
-		if _, present, perr := entryStateFromContent(attemptSpec, original, name); perr != nil {
+		if _, present, perr := entryStateAt(attemptSpec, original, name); perr != nil {
 			if firstErr == nil {
 				firstErr = perr
 			}

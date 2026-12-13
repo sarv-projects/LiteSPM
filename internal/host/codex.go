@@ -225,22 +225,22 @@ func parseTomlMcpComponents(content string, configPath string) []PreExistingComp
 
 		if currentComp != nil {
 			trimmed = stripTOMLComment(l)
-			if strings.HasPrefix(trimmed, "command") && strings.Contains(trimmed, "=") {
-				parts := strings.SplitN(trimmed, "=", 2)
-				val := strings.TrimSpace(parts[1])
-				val = strings.Trim(val, `"'`)
-				currentComp.Command = val
-			} else if strings.HasPrefix(trimmed, "args") && strings.Contains(trimmed, "=") {
-				parts := strings.SplitN(trimmed, "=", 2)
-				val := strings.TrimSpace(parts[1])
-				if strings.HasPrefix(val, "[") && strings.HasSuffix(val, "]") {
-					inner := strings.TrimSuffix(strings.TrimPrefix(val, "["), "]")
-					items := strings.Split(inner, ",")
-					for _, it := range items {
-						it = strings.TrimSpace(it)
-						it = strings.Trim(it, `"'`)
-						if it != "" {
-							currentComp.Args = append(currentComp.Args, it)
+			if k, v, ok := strings.Cut(trimmed, "="); ok {
+				key := strings.TrimSpace(k)
+				val := strings.TrimSpace(v)
+				if key == "command" {
+					val = strings.Trim(val, `"'`)
+					currentComp.Command = val
+				} else if key == "args" {
+					if strings.HasPrefix(val, "[") && strings.HasSuffix(val, "]") {
+						inner := strings.TrimSuffix(strings.TrimPrefix(val, "["), "]")
+						items := strings.Split(inner, ",")
+						for _, it := range items {
+							it = strings.TrimSpace(it)
+							it = strings.Trim(it, `"'`)
+							if it != "" {
+								currentComp.Args = append(currentComp.Args, it)
+							}
 						}
 					}
 				}

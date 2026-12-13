@@ -116,12 +116,16 @@ export function hostIdentity(id: string): HostIdentity | undefined {
 /** Shared empty result for a row with nothing installable. Never mutate. */
 const NO_HOSTS: string[] = [];
 
+/** Shared list of all 52 host adapter IDs for portable plugins without declared compatibleHosts. */
+const ALL_HOST_IDS: string[] = HOSTS.map((host) => host.id);
+
 /**
  * The identity ids a row names, deduped.
  *
- * A plugin's ids are the publisher's own declaration, so they are returned as
- * published. An MCP row's and a skill's follow from the entry's kind — a
- * claim about what LiteSPM can configure — so `availabilityOf` gates them.
+ * A plugin's ids are the publisher's own declaration, or all 52 hosts when
+ * portable (consistent with `hostsFor`). An MCP row's and a skill's follow
+ * from the entry's kind — a claim about what LiteSPM can configure — so
+ * `availabilityOf` gates them.
  */
 export function hostIdsFor(
   item: Pick<
@@ -130,9 +134,12 @@ export function hostIdsFor(
   >,
 ): string[] {
   if (item.kind === "plugin") {
+    if (!item.compatibleHosts || item.compatibleHosts.length === 0) {
+      return ALL_HOST_IDS;
+    }
     const ids: string[] = [];
     const seen = new Set<string>();
-    for (const raw of item.compatibleHosts ?? []) {
+    for (const raw of item.compatibleHosts) {
       const id = resolveHostId(raw);
       if (id && !seen.has(id)) {
         seen.add(id);

@@ -101,6 +101,9 @@ func (a *ClaudeMarketplaceAdapter) Ingest(ctx context.Context, snapshotID string
 		if cleanName == "" {
 			cleanName = slugifyName(title)
 		}
+		if cleanName == "" {
+			continue
+		}
 		listingID := domain.NewListingID(domain.KindPlugin, a.sourceID, cleanName)
 
 		author := firstNonEmpty(p.Author.Value, fallbackAuthor)

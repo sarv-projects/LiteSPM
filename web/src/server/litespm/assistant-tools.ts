@@ -104,17 +104,25 @@ export async function executeAssistantTool(
   return { name, ok: false, data: { error: "Tool not allowed." } };
 }
 
+function matchesTokenBoundary(text: string, term: string): boolean {
+  const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`(^|[^a-z0-9])${escaped}(?=$|[^a-z0-9])`, "i").test(text);
+}
+
 function mentionedHost(question: string) {
   const normalized = question.toLowerCase().replace(/\s+/g, " ").trim();
   const aliases = Object.entries(HOST_ALIASES).sort((a, b) => b[0].length - a[0].length);
   for (const [alias, id] of aliases) {
-    const escaped = alias.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    if (new RegExp(`(^|[^a-z0-9])${escaped}(?=$|[^a-z0-9])`, "i").test(normalized)) {
+    if (matchesTokenBoundary(normalized, alias)) {
       const host = resolveHost(id);
       if (host) return host;
     }
   }
-  return HOSTS.find((host) => normalized.includes(host.id.toLowerCase()) || normalized.includes(host.name.toLowerCase()));
+  return HOSTS.find(
+    (host) =>
+      matchesTokenBoundary(normalized, host.id.toLowerCase()) ||
+      matchesTokenBoundary(normalized, host.name.toLowerCase()),
+  );
 }
 
 export function isHostSetupQuestion(question: string): boolean {

@@ -231,9 +231,13 @@ func (c *StreamableHTTPClient) sendRequest(ctx context.Context, method string, p
 		return nil, fmt.Errorf("MCP protocol version mismatch: sent %q but server answered %q", version, rv)
 	}
 
-	respData, err := io.ReadAll(io.LimitReader(httpResp.Body, 16*1024*1024))
+	const maxResponseBytes = 16 * 1024 * 1024
+	respData, err := io.ReadAll(io.LimitReader(httpResp.Body, maxResponseBytes+1))
 	if err != nil {
 		return nil, fmt.Errorf("failed to read response body: %w", err)
+	}
+	if len(respData) > maxResponseBytes {
+		return nil, fmt.Errorf("response body exceeds maximum size of %d bytes", maxResponseBytes)
 	}
 
 	rpcResp, err := decodeStreamableResponse(respData, httpResp.Header.Get("Content-Type"))

@@ -76,6 +76,9 @@ async function compute(): Promise<CatalogCounts> {
 
 /** Computed once per process and shared. */
 export function getCatalogCounts(): Promise<CatalogCounts> {
-  globalForCounts.__litespmCatalogCounts ??= compute();
+  globalForCounts.__litespmCatalogCounts ??= compute().catch((err) => {
+    globalForCounts.__litespmCatalogCounts = undefined;
+    throw err;
+  });
   return globalForCounts.__litespmCatalogCounts;
 }

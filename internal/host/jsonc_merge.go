@@ -368,6 +368,11 @@ func mergeJSONEntrySurgical(raw string, keyPath []string, value any) (string, er
 // name. The bridge is always called `litespm`, but a catalog install writes the
 // SERVER's name into the same container, so the name cannot be hardcoded here.
 func mergeJSONEntrySurgicalNamed(raw string, keyPath []string, name string, value any) (string, error) {
+	const utf8BOM = "\uFEFF"
+	hasBOM := strings.HasPrefix(raw, utf8BOM)
+	if hasBOM {
+		raw = strings.TrimPrefix(raw, utf8BOM)
+	}
 	if strings.TrimSpace(stripJSONComments(raw)) == "" {
 		raw = "{}"
 	}
@@ -380,8 +385,12 @@ func mergeJSONEntrySurgicalNamed(raw string, keyPath []string, name string, valu
 	if err != nil {
 		return "", err
 	}
-	if updated == objText {
-		return cur, nil
+	result := cur
+	if updated != objText {
+		result = cur[:start] + updated + cur[end:]
 	}
-	return cur[:start] + updated + cur[end:], nil
+	if hasBOM {
+		return utf8BOM + result, nil
+	}
+	return result, nil
 }

@@ -17,6 +17,7 @@ import {
 import { cn } from "@/lib/utils";
 import { NavLink } from "../nav-link";
 import { displayPackageName } from "@/lib/litespm/format";
+import facts from "@/lib/litespm/site-facts.json";
 import TRENDING_DATA from "@/lib/litespm/trending-leaderboard.json";
 
 function CopyInstallButton({ command }: { command: string }) {
@@ -81,14 +82,22 @@ export function TrendingLeaderboard() {
             <p className="mt-1.5 max-w-2xl text-[13px] leading-relaxed text-muted-foreground">
               Rankings sourced from <strong className="text-foreground">skills.sh weekly installs</strong> and{" "}
               <strong className="text-foreground">repository GitHub stars</strong>. Install commands are shown only when the
-              exact publisher repository and package ID match the LiteSPM catalog (52 MCP hosts; 50 in v0.6.0).
+              exact publisher repository and package ID match the LiteSPM catalog ({facts.hosts} MCP hosts; 50 in v{facts.npmVersion}).
             </p>
           </div>
 
           {/* Sub-Tabs: Skills vs MCP */}
-          <div className="flex shrink-0 items-center gap-1.5 rounded-xl border border-border/70 bg-card/90 p-1 text-[12px] font-semibold shadow-xs">
+          <div
+            role="tablist"
+            aria-label="Leaderboard category"
+            className="flex shrink-0 items-center gap-1.5 rounded-xl border border-border/70 bg-card/90 p-1 text-[12px] font-semibold shadow-xs"
+          >
             <button
               type="button"
+              role="tab"
+              id="leaderboard-tab-skills"
+              aria-selected={activeTab === "skills"}
+              aria-controls="leaderboard-panel-skills"
               onClick={() => setActiveTab("skills")}
               className={cn(
                 "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 transition-colors cursor-pointer",
@@ -97,7 +106,7 @@ export function TrendingLeaderboard() {
                   : "text-muted-foreground hover:text-foreground",
               )}
             >
-              <Zap className="h-3.5 w-3.5 fill-current" />
+              <Zap className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
               <span>Skills (skills.sh)</span>
               <span className="rounded-full bg-brand-foreground/20 px-1.5 py-0.2 text-[10px]">
                 {TRENDING_DATA.topSkills.length}
@@ -105,6 +114,10 @@ export function TrendingLeaderboard() {
             </button>
             <button
               type="button"
+              role="tab"
+              id="leaderboard-tab-mcp"
+              aria-selected={activeTab === "mcp"}
+              aria-controls="leaderboard-panel-mcp"
               onClick={() => setActiveTab("mcp")}
               className={cn(
                 "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 transition-colors cursor-pointer",
@@ -113,7 +126,7 @@ export function TrendingLeaderboard() {
                   : "text-muted-foreground hover:text-foreground",
               )}
             >
-              <Star className="h-3.5 w-3.5 fill-current" />
+              <Star className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
               <span>MCP Servers (GitHub Stars)</span>
               <span className="rounded-full bg-brand-foreground/20 px-1.5 py-0.2 text-[10px]">
                 {TRENDING_DATA.topMcp.length}
@@ -125,17 +138,23 @@ export function TrendingLeaderboard() {
         {/* Filter Input & Stated Provenance */}
         <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-border/50 pt-4">
           <div className="relative w-full max-w-xs">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
             <input
               type="text"
               value={filterQuery}
               onChange={(e) => setFilterQuery(e.target.value)}
+              aria-label={`Filter ${activeTab === "skills" ? "skills" : "MCP servers"}`}
               placeholder={`Filter ${activeTab === "skills" ? "skills" : "MCP servers"}…`}
               className="w-full rounded-lg border border-border/70 bg-background py-1.5 pl-9 pr-3 text-[12.5px] outline-none transition-colors focus:border-brand/50"
             />
           </div>
           <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
-            <span className="flex h-2 w-2 rounded-full bg-brand animate-pulse" />
+            <span className="sr-only" role="status" aria-live="polite">
+              Showing {activeTab === "skills" ? skills.length : mcpServers.length}{" "}
+              {activeTab === "skills" ? "skills" : "MCP servers"}
+              {needle ? ` matching "${filterQuery.trim()}"` : ""}.
+            </span>
+            <span className="flex h-2 w-2 rounded-full bg-brand animate-pulse" aria-hidden="true" />
             <span>
               Source: {activeTab === "skills" ? "skills.sh registry telemetry (exact-publisher matched)" : "GitHub repository stars (exact-publisher matched)"}
             </span>
@@ -145,8 +164,26 @@ export function TrendingLeaderboard() {
 
       {/* Leaderboard Table / Grid */}
       {activeTab === "skills" ? (
-        <div className="space-y-3">
-          {skills.map((skill) => {
+        <div
+          role="tabpanel"
+          id="leaderboard-panel-skills"
+          aria-labelledby="leaderboard-tab-skills"
+          className="space-y-3"
+        >
+          {skills.length === 0 ? (
+            <div className="rounded-xl border border-border/70 bg-card p-8 text-center">
+              <p className="text-[14px] font-medium text-foreground">
+                No trending skills match &ldquo;{filterQuery.trim()}&rdquo;.
+              </p>
+              <button
+                type="button"
+                onClick={() => setFilterQuery("")}
+                className="mt-3 inline-flex items-center rounded-lg border border-border/70 px-3 py-1.5 text-[12px] font-medium text-brand hover:border-brand/40"
+              >
+                Clear filter
+              </button>
+            </div>
+          ) : skills.map((skill) => {
             const isTop3 = skill.rank <= 3;
             const hasCanonicalMatch = Boolean(skill.matched && skill.linkKey && skill.installCommand);
             const upstreamUrl = skill.upstreamUrl || `https://github.com/${skill.repo}`;
@@ -253,8 +290,26 @@ export function TrendingLeaderboard() {
           })}
         </div>
       ) : (
-        <div className="space-y-3">
-          {mcpServers.map((mcp) => {
+        <div
+          role="tabpanel"
+          id="leaderboard-panel-mcp"
+          aria-labelledby="leaderboard-tab-mcp"
+          className="space-y-3"
+        >
+          {mcpServers.length === 0 ? (
+            <div className="rounded-xl border border-border/70 bg-card p-8 text-center">
+              <p className="text-[14px] font-medium text-foreground">
+                No trending MCP servers match &ldquo;{filterQuery.trim()}&rdquo;.
+              </p>
+              <button
+                type="button"
+                onClick={() => setFilterQuery("")}
+                className="mt-3 inline-flex items-center rounded-lg border border-border/70 px-3 py-1.5 text-[12px] font-medium text-brand hover:border-brand/40"
+              >
+                Clear filter
+              </button>
+            </div>
+          ) : mcpServers.map((mcp) => {
             const isTop3 = mcp.rank <= 3;
             const hasCanonicalMatch = Boolean(mcp.matched && mcp.linkKey && mcp.installCommand);
             const upstreamUrl = mcp.upstreamUrl || `https://github.com/${mcp.repo}`;

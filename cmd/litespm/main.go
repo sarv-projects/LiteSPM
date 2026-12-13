@@ -213,8 +213,12 @@ func main() {
 		}
 
 	case "daemon":
-		if len(os.Args) < 3 || os.Args[2] != "serve" {
+		if hasFlag(os.Args[2:], "--help") || hasFlag(os.Args[2:], "-h") {
 			fmt.Println("Usage: litespm daemon serve")
+			return
+		}
+		if len(os.Args) != 3 || os.Args[2] != "serve" {
+			fmt.Fprintln(os.Stderr, "Usage: litespm daemon serve")
 			os.Exit(2)
 		}
 		runDaemonServe()
@@ -860,7 +864,11 @@ func applyHostSetup(ctx context.Context, hostID string, yes bool) int {
 		return 1
 	}
 
-	paths, _ := config.ResolvePlatformPaths()
+	paths, err := config.ResolvePlatformPaths()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Error resolving paths: %v\n", err)
+		return 1
+	}
 	execPath, _ := os.Executable()
 	plan, err := adapter.PlanSetup(ctx, execPath, paths.BackupsPath())
 	if err != nil {
@@ -1127,7 +1135,11 @@ func runHostRemove(ctx context.Context, args []string) {
 		os.Exit(2)
 	}
 
-	paths, _ := config.ResolvePlatformPaths()
+	paths, err := config.ResolvePlatformPaths()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Error resolving paths: %v\n", err)
+		os.Exit(1)
+	}
 
 	if args[0] == "--all" || args[0] == "all" {
 		results := host.RemoveFromAll(ctx, paths.BackupsPath())
@@ -1441,6 +1453,10 @@ func runSmartRemove(ctx context.Context, args []string) {
 				os.Exit(2)
 			} else if target == "" {
 				target = args[i]
+			} else {
+				fmt.Fprintf(os.Stderr, "Error: unexpected argument %q\n", args[i])
+				fmt.Fprintln(os.Stderr, "Usage: litespm remove <package-id|skill-name|install-id> [--scope user|project] [--all]")
+				os.Exit(2)
 			}
 		}
 	}
@@ -1543,8 +1559,16 @@ func runAgentCommand(args []string) {
 		fmt.Println("Usage: litespm agent [list|resolve <id>] [--registry <url>] [--file <path>] [--json]")
 		os.Exit(2)
 	}
+	if args[0] == "--help" || args[0] == "-h" || hasFlag(args, "--help") || hasFlag(args, "-h") {
+		fmt.Println("Usage: litespm agent [list|resolve <id>] [--registry <url>] [--file <path>] [--json]")
+		return
+	}
 
 	sub := args[0]
+	if sub != "list" && sub != "resolve" {
+		fmt.Printf("Unknown agent subcommand: %s\n", sub)
+		os.Exit(2)
+	}
 	registryURL := agent.RegistryURL
 	filePath := ""
 	jsonOut := false
@@ -1630,7 +1654,11 @@ func runAgentCommand(args []string) {
 			os.Exit(1)
 		}
 
-		paths, _ := config.ResolvePlatformPaths()
+		paths, err := config.ResolvePlatformPaths()
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "Error resolving paths: %v\n", err)
+			os.Exit(1)
+		}
 		binaryDir := filepath.Join(paths.DataRoot, "agents", a.ID)
 		spec, rerr := adapter.Resolve(*a, target, binaryDir)
 		if rerr != nil {
@@ -3310,6 +3338,8 @@ func runDoctor(args []string) int {
 	if storeErr != nil {
 		fmt.Fprintf(os.Stderr, "WARNING: [%s] secure credential vault unavailable: %v\n",
 			domain.CodeAuthVaultUnavailable, storeErr)
+	} else if secretStore != nil {
+		defer secretStore.Close()
 	}
 	eng := doctor.NewEngine(paths, db, secretStore)
 	report := eng.RunChecks(ctx)
@@ -3450,6 +3480,7 @@ func runDaemonServe() {
 		fmt.Fprintf(os.Stderr, "Fatal: [%s] %v\n", domain.CodeAuthVaultUnavailable, err)
 		os.Exit(1)
 	}
+	defer secretStore.Close()
 
 	cfg, _ := config.LoadCurrentConfig()
 	lockFile, err := acquireLock(paths.DaemonLockPath())
@@ -4375,6 +4406,7 @@ func registerCoreHandlers(server *ipc.Server, db *state.DB, catClient *catalog.C
 			"providerId":        record.ProviderID,
 			"transport":         provider.Transport,
 			"command":           provider.Command,
+			"endpoint":          provider.Endpoint,
 			"discoveredAt":      record.DiscoveredAt,
 		}, nil
 	})
@@ -4590,7 +4622,7 @@ func registerCoreHandlers(server *ipc.Server, db *state.DB, catClient *catalog.C
 		}
 		appr, aerr := db.GetApproval(ctx, approvalID)
 		if aerr != nil || appr == nil || appr.Actor != approvalActorHumanCLI || appr.Status != "active" ||
-			appr.SubjectType != "host.apply_setup" || appr.SubjectHash != req.HostID ||
+			appr.SubjectType != "capability-grant" || appr.SubjectHash != req.HostID ||
 			(appr.ExpiresAt != nil && !time.Now().UTC().Before(appr.ExpiresAt.UTC())) {
 			recordAudit(ctx, db, "agent", "host.apply_setup", req.HostID, "deny", approvalID, "", "refused", "invalid, mismatched, or expired human approval")
 			return nil, &ipc.RPCError{
@@ -4616,7 +4648,7 @@ func registerCoreHandlers(server *ipc.Server, db *state.DB, catClient *catalog.C
 		if err != nil {
 			return nil, &ipc.RPCError{Code: ipc.CodeInternalError, Message: err.Error()}
 		}
-		if err := db.ConsumeApproval(ctx, approvalID, "host.apply_setup", req.HostID); err != nil {
+		if err := db.ConsumeApproval(ctx, approvalID, "capability-grant", req.HostID); err != nil {
 			recordAudit(ctx, db, "agent", "host.apply_setup", req.HostID, "deny", approvalID, "", "refused", err.Error())
 			return nil, &ipc.RPCError{Code: ipc.CodeInvalidParams, Message: err.Error()}
 		}

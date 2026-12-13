@@ -4,7 +4,8 @@ import * as React from "react";
 import { Check, Copy, Loader2, RefreshCw, RotateCcw, Search, Sparkles, Terminal, Trash2 } from "lucide-react";
 
 import { exploreHash, kindForTab, type ExploreQuery, type MarketplaceTab } from "@/lib/litespm/router";
-import { displayPackageName } from "@/lib/litespm/format";
+import { displayPackageName, formatFull } from "@/lib/litespm/format";
+import facts from "@/lib/litespm/site-facts.json";
 import { cn } from "@/lib/utils";
 import { CopyButton } from "../code-block";
 import { NavLink } from "../nav-link";
@@ -428,7 +429,7 @@ export function MarketplaceView({
             Find it once. Install it everywhere.
           </h1>
           <p className="mt-1 max-w-2xl text-[13px] leading-relaxed text-muted-foreground">
-            Search 55,113 installable MCP servers, skills, and plugins (68,933 indexed) across 52 MCP hosts (50 in v0.6.0, 47 remote-capable, 81 skill targets), then copy the exact{" "}
+            Search 55,113 installable MCP servers, skills, and plugins ({formatFull(facts.listings)} indexed) across {facts.hosts} MCP hosts (50 in v{facts.npmVersion}, {facts.remoteHosts} remote-capable, {facts.skillTargets} skill targets), then copy the exact{" "}
             <code className="font-mono">litespm install</code> command.{" "}
             <NavLink to="/docs/methodology" className="whitespace-nowrap font-medium text-brand hover:underline">
               How we rank
@@ -507,15 +508,19 @@ export function MarketplaceView({
           { label: "🧠 Context7", q: "context7" },
           { label: "🗄️ PostgreSQL", q: "postgres" },
           { label: "🤖 Agentic Skills", q: "agent" },
-        ].map((item) => (
-          <NavLink
-            key={item.q}
-            to={exploreHash({ q: item.q, kind: kindForTab(tab) }, tab)}
-            className="rounded-full border border-border/70 bg-card px-2.5 py-0.5 text-muted-foreground transition-colors hover:border-brand/40 hover:text-foreground"
-          >
-            {item.label}
-          </NavLink>
-        ))}
+        ].map((item) => {
+          const targetTab: MarketplaceTab =
+            tab === "trending" || tab === "installed" ? "all" : tab;
+          return (
+            <NavLink
+              key={item.q}
+              to={exploreHash({ q: item.q, kind: kindForTab(targetTab) }, targetTab)}
+              className="rounded-full border border-border/70 bg-card px-2.5 py-0.5 text-muted-foreground transition-colors hover:border-brand/40 hover:text-foreground"
+            >
+              {item.label}
+            </NavLink>
+          );
+        })}
       </div>
 
       <nav

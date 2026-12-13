@@ -196,10 +196,14 @@ func runSkillsUpdate(args []string) {
 	}
 
 	if opts.jsonOut {
+		jsonResults := results
+		if jsonResults == nil {
+			jsonResults = make([]skillUpdateResult, 0)
+		}
 		payload, _ := json.Marshal(map[string]any{
 			"source":  opts.source,
 			"dryRun":  opts.dryRun,
-			"results": results,
+			"results": jsonResults,
 		})
 		fmt.Println(string(payload))
 	} else {

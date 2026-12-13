@@ -225,7 +225,10 @@ if (process.env.NODE_ENV !== "production" && globalForDataset.__litespmDataset) 
 
 /** The shared dataset promise; resolves once per process. */
 export function getDataset(): Promise<Dataset> {
-  globalForDataset.__litespmDataset ??= load();
+  globalForDataset.__litespmDataset ??= load().catch((err) => {
+    globalForDataset.__litespmDataset = undefined;
+    throw err;
+  });
   return globalForDataset.__litespmDataset;
 }
 
@@ -335,7 +338,10 @@ export function getCompactDataset(): Promise<CompactDataset> {
     }
     const full = await getDataset();
     return { rows: full.rows, release: full.release, telemetry: full.telemetry };
-  })();
+  })().catch((err) => {
+    globalForCompact.__litespmCompactDataset = undefined;
+    throw err;
+  });
   return globalForCompact.__litespmCompactDataset;
 }
 

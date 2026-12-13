@@ -41,7 +41,7 @@ fi
 
 # Execute unified sync
 echo -e "${CYAN}• Executing unified agent, config, and capability sync...${RESET}"
-"$LITESPM_BIN" sync --yes || true
+"$LITESPM_BIN" sync --yes
 
 echo -e "\n${BOLD}${GREEN}✓ Auto-sync complete!${RESET}"
 echo -e "${DIM}All detected agents, configs, and skills are synchronized.${RESET}\n"

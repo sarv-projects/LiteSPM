@@ -65,7 +65,10 @@ async function loadCorpus(): Promise<CorpusStats> {
 }
 
 function getCorpus(): Promise<CorpusStats> {
-  globalForKnowledge.__litespmKnowledgeCorpus ??= loadCorpus();
+  globalForKnowledge.__litespmKnowledgeCorpus ??= loadCorpus().catch((err) => {
+    globalForKnowledge.__litespmKnowledgeCorpus = undefined;
+    throw err;
+  });
   return globalForKnowledge.__litespmKnowledgeCorpus;
 }
 

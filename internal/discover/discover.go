@@ -492,6 +492,7 @@ func Invoke(ctx context.Context, db *state.DB, capabilityID string, arguments js
 		Command:       provider.Command,
 		Endpoint:      provider.Endpoint,
 		Transport:     provider.Transport,
+		HostID:        o.hostID,
 		// The credential the row names is a POINTER to a profile, never a
 		// token: it is resolved from the vault at dial time.
 		AuthProfileID: provider.AuthProfileID,

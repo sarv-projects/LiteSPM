@@ -49,13 +49,15 @@ export function namesCapabilityToInstall(question: string): boolean {
   return CAPABILITY_NOUNS.test(q) || PRODUCT_NAMES.test(q);
 }
 
-function lastUserTurn(turns: Turn[]): Turn | undefined {
-  return [...turns].reverse().find((turn) => turn.role === "user" && turn.content.trim());
-}
-
-function previousUserTurn(turns: Turn[], current: Turn): Turn | undefined {
-  const index = turns.lastIndexOf(current);
-  return turns.slice(0, index).reverse().find((turn) => turn.role === "user");
+function previousUserTurn(turns: Turn[], normalizedQuestion: string): Turn | undefined {
+  const userTurns = turns.filter((turn) => turn.role === "user" && turn.content.trim());
+  if (userTurns.length === 0) return undefined;
+  const last = userTurns[userTurns.length - 1]!;
+  const lastNorm = last.content.trim().toLowerCase().replace(/\s+/g, " ");
+  if (lastNorm === normalizedQuestion) {
+    return userTurns.length >= 2 ? userTurns[userTurns.length - 2] : undefined;
+  }
+  return last;
 }
 
 export function routeAssistantIntent(question: string, history: Turn[] = []): RoutedIntent {
@@ -63,7 +65,19 @@ export function routeAssistantIntent(question: string, history: Turn[] = []): Ro
   const normalized = query.toLowerCase().replace(/\s+/g, " ");
   if (!normalized) return { mode: "conversation", reason: "empty", query };
 
-  const previous = previousUserTurn(history, lastUserTurn(history) ?? { role: "user", content: query });
+  // Definitions of the site's own vocabulary ("installable vs discovery-only",
+  // the LiteSPM Score, installability levels) are answered from the FAQ and
+  // methodology text, never from general knowledge.
+  if (SITE_VOCABULARY.test(normalized) && DEFINITIONAL.test(normalized)) {
+    return { mode: "knowledge", reason: "site-definition", query };
+  }
+
+  // CLI command definitions and usage questions (e.g. "What does skills use do?", "Difference between skills use and skills add")
+  if (CLI_COMMAND_PATTERN.test(normalized) && (DEFINITIONAL.test(normalized) || /\b(difference|differ|what|how|meaning|explain|why)\b/i.test(normalized))) {
+    return { mode: "knowledge", reason: "cli-command-knowledge", query };
+  }
+
+  const previous = previousUserTurn(history, normalized);
   const isFollowUpPhrase =
     /^(?:sure|yes|yeah|yep|ok|okay|please|go ahead|do it|show me|give me|all of them)[!. ,]*$/i.test(normalized) ||
     /\b(it|that|those|them|there|which one|the first|the second|more|why|how about|for all|all the mcps|all of them|install commands?|commands? for)\b/i.test(normalized);
@@ -82,18 +96,6 @@ export function routeAssistantIntent(question: string, history: Turn[] = []): Ro
 
   if (GREETING.test(normalized) || SOCIAL.test(normalized) || IDENTITY.test(normalized)) {
     return { mode: "conversation", reason: "social-or-identity", query };
-  }
-
-  // Definitions of the site's own vocabulary ("installable vs discovery-only",
-  // the LiteSPM Score, installability levels) are answered from the FAQ and
-  // methodology text, never from general knowledge.
-  if (SITE_VOCABULARY.test(normalized) && DEFINITIONAL.test(normalized)) {
-    return { mode: "knowledge", reason: "site-definition", query };
-  }
-
-  // CLI command definitions and usage questions (e.g. "What does skills use do?", "Difference between skills use and skills add")
-  if (CLI_COMMAND_PATTERN.test(normalized) && (DEFINITIONAL.test(normalized) || /\b(difference|differ|what|how|meaning|explain|why)\b/i.test(normalized))) {
-    return { mode: "knowledge", reason: "cli-command-knowledge", query };
   }
   // A question that names something to install is a catalog question even if
   // it also names an agent host. Checked before everything else so a host

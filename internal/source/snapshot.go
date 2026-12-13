@@ -291,11 +291,11 @@ func WriteSnapshot(root string, sourceID domain.SourceID, sourceURL, etag string
 		return SnapshotRecord{}, fmt.Errorf("snapshot root: %w", err)
 	}
 	final := filepath.Join(root, key)
-	tmp := filepath.Join(root, "."+key+".new."+strconv.Itoa(os.Getpid()))
-	_ = os.RemoveAll(tmp)
-	if err := os.MkdirAll(tmp, 0o755); err != nil {
+	tmp, err := os.MkdirTemp(root, "."+key+".new."+strconv.Itoa(os.Getpid())+".*")
+	if err != nil {
 		return SnapshotRecord{}, fmt.Errorf("stage snapshot: %w", err)
 	}
+	_ = os.Chmod(tmp, 0o755)
 	defer os.RemoveAll(tmp)
 
 	if err := os.WriteFile(filepath.Join(tmp, snapshotBodyFile), body, 0o644); err != nil {
@@ -309,9 +309,13 @@ func WriteSnapshot(root string, sourceID domain.SourceID, sourceURL, etag string
 		return SnapshotRecord{}, fmt.Errorf("write snapshot record: %w", err)
 	}
 
-	old := filepath.Join(root, "."+key+".old."+strconv.Itoa(os.Getpid()))
-	_ = os.RemoveAll(old)
 	if _, err := os.Stat(final); err == nil {
+		old, err := os.MkdirTemp(root, "."+key+".old."+strconv.Itoa(os.Getpid())+".*")
+		if err != nil {
+			return SnapshotRecord{}, fmt.Errorf("replace snapshot: %w", err)
+		}
+		// Remove the empty placeholder so Rename(final, old) succeeds across platforms (including Windows).
+		_ = os.Remove(old)
 		if err := os.Rename(final, old); err != nil {
 			return SnapshotRecord{}, fmt.Errorf("replace snapshot: %w", err)
 		}
@@ -430,8 +434,23 @@ func MarkIngested(root, sourceURL string, itemCount int, at time.Time) (bool, er
 		return false, fmt.Errorf("encode snapshot record: %w", err)
 	}
 	metaPath := filepath.Join(dir, snapshotMetaFile)
-	tmp := metaPath + ".tmp-" + strconv.Itoa(os.Getpid())
-	if err := os.WriteFile(tmp, meta, 0o644); err != nil {
+	tmpFile, err := os.CreateTemp(dir, snapshotMetaFile+".tmp-"+strconv.Itoa(os.Getpid())+"-*")
+	if err != nil {
+		return false, fmt.Errorf("write snapshot record: %w", err)
+	}
+	tmp := tmpFile.Name()
+	if _, err := tmpFile.Write(meta); err != nil {
+		_ = tmpFile.Close()
+		_ = os.Remove(tmp)
+		return false, fmt.Errorf("write snapshot record: %w", err)
+	}
+	if err := tmpFile.Chmod(0o644); err != nil {
+		_ = tmpFile.Close()
+		_ = os.Remove(tmp)
+		return false, fmt.Errorf("write snapshot record: %w", err)
+	}
+	if err := tmpFile.Close(); err != nil {
+		_ = os.Remove(tmp)
 		return false, fmt.Errorf("write snapshot record: %w", err)
 	}
 	if err := os.Rename(tmp, metaPath); err != nil {

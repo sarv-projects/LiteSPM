@@ -6,6 +6,7 @@ import (
 	"compress/gzip"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
 	"math"
@@ -177,9 +178,15 @@ func ExtractArchiveSafelyWithLimits(r io.ReaderAt, size int64, archiveType strin
 	case "tar.gz", "tgz", "application/gzip", ".tar.gz", ".tgz", "npm", "pypi":
 		return extractTarGz(r, size, cleanStaging, limits)
 	default:
-		// Attempt zip first, fallback to tar.gz
-		if info, err := extractZip(r, size, cleanStaging, limits); err == nil {
+		// Attempt zip first, fallback to tar.gz only when the archive is not a valid zip.
+		// Never mask security/archive-slip errors by falling through.
+		info, err := extractZip(r, size, cleanStaging, limits)
+		if err == nil {
 			return info, nil
+		}
+		var lpsmErr *domain.LPSMError
+		if errors.As(err, &lpsmErr) {
+			return nil, err
 		}
 		return extractTarGz(r, size, cleanStaging, limits)
 	}

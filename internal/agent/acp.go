@@ -89,7 +89,7 @@ func (a *ACPAdapter) Resolve(ag Agent, target Target, binaryDir string) (*Launch
 			distArgs = ov.Args
 		}
 		exe := "npx"
-		if runtime.GOOS == "windows" {
+		if target == TargetWindowsAMD64 || target == TargetWindowsARM64 {
 			exe = "npx.cmd"
 		}
 		var args []string

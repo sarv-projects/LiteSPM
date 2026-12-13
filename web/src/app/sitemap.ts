@@ -2,6 +2,7 @@ import type { MetadataRoute } from "next";
 import { availabilityOf } from "@/server/litespm/availability";
 import { getD1, isCloudflareWorkersRuntime, readPrecomputedJson } from "@/server/litespm/d1-catalog";
 import { getDataset } from "@/server/litespm/dataset";
+import { HOSTS } from "@/server/litespm/hosts";
 
 export const revalidate = 3600;
 
@@ -25,20 +26,22 @@ const DOC_SECTIONS = [
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const baseUrl = SITE_ORIGIN;
   const useWorkers = isCloudflareWorkersRuntime();
-  let releaseDate = new Date("2026-11-05T00:00:00Z");
+  let releaseDate = new Date();
 
   if (!useWorkers) {
     try {
       const ds = await getDataset();
       if (ds.release?.createdAt) {
-        releaseDate = new Date(ds.release.createdAt);
+        const parsed = new Date(ds.release.createdAt);
+        if (!Number.isNaN(parsed.getTime())) releaseDate = parsed;
       }
     } catch {}
   } else {
     try {
       const meta = await readPrecomputedJson<{ release?: { createdAt?: string } }>("meta.json");
       if (meta?.release?.createdAt) {
-        releaseDate = new Date(meta.release.createdAt);
+        const parsed = new Date(meta.release.createdAt);
+        if (!Number.isNaN(parsed.getTime())) releaseDate = parsed;
       }
     } catch {}
   }
@@ -107,8 +110,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   try {
     if (useWorkers) {
-      const hostsJson = await readPrecomputedJson<{ hosts?: Array<{ id: string }> }>("hosts.json");
-      for (const host of hostsJson?.hosts ?? []) {
+      const hostsJson = await readPrecomputedJson<{ hosts?: Array<{ id: string }> }>("hosts.json").catch(() => null);
+      const workerHosts = hostsJson?.hosts?.length ? hostsJson.hosts : HOSTS;
+      for (const host of workerHosts) {
         routes.push({
           url: `${baseUrl}/agent/${encodeURIComponent(host.id)}`,
           lastModified: releaseDate,

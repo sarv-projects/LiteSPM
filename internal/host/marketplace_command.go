@@ -35,6 +35,7 @@ import (
 	"time"
 
 	"github.com/sarv-projects/litespm/internal/domain"
+	"github.com/sarv-projects/litespm/internal/fslock"
 )
 
 //go:embed marketplace_assets
@@ -567,9 +568,28 @@ func runClaudeCLI(bin string, args []string) (string, error) {
 
 func claudeEnableInSettings(home, root string) ([]string, error) {
 	settings := filepath.Join(claudeConfigDir(home), "settings.json")
+	configLock, err := fslock.Acquire(settings+hostConfigWriteLockSuffix, fslock.Options{
+		Timeout: 10 * time.Second,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("lock %s: %w", settings, err)
+	}
+	defer func() { _ = configLock.Release() }()
+
 	raw := "{}"
-	if data, err := os.ReadFile(settings); err == nil && strings.TrimSpace(string(data)) != "" {
-		raw = string(data)
+	var originalBytes []byte
+	originalExists := false
+	data, err := os.ReadFile(settings)
+	if err != nil {
+		if !os.IsNotExist(err) {
+			return nil, fmt.Errorf("read %s: %w", settings, err)
+		}
+	} else {
+		originalExists = true
+		originalBytes = append([]byte(nil), data...)
+		if strings.TrimSpace(string(data)) != "" {
+			raw = string(data)
+		}
 	}
 	out, err := mergeJSONEntrySurgicalNamed(raw, []string{"extraKnownMarketplaces"}, claudeLocalMarketplace,
 		map[string]any{"source": map[string]any{"source": "directory", "path": root}})
@@ -583,7 +603,7 @@ func claudeEnableInSettings(home, root string) ([]string, error) {
 	if out == raw {
 		return nil, nil
 	}
-	if err := writeOwnedFile(settings, out); err != nil {
+	if err := AtomicWriteFileIfUnchanged(settings, []byte(out), 0o644, originalBytes, originalExists); err != nil {
 		return nil, err
 	}
 	return []string{"Enabled " + claudePluginName + "@" + claudeLocalMarketplace + " in " + settings}, nil
@@ -599,10 +619,22 @@ func claudeDeactivateMarketplace(home string) ([]string, error) {
 		_, _ = runClaudeCLI(bin, []string{"plugin", "marketplace", "remove", claudeLocalMarketplace})
 	}
 	settings := filepath.Join(claudeConfigDir(home), "settings.json")
+	configLock, err := fslock.Acquire(settings+hostConfigWriteLockSuffix, fslock.Options{
+		Timeout: 10 * time.Second,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("lock %s: %w", settings, err)
+	}
+	defer func() { _ = configLock.Release() }()
+
 	data, err := os.ReadFile(settings)
 	if err != nil {
-		return notes, nil
+		if os.IsNotExist(err) {
+			return notes, nil
+		}
+		return notes, fmt.Errorf("read %s: %w", settings, err)
 	}
+	originalBytes := append([]byte(nil), data...)
 	out := string(data)
 	changed := false
 	for _, step := range []struct{ path []string }{
@@ -620,7 +652,7 @@ func claudeDeactivateMarketplace(home string) ([]string, error) {
 	if !changed {
 		return notes, nil
 	}
-	if err := writeOwnedFile(settings, out); err != nil {
+	if err := AtomicWriteFileIfUnchanged(settings, []byte(out), 0o644, originalBytes, true); err != nil {
 		return notes, err
 	}
 	return append(notes, "Disabled the LiteSPM pane in "+settings), nil

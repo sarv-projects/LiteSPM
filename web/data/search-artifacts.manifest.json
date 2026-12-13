@@ -16,10 +16,10 @@
     "src/server/litespm/assets.ts": "3e3a6b5e664b29f4aa526023f0b7adc45987702a7c2b008fa767bbaa181c0f8b",
     "src/server/litespm/bm25.ts": "f0822535e90c9d64463a84ef8c46cdfe01a32ae4bdc54f4e70252d50ca714c49",
     "src/server/litespm/config-snippet.ts": "5e1f6b5bf6f4296574a2095d79cbe9d7b709ae599e53bb79a833630b54b518b8",
-    "src/server/litespm/dataset.ts": "48d0309ecda4186a980d7da4e4dd2edd954781333bc4378216212510fb246f69",
+    "src/server/litespm/dataset.ts": "18eb6de3f690fe6a3d7bc67e313dfb700af1331370e04ab5caf619a72defcbe2",
     "src/server/litespm/discovery.ts": "e4ca6b81b9fdf3e710c955ea7726e6705c6a0cb3dba42157e9fef721a3176dcd",
     "src/server/litespm/ranking.ts": "0a8d6b0f1af4732b9d28246328642f795e0a2632ff9d96ed1d655a82f9b6dc16",
-    "src/server/litespm/text.ts": "6f3ec4522b419dca62a9f505cb5ffebb59390761aa79bd0e7c6be6f39b97b617",
+    "src/server/litespm/text.ts": "de76312cd762f39bac185b4a0fd5a894f568982fbadb7123296a89e88a119051",
     "src/server/litespm/types.ts": "015c12fbdd0926dd4fb719e40790a3fa68035a74183dfa4ef59275bb40a1f952"
   }
 }

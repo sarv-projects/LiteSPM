@@ -78,6 +78,7 @@ export function normalizeToken(raw: string): string {
  * catalog has millions of tokens; the two regexes in normalizeToken are only
  * needed for raw user input, not for an already-clean field word.
  */
+const WORD_CACHE_MAX = 4096;
 const WORD_CACHE = new Map<string, string>();
 
 function normalizeCleanWord(word: string): string {
@@ -86,9 +87,11 @@ function normalizeCleanWord(word: string): string {
   const aliased = ALIASES[word] ?? word;
   const stemmed = stem(aliased);
   const normalized = POST_STEM_ALIASES[stemmed] ?? stemmed;
-  // The catalog vocabulary is small (tens of thousands of distinct words)
-  // even though the index processes millions of tokens. Caching turns the
-  // stemming/suffix work into one pass per distinct word.
+  // Bound cache size so unbounded user queries cannot grow memory indefinitely.
+  if (WORD_CACHE.size >= WORD_CACHE_MAX) {
+    const oldest = WORD_CACHE.keys().next().value;
+    if (oldest !== undefined) WORD_CACHE.delete(oldest);
+  }
   WORD_CACHE.set(word, normalized);
   return normalized;
 }

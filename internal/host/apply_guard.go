@@ -25,6 +25,9 @@ package host
 import (
 	"fmt"
 	"os"
+	"time"
+
+	"github.com/sarv-projects/litespm/internal/fslock"
 )
 
 // ValidateApplyPlan rejects plans that must never reach the filesystem.
@@ -94,16 +97,32 @@ func checkCompareAndSwap(plan *HostChangePlan) error {
 	return nil
 }
 
-// ApplyPlanWrite validates a plan, verifies it is still fresh, and writes it.
-// It replaces the direct AtomicWriteFile calls in every ApplySetup.
+// ApplyPlanWrite validates a plan, verifies it is still fresh, and writes it
+// under the per-config write lock. It replaces the direct AtomicWriteFile calls
+// in every ApplySetup.
 func ApplyPlanWrite(plan *HostChangePlan) error {
 	if err := ValidateApplyPlan(plan); err != nil {
 		return err
 	}
+	configLock, err := fslock.Acquire(plan.ConfigPath+hostConfigWriteLockSuffix, fslock.Options{
+		Timeout: 10 * time.Second,
+	})
+	if err != nil {
+		return fmt.Errorf("lock host config %s: %w", plan.ConfigPath, err)
+	}
+	defer func() { _ = configLock.Release() }()
 	if err := checkCompareAndSwap(plan); err != nil {
 		return err
 	}
-	if err := AtomicWriteFile(plan.ConfigPath, []byte(plan.ProposedContent), 0600); err != nil {
+	expectedExists := plan.OriginalExists
+	if !plan.OriginalExistenceKnown {
+		expectedExists = !emptyContent(plan.OriginalContent)
+	}
+	var expected []byte
+	if expectedExists {
+		expected = []byte(plan.OriginalContent)
+	}
+	if err := AtomicWriteFileIfUnchanged(plan.ConfigPath, []byte(plan.ProposedContent), 0600, expected, expectedExists); err != nil {
 		return fmt.Errorf("failed to write config %s: %w", plan.ConfigPath, err)
 	}
 	return nil

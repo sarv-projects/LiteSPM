@@ -242,20 +242,20 @@ func (c Comparator) Matches(v Version) bool {
 	case "^":
 		// Caret: Allow changes that do not modify the left-most non-zero digit
 		if c.Version.Major > 0 {
-			// ^1.2.3 := >=1.2.3 <2.0.0
-			upper := Version{Major: c.Version.Major + 1, Minor: 0, Patch: 0}
+			// ^1.2.3 := >=1.2.3 <2.0.0-0
+			upper := Version{Major: c.Version.Major + 1, Minor: 0, Patch: 0, PreRelease: "0"}
 			return cmp >= 0 && v.Compare(upper) < 0
 		} else if c.Version.Minor > 0 {
-			// ^0.2.3 := >=0.2.3 <0.3.0
-			upper := Version{Major: 0, Minor: c.Version.Minor + 1, Patch: 0}
+			// ^0.2.3 := >=0.2.3 <0.3.0-0
+			upper := Version{Major: 0, Minor: c.Version.Minor + 1, Patch: 0, PreRelease: "0"}
 			return cmp >= 0 && v.Compare(upper) < 0
 		} else {
 			// ^0.0.3 := =0.0.3
 			return cmp == 0
 		}
 	case "~":
-		// Tilde: Allow patch-level changes if minor is specified: ~1.2.3 := >=1.2.3 <1.3.0
-		upper := Version{Major: c.Version.Major, Minor: c.Version.Minor + 1, Patch: 0}
+		// Tilde: Allow patch-level changes if minor is specified: ~1.2.3 := >=1.2.3 <1.3.0-0
+		upper := Version{Major: c.Version.Major, Minor: c.Version.Minor + 1, Patch: 0, PreRelease: "0"}
 		return cmp >= 0 && v.Compare(upper) < 0
 	default:
 		return false

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getPackageDetail } from "@/server/litespm/package-detail";
 import { displayPackageName } from "@/lib/litespm/format";
+import { shellArg } from "@/lib/litespm/shell";
 
 export const dynamic = "force-dynamic";
 
@@ -51,7 +52,7 @@ export async function GET(request: NextRequest, { params }: Props) {
     ? `## Installation
 
 \`\`\`bash
-litespm install ${p.id}
+litespm install ${shellArg(p.id)}
 \`\`\``
     : `## Installation
 

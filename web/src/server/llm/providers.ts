@@ -232,27 +232,34 @@ export async function zaiChat(
   timeoutMs: number,
   signal?: AbortSignal,
 ): Promise<string> {
+  if (signal?.aborted) {
+    throw new LlmAdapterError("aborted", "aborted by client");
+  }
   const { default: ZAI } = await import("z-ai-web-dev-sdk");
   // The SDK has no AbortController surface of its own, so the completion is
   // raced against both the timeout and (when the caller passes one) a client
   // abort - we may not be able to stop the SDK's work, but we stop waiting.
-  const loser = new Promise<never>((_, reject) => {
-    const timer = setTimeout(
-      () => reject(new LlmAdapterError("network", `zai timed out after ${timeoutMs}ms`)),
-      timeoutMs,
-    );
-    signal?.addEventListener(
-      "abort",
-      () => {
-        clearTimeout(timer);
-        reject(new LlmAdapterError("aborted", "aborted by client"));
-      },
-      { once: true },
-    );
-  });
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let onAbort: (() => void) | undefined;
   try {
-    const zai = await ZAI.create();
-    const completion = await Promise.race([
+    const loser = new Promise<never>((_, reject) => {
+      timer = setTimeout(
+        () => reject(new LlmAdapterError("network", `zai timed out after ${timeoutMs}ms`)),
+        timeoutMs,
+      );
+      if (signal) {
+        onAbort = () => {
+          if (timer !== undefined) clearTimeout(timer);
+          reject(new LlmAdapterError("aborted", "aborted by client"));
+        };
+        if (signal.aborted) {
+          onAbort();
+        } else {
+          signal.addEventListener("abort", onAbort, { once: true });
+        }
+      }
+    });
+    const work = ZAI.create().then((zai) =>
       zai.chat.completions.create({
         messages: [
           { role: "system" as const, content: request.system },
@@ -260,8 +267,8 @@ export async function zaiChat(
         ],
         thinking: { type: "disabled" as const },
       }),
-      loser,
-    ]);
+    );
+    const completion = await Promise.race([work, loser]);
     const text = completion.choices[0]?.message?.content?.trim();
     if (!text) throw new LlmAdapterError("empty", "zai returned an empty completion");
     return text;
@@ -269,6 +276,9 @@ export async function zaiChat(
     if (error instanceof LlmAdapterError) throw error;
     const message = error instanceof Error ? error.message : "unknown error";
     throw new LlmAdapterError("auth", `zai unavailable: ${message.slice(0, 120)}`);
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+    if (signal && onAbort) signal.removeEventListener("abort", onAbort);
   }
 }
 

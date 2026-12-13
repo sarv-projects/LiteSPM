@@ -5,6 +5,7 @@ import { findListingD1, isCloudflareWorkersRuntime } from "@/server/litespm/d1-c
 import { availabilityOf } from "@/server/litespm/availability";
 import { hostsNamedBy } from "@/server/litespm/identity";
 import { classifyListing, GOAL_LABELS } from "@/server/litespm/taxonomy";
+import { shellArg } from "@/lib/litespm/shell";
 
 export const dynamic = "force-dynamic";
 
@@ -89,7 +90,7 @@ export async function GET(request: NextRequest) {
         source: row.source ?? "",
         installable: availability.installable,
         availabilityLabel: availability.label,
-        installCommand: availability.installable ? `litespm install ${row.id}` : "",
+        installCommand: availability.installable ? `litespm install ${shellArg(row.id)}` : "",
         transport: row.transport ?? null,
         runtime: row.runtime ?? null,
         url: row.url ?? null,

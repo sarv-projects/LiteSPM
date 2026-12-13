@@ -241,11 +241,7 @@ export function AgentDetailView({ id, initial }: { id: string; initial?: AgentDe
                 ))}
               </div>
               )}
-              {!setup.hostId ? (
-                <p className="mt-3.5 rounded-lg border border-border/70 bg-background px-3 py-2.5 text-[12px] leading-relaxed text-muted-foreground">
-                  LiteSPM does not currently have an MCP configuration adapter for this host.
-                </p>
-              ) : platformPath ? (
+              {platformPath ? (
                 <div className="mt-3.5">
                   <InstallBar command={`litespm host setup ${setup.hostId}`} />
                   {setup.projectOnly && (

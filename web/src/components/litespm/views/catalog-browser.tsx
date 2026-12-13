@@ -89,9 +89,10 @@ function paramsFor(query: ExploreQuery): URLSearchParams {
 }
 
 const MAX_CATALOG_CACHE = 100;
+const DEFAULT_FACET_KEY = paramsFor({}).toString();
 const CATALOG_QUERY_CACHE = new Map<string, CatalogListResponse>();
 const FACET_CACHE = new Map<string, CatalogFacets>([
-  ["", DEFAULT_FACETS as unknown as CatalogFacets],
+  [DEFAULT_FACET_KEY, DEFAULT_FACETS as unknown as CatalogFacets],
 ]);
 
 function setBoundedCache<K, V>(cache: Map<K, V>, key: K, value: V, max = MAX_CATALOG_CACHE) {
@@ -127,7 +128,7 @@ export function CatalogBrowser({ query, tab }: { query: ExploreQuery; tab: Marke
   } | null>(null);
   const data = loaded?.response ?? null;
   const [facets, setFacets] = React.useState<CatalogFacets | null>(() => {
-    return FACET_CACHE.get(initialFacetKey) ?? (initialFacetKey === "" ? (DEFAULT_FACETS as unknown as CatalogFacets) : null);
+    return FACET_CACHE.get(initialFacetKey) ?? (initialFacetKey === DEFAULT_FACET_KEY ? (DEFAULT_FACETS as unknown as CatalogFacets) : null);
   });
   const [loading, setLoading] = React.useState(true);
   const [failed, setFailed] = React.useState(false);
@@ -208,7 +209,7 @@ export function CatalogBrowser({ query, tab }: { query: ExploreQuery; tab: Marke
     const cachedFacets = FACET_CACHE.get(facetKey);
     if (cachedFacets) {
       setFacets(cachedFacets);
-      if (facetKey === "") return; // Skip network round-trip when pre-computed static facets are present!
+      if (facetKey === DEFAULT_FACET_KEY) return; // Skip network round-trip when pre-computed static facets are present!
     }
     const controller = new AbortController();
     const params = new URLSearchParams(facetKey);

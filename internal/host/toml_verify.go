@@ -52,20 +52,107 @@ func stripTOMLComment(line string) string {
 
 // tomlHeaderOf returns the live table header a line declares (e.g.
 // "[mcp_servers.demo]"), or "" when the line declares none — a commented
-// header, a key line, a comment, or a blank. An inline comment is ignored, so
-// `[mcp_servers.demo] # managed by hand` declares the header.
+// header, a key line, a comment, a blank, or an array literal like `["a", "b"]`.
+// An inline comment is ignored, so `[mcp_servers.demo] # managed by hand`
+// declares the header.
 func tomlHeaderOf(line string) string {
 	trimmed := stripTOMLComment(line)
-	if !strings.HasPrefix(trimmed, "[") {
+	if len(trimmed) < 3 || trimmed[0] != '[' || trimmed[len(trimmed)-1] != ']' {
+		return ""
+	}
+	inner := trimmed[1 : len(trimmed)-1]
+	if strings.HasPrefix(trimmed, "[[") {
+		if !strings.HasSuffix(trimmed, "]]") || len(trimmed) < 5 {
+			return ""
+		}
+		inner = trimmed[2 : len(trimmed)-2]
+	}
+	if !isValidTOMLTableKey(inner) {
 		return ""
 	}
 	return trimmed
 }
 
+// isValidTOMLTableKey reports whether s is a valid TOML dotted key path for a
+// table header (bare or quoted key segments separated by dots, with no commas,
+// equals signs, or unquoted brackets).
+func isValidTOMLTableKey(s string) bool {
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return false
+	}
+	i := 0
+	for {
+		for i < len(s) && (s[i] == ' ' || s[i] == '\t') {
+			i++
+		}
+		if i >= len(s) {
+			return false // trailing dot or empty segment
+		}
+		switch s[i] {
+		case '"':
+			i++
+			closed := false
+			for i < len(s) {
+				if s[i] == '\\' {
+					i += 2
+					continue
+				}
+				if s[i] == '"' {
+					i++
+					closed = true
+					break
+				}
+				i++
+			}
+			if !closed {
+				return false
+			}
+		case '\'':
+			i++
+			closed := false
+			for i < len(s) {
+				if s[i] == '\'' {
+					i++
+					closed = true
+					break
+				}
+				i++
+			}
+			if !closed {
+				return false
+			}
+		default:
+			start := i
+			for i < len(s) {
+				c := s[i]
+				if (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '-' {
+					i++
+					continue
+				}
+				break
+			}
+			if i == start {
+				return false
+			}
+		}
+		for i < len(s) && (s[i] == ' ' || s[i] == '\t') {
+			i++
+		}
+		if i == len(s) {
+			return true
+		}
+		if s[i] != '.' {
+			return false
+		}
+		i++
+	}
+}
+
 // tomlHeaderMatches reports whether line declares table as a live header,
 // ignoring any inline comment.
 func tomlHeaderMatches(line, table string) bool {
-	return stripTOMLComment(line) == table
+	return tomlHeaderOf(line) == table
 }
 
 // tomlSectionLines returns the live lines that belong to table (a header
@@ -82,8 +169,8 @@ func tomlSectionLines(content, table string) ([]string, bool) {
 		if trimmed == "" {
 			continue
 		}
-		if trimmed[0] == '[' {
-			inSection = trimmed == table
+		if hdr := tomlHeaderOf(line); hdr != "" {
+			inSection = hdr == table
 			if inSection {
 				found = true
 			}

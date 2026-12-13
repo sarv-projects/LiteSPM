@@ -1388,11 +1388,15 @@ func ListServerEntries(ctx context.Context, hostID string, scope domain.InstallS
 	if perr != nil {
 		return nil, perr
 	}
+	paths := readKeyPaths(spec)
 	var names []string
 	seen := make(map[string]bool)
-	for _, keyPath := range readKeyPaths(spec) {
+	for _, keyPath := range paths {
 		for name := range lookupInMap(root, keyPath) {
 			if name == litespmServerName || name == legacyServerName || seen[name] {
+				continue
+			}
+			if isNestedContainerKey(paths, keyPath, name) {
 				continue
 			}
 			seen[name] = true
@@ -1401,6 +1405,29 @@ func ListServerEntries(ctx context.Context, hostID string, scope domain.InstallS
 	}
 	sortStrings(names)
 	return names, nil
+}
+
+// isNestedContainerKey reports whether key under current is actually the next
+// path segment of a deeper documented container path (e.g. "servers" inside
+// OpenCode's legacy top-level "mcp" object when ["mcp", "servers"] is also a
+// documented container path).
+func isNestedContainerKey(paths [][]string, current []string, key string) bool {
+	for _, p := range paths {
+		if len(p) <= len(current) {
+			continue
+		}
+		match := true
+		for i := range current {
+			if p[i] != current[i] {
+				match = false
+				break
+			}
+		}
+		if match && p[len(current)] == key {
+			return true
+		}
+	}
+	return false
 }
 
 // RegisteredBridgeHosts returns the hosts whose LiteSPM bridge entry verifies as

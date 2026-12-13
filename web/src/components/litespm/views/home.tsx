@@ -279,16 +279,24 @@ export function HomeView() {
   }, []);
 
   const homeAbortRef = React.useRef<AbortController | null>(null);
+  const homeTimeoutRef = React.useRef<number | null>(null);
+  const stickyCopiedTimerRef = React.useRef<number | null>(null);
 
   const loadHomeData = React.useCallback(() => {
     homeAbortRef.current?.abort();
+    if (homeTimeoutRef.current !== null) {
+      window.clearTimeout(homeTimeoutRef.current);
+      homeTimeoutRef.current = null;
+    }
     const controller = new AbortController();
     homeAbortRef.current = controller;
     let timedOut = false;
     const timeoutId = window.setTimeout(() => {
       timedOut = true;
+      homeTimeoutRef.current = null;
       controller.abort();
     }, 10000);
+    homeTimeoutRef.current = timeoutId;
 
     setStatsError(false);
     setFeaturedError(false);
@@ -341,12 +349,27 @@ export function HomeView() {
       .catch((err) => {
         if (timedOut || err?.name !== "AbortError") setListsError(true);
       })
-      .finally(() => window.clearTimeout(timeoutId));
+      .finally(() => {
+        window.clearTimeout(timeoutId);
+        if (homeTimeoutRef.current === timeoutId) {
+          homeTimeoutRef.current = null;
+        }
+      });
   }, []);
 
   React.useEffect(() => {
     loadHomeData();
-    return () => homeAbortRef.current?.abort();
+    return () => {
+      homeAbortRef.current?.abort();
+      if (homeTimeoutRef.current !== null) {
+        window.clearTimeout(homeTimeoutRef.current);
+        homeTimeoutRef.current = null;
+      }
+      if (stickyCopiedTimerRef.current !== null) {
+        window.clearTimeout(stickyCopiedTimerRef.current);
+        stickyCopiedTimerRef.current = null;
+      }
+    };
   }, [loadHomeData]);
 
   // One number system (server/litespm/counts.ts): "listings" = unique listings.
@@ -417,7 +440,13 @@ export function HomeView() {
                 onClick={() => {
                   navigator.clipboard?.writeText("npm install -g litespm").catch(() => {});
                   setStickyCopied(true);
-                  window.setTimeout(() => setStickyCopied(false), 1600);
+                  if (stickyCopiedTimerRef.current !== null) {
+                    window.clearTimeout(stickyCopiedTimerRef.current);
+                  }
+                  stickyCopiedTimerRef.current = window.setTimeout(() => {
+                    stickyCopiedTimerRef.current = null;
+                    setStickyCopied(false);
+                  }, 1600);
                 }}
                 className="inline-flex items-center gap-2 rounded-lg border border-border/70 bg-[oklch(0.16_0.01_163)] px-3 py-1 font-mono text-[11.5px] text-white/90 transition-colors hover:border-brand/50"
                 aria-label="Copy npm install -g litespm"
@@ -608,18 +637,25 @@ export function HomeView() {
                 <InstallBar
                   command={`curl -fsSL ${process.env.NEXT_PUBLIC_SITE_ORIGIN || "https://litespm-web.sarveshbh-2022.workers.dev"}/install.sh | sh`}
                   label="sh"
-                  hostName={activeHostSpec.name}
+                  copyLabel="Copy LiteSPM CLI shell install command"
+                  copiedLabel="Copied LiteSPM CLI shell install command"
                 />
               )}
               {installMode === "powershell" && (
                 <InstallBar
                   command={`irm ${process.env.NEXT_PUBLIC_SITE_ORIGIN || "https://litespm-web.sarveshbh-2022.workers.dev"}/install.ps1 | iex`}
                   label="pwsh"
-                  hostName={activeHostSpec.name}
+                  copyLabel="Copy LiteSPM CLI PowerShell install command"
+                  copiedLabel="Copied LiteSPM CLI PowerShell install command"
                 />
               )}
               {installMode === "npm" && (
-                <InstallBar command="npm install -g litespm" label="npm" hostName={activeHostSpec.name} />
+                <InstallBar
+                  command="npm install -g litespm"
+                  label="npm"
+                  copyLabel="Copy LiteSPM CLI npm install command"
+                  copiedLabel="Copied LiteSPM CLI npm install command"
+                />
               )}
               <p className="mt-2 text-[12px] text-muted-foreground">
                 {installMode === "npm"
@@ -629,39 +665,42 @@ export function HomeView() {
             </div>
 
             <dl className="mt-7 grid max-w-lg grid-cols-3 gap-3 border-t border-border/50 pt-5">
-              <NavLink
-                to={exploreHash({})}
-                className="flex flex-col transition-opacity hover:opacity-85"
+              <div
+                className="relative flex flex-col transition-opacity hover:opacity-85"
                 title={counts ? `${formatFull(counts.all)} unique listings (${stats ? formatFull(stats.installable) : "…"} installable). ${stats?.counts ? formatFull(stats.counts.catalogRows) : formatFull(facts.catalogRows)} raw catalog rows before exact duplicates are removed.` : "Listings"}
               >
                 <dt className="order-2 mt-0.5 text-[11.5px] font-medium text-muted-foreground">
-                  Listings
+                  <NavLink to={exploreHash({})} className="after:absolute after:inset-0">
+                    Listings
+                  </NavLink>
                   <span className="block text-[10px] text-muted-foreground/85">MCP, skills & plugins</span>
                 </dt>
                 <dd className="order-1 font-mono text-[clamp(1.5rem,3vw,2rem)] font-semibold tracking-tight text-foreground">
                   {counts ? <CountUp value={counts.all} format={(n) => formatFull(n)} /> : formatFull(facts.listings)}
                 </dd>
-              </NavLink>
-              <NavLink
-                to="/agents"
-                className="flex flex-col transition-opacity hover:opacity-85"
+              </div>
+              <div
+                className="relative flex flex-col transition-opacity hover:opacity-85"
                 title="Agent hosts LiteSPM can configure"
               >
                 <dt className="order-2 mt-0.5 text-[11.5px] font-medium text-muted-foreground">
-                  MCP hosts
+                  <NavLink to="/agents" className="after:absolute after:inset-0">
+                    MCP hosts
+                  </NavLink>
                   <span className="block text-[10px] text-muted-foreground/85">{facts.skillTargets} skill targets</span>
                 </dt>
                 <dd className="order-1 font-mono text-[clamp(1.5rem,3vw,2rem)] font-semibold tracking-tight text-foreground">
                   {stats?.hosts ?? facts.hosts}
                 </dd>
-              </NavLink>
-              <NavLink
-                to={exploreHash({ installable: "1" })}
-                className="flex flex-col transition-opacity hover:opacity-85"
+              </div>
+              <div
+                className="relative flex flex-col transition-opacity hover:opacity-85"
                 title={`${stats ? formatFull(stats.installable) : "55,113"} listings LiteSPM can install`}
               >
                 <dt className="order-2 mt-0.5 text-[11.5px] font-medium text-brand">
-                  Installable →
+                  <NavLink to={exploreHash({ installable: "1" })} className="after:absolute after:inset-0">
+                    Installable →
+                  </NavLink>
                   <span className="block text-[10px] text-muted-foreground/85">Compatible metadata</span>
                 </dt>
                 <dd className="order-1 font-mono text-[clamp(1.5rem,3vw,2rem)] font-semibold tracking-tight text-foreground">
@@ -673,7 +712,7 @@ export function HomeView() {
                     "55,113"
                   )}
                 </dd>
-              </NavLink>
+              </div>
             </dl>
             <p className="mt-2 font-mono text-[11px] text-muted-foreground/85">
               Catalog snapshot: {snapshotDate} · 50 released hosts in v{facts.npmVersion} ({facts.hosts} on main, {facts.remoteHosts} remote-capable)
@@ -830,8 +869,10 @@ export function HomeView() {
                     key={tab.id}
                     type="button"
                     role="tab"
+                    id={`showcase-tab-${tab.id}`}
                     data-workflow-tab={tab.id}
                     aria-selected={active}
+                    aria-controls={`showcase-panel-${tab.id}`}
                     tabIndex={active ? 0 : -1}
                     onClick={() => setShowcaseTab(tab.id)}
                     onKeyDown={(e) => {
@@ -875,6 +916,9 @@ export function HomeView() {
           <AnimatePresence mode="wait" initial={false}>
             <motion.div
               key={showcaseTab}
+              role="tabpanel"
+              id={`showcase-panel-${showcaseTab}`}
+              aria-labelledby={`showcase-tab-${showcaseTab}`}
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -6 }}
@@ -1193,8 +1237,10 @@ export function HomeView() {
               key={tab.id}
               type="button"
               role="tab"
+              id={`explore-tab-${tab.id}`}
               data-explore-tab={tab.id}
               aria-selected={exploreTab === tab.id}
+              aria-controls={`explore-panel-${tab.id}`}
               tabIndex={exploreTab === tab.id ? 0 : -1}
               onClick={() => setExploreTab(tab.id)}
               className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[13px] font-medium transition-colors ${exploreTab === tab.id ? "bg-brand-soft text-brand" : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"}`}
@@ -1205,7 +1251,12 @@ export function HomeView() {
           ))}
         </div>
 
-        <div role="tabpanel" className="mt-6">
+        <div
+          role="tabpanel"
+          id={`explore-panel-${exploreTab}`}
+          aria-labelledby={`explore-tab-${exploreTab}`}
+          className="mt-6"
+        >
           {exploreTab === "ranked" && (
             <div>
               <div className="flex flex-wrap items-center justify-between gap-2">

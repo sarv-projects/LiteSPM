@@ -89,7 +89,10 @@ export async function getInsights(): Promise<InsightsResponse> {
       },
     };
   }
-  globalForInsights.__litespmInsights ??= computeInsights();
+  globalForInsights.__litespmInsights ??= computeInsights().catch((err) => {
+    globalForInsights.__litespmInsights = undefined;
+    throw err;
+  });
   return globalForInsights.__litespmInsights;
 }
 

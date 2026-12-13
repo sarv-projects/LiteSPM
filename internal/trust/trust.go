@@ -109,6 +109,9 @@ func SHA256Verifier(blob []byte, pinned string) Verdict {
 // (pkg:type/namespace/name) — so a purl would be invented identity, which the
 // honesty rule forbids.
 func SBOM(l *lockfile.Lock, format string) ([]byte, error) {
+	if l == nil {
+		return nil, fmt.Errorf("LPSM-SBOM-LOCK: lockfile is required")
+	}
 	switch format {
 	case "cyclonedx-json":
 		return cyclonedx(l), nil

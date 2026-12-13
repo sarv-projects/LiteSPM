@@ -164,6 +164,13 @@ func Parse(data []byte) (*Manifest, error) {
 			return nil, fmt.Errorf("unknown top-level table [%s]", key)
 		}
 	}
+	for key := range doc.arrayTables {
+		switch key {
+		case "requires":
+		default:
+			return nil, fmt.Errorf("unknown array table [[%s]]", key)
+		}
+	}
 	return m, nil
 }
 

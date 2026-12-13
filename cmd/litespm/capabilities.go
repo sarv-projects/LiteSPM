@@ -456,13 +456,14 @@ func runInvoke(args []string) {
 		runHelp([]string{"invoke"})
 		return
 	}
-	capabilityID := args[0]
+	var capabilityID string
 	arguments := json.RawMessage("{}")
-	for i := 1; i < len(args); i++ {
-		switch args[i] {
-		case "--arguments", "-a":
+	for i := 0; i < len(args); i++ {
+		arg := args[i]
+		switch {
+		case arg == "--arguments" || arg == "-a":
 			if i+1 >= len(args) {
-				fmt.Fprintf(os.Stderr, "flag %s requires a value\n", args[i])
+				fmt.Fprintf(os.Stderr, "flag %s requires a value\n", arg)
 				os.Exit(2)
 			}
 			i++
@@ -471,10 +472,33 @@ func runInvoke(args []string) {
 				os.Exit(2)
 			}
 			arguments = json.RawMessage(args[i])
+		case strings.HasPrefix(arg, "--arguments="):
+			val := strings.TrimPrefix(arg, "--arguments=")
+			if !json.Valid([]byte(val)) {
+				fmt.Fprintf(os.Stderr, "--arguments must be valid JSON, got: %s\n", val)
+				os.Exit(2)
+			}
+			arguments = json.RawMessage(val)
+		case strings.HasPrefix(arg, "-a="):
+			val := strings.TrimPrefix(arg, "-a=")
+			if !json.Valid([]byte(val)) {
+				fmt.Fprintf(os.Stderr, "--arguments must be valid JSON, got: %s\n", val)
+				os.Exit(2)
+			}
+			arguments = json.RawMessage(val)
+		case strings.HasPrefix(arg, "-"):
+			fmt.Fprintf(os.Stderr, "Unknown flag %q\n\n%s\n", arg, usage)
+			os.Exit(2)
+		case capabilityID == "":
+			capabilityID = arg
 		default:
-			fmt.Fprintf(os.Stderr, "Unknown argument %q\n\n%s\n", args[i], usage)
+			fmt.Fprintf(os.Stderr, "Unknown argument %q\n\n%s\n", arg, usage)
 			os.Exit(2)
 		}
+	}
+	if capabilityID == "" {
+		fmt.Fprintln(os.Stderr, usage)
+		os.Exit(2)
 	}
 
 	paths, err := config.ResolvePlatformPaths()

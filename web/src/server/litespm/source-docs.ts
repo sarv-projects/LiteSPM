@@ -142,10 +142,27 @@ function rawUrlFor(loc: SourceDocsLocation, file: string): string {
 
 export function githubPageUrl(loc: SourceDocsLocation, file?: string): string {
   const base = `https://github.com/${loc.owner}/${loc.repo}`;
-  const full = [loc.path, file].filter(Boolean).join("/");
+  const effectiveFile = /\.md$/i.test(loc.path) ? undefined : file;
+  const full = [loc.path, effectiveFile].filter(Boolean).join("/");
   if (!full && loc.ref === "HEAD") return base;
-  const kind = file ? "blob" : "tree";
+  const kind = effectiveFile || /\.md$/i.test(full) ? "blob" : "tree";
   return `${base}/${kind}/${encodePath(loc.ref)}/${encodePath(full)}`.replace(/\/$/, "");
+}
+
+const ALLOWED_FETCH_HOSTS = new Set([
+  "raw.githubusercontent.com",
+  "api.github.com",
+  "github.com",
+]);
+const MAX_FETCH_REDIRECTS = 5;
+
+function isAllowedHttpsUrl(rawUrl: string): boolean {
+  try {
+    const parsed = new URL(rawUrl);
+    return parsed.protocol === "https:" && ALLOWED_FETCH_HOSTS.has(parsed.hostname.toLowerCase());
+  } catch {
+    return false;
+  }
 }
 
 async function fetchLimited(
@@ -153,21 +170,30 @@ async function fetchLimited(
   init: RequestInit,
   textOnly: boolean,
 ): Promise<{ status: number; text: string; truncated: boolean } | null> {
+  if (!isAllowedHttpsUrl(url)) return null;
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), FETCH_TIMEOUT_MS);
   try {
-    const res = await fetch(url, { ...init, signal: ctrl.signal, redirect: "follow" });
-    if (!res.ok) return { status: res.status, text: "", truncated: false };
-    if (res.url) {
-      try {
-        const finalHost = new URL(res.url).hostname;
-        if (finalHost !== "raw.githubusercontent.com" && finalHost !== "api.github.com" && finalHost !== "github.com") {
+    let currentUrl = url;
+    let res: Response | null = null;
+    for (let hops = 0; hops <= MAX_FETCH_REDIRECTS; hops += 1) {
+      if (!isAllowedHttpsUrl(currentUrl)) return null;
+      res = await fetch(currentUrl, { ...init, signal: ctrl.signal, redirect: "manual" });
+      if (res.status >= 300 && res.status < 400) {
+        const location = res.headers.get("location");
+        if (!location || hops === MAX_FETCH_REDIRECTS) return null;
+        try {
+          currentUrl = new URL(location, currentUrl).toString();
+        } catch {
           return null;
         }
-      } catch {
-        return null;
+        continue;
       }
+      break;
     }
+    if (!res) return null;
+    if (!res.ok) return { status: res.status, text: "", truncated: false };
+    if (res.url && !isAllowedHttpsUrl(res.url)) return null;
     if (textOnly) {
       const type = (res.headers.get("content-type") ?? "").toLowerCase();
       if (type && !type.startsWith("text/") && !type.includes("json")) return null;
@@ -400,8 +426,9 @@ export async function getSourceDocs(key: string): Promise<SourceDocsResponse> {
       token ? fetchRepoMeta(loc, token) : Promise.resolve({} as { repo?: SourceDocsRepoMeta; lastCommitAt?: string }),
     ]);
 
-    const defaultFile = /\.md$/i.test(loc.path) ? undefined : (kind === "skill-md" ? "SKILL.md" : "README.md");
-    const sourceUrl = githubPageUrl(loc, doc?.file ?? defaultFile);
+    const pathIsMarkdown = /\.md$/i.test(loc.path);
+    const defaultFile = pathIsMarkdown ? undefined : (kind === "skill-md" ? "SKILL.md" : "README.md");
+    const sourceUrl = githubPageUrl(loc, pathIsMarkdown ? undefined : (doc?.file ?? defaultFile));
     if (!doc) {
       const miss: SourceDocsResponse = {
         found: false,

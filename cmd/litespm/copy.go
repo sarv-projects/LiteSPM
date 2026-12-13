@@ -42,6 +42,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"syscall"
 	"time"
@@ -1319,8 +1320,20 @@ func restoreSkillOverwrite(ledger *skills.Ledger, dest string, prior skills.Ledg
 	return nil
 }
 
-// isCrossDeviceError reports whether err is the EXDEV a rename across
-// filesystems produces.
+// isCrossDeviceError reports whether err is the cross-filesystem error a
+// rename across devices produces (EXDEV on Unix, ERROR_NOT_SAME_DEVICE on Windows).
 func isCrossDeviceError(err error) bool {
-	return err != nil && errors.Is(err, syscall.EXDEV)
+	if err == nil {
+		return false
+	}
+	if errors.Is(err, syscall.EXDEV) {
+		return true
+	}
+	// On Windows, MoveFileEx across volumes returns ERROR_NOT_SAME_DEVICE (0x11 / 17).
+	// Guard by runtime.GOOS so errno 17 (EEXIST on Unix) is never misclassified.
+	if runtime.GOOS == "windows" {
+		const errNotSameDevice = syscall.Errno(0x11)
+		return errors.Is(err, errNotSameDevice)
+	}
+	return false
 }

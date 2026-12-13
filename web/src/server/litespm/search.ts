@@ -440,7 +440,7 @@ function computeSearch(
   const minGroups = matchAny ? Math.max(1, Math.ceil(groups.length / 2)) : groups.length;
   const candidateIdx = index ? candidateRowIds(index, groups, matchAny) : null;
 
-  const kindFilter = query.kind || null;
+  const kindFilter = query.kind && query.kind !== "all" ? query.kind : null;
   const categoryFilter = query.category || null;
   const sourceFilter = query.source || null;
   const publisherFilter = query.publisher?.toLowerCase() || null;
@@ -523,6 +523,7 @@ function computeSearch(
     const shapeIndex = new Map<string[], number>();
     const shapeList: string[][] = [];
     const dkMask = new Map<string, number>();
+    const overflowDks = new Set<string>();
     const pool: Scored[] = [];
     const poolKeys = new Set<string>();
     const useCandidates = !fuzzy && candidateIdx !== null;
@@ -605,8 +606,25 @@ function computeSearch(
           shapeList.push(ids);
           shapeIndex.set(ids, shape);
         }
-        if (shape !== undefined) dkMask.set(dk, (dkMask.get(dk) ?? 0) | (1 << shape));
-        else for (const id of ids) addTo(counters.host, id, dk); // plugins with their own host list
+        if (shape !== undefined) {
+          dkMask.set(dk, (dkMask.get(dk) ?? 0) | (1 << shape));
+        } else {
+          overflowDks.add(dk);
+          for (const id of ids) addTo(counters.host, id, dk); // plugins with their own host list
+        }
+      }
+    }
+
+    // Reconcile any dk that appeared in both dkMask and counters.host so it
+    // increments each host facet at most once.
+    for (const dk of overflowDks) {
+      const mask = dkMask.get(dk);
+      if (mask === undefined) continue;
+      dkMask.delete(dk);
+      for (let i = 0; i < shapeList.length; i += 1) {
+        if (mask & (1 << i)) {
+          for (const id of shapeList[i]!) addTo(counters.host, id, dk);
+        }
       }
     }
 

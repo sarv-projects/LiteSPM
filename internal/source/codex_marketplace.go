@@ -79,6 +79,9 @@ func (a *CodexMarketplaceAdapter) Ingest(ctx context.Context, snapshotID string,
 			continue
 		}
 		cleanName := slugifyName(p.Name)
+		if cleanName == "" {
+			continue
+		}
 		listingID := domain.NewListingID(domain.KindPlugin, a.sourceID, cleanName)
 
 		ver := firstNonEmpty(p.Version, "0.0.0-unknown")

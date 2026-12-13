@@ -166,7 +166,7 @@ func applyEnvOverrides(cfg *Config) {
 		}
 	}
 	if v := envOverride("LITESPM_NETWORK_TIMEOUT_SEC", "LITEPSM_NETWORK_TIMEOUT_SEC"); v != "" {
-		if secs, err := strconv.Atoi(v); err == nil {
+		if secs, err := strconv.Atoi(v); err == nil && secs > 0 {
 			cfg.Network.Timeout = time.Duration(secs) * time.Second
 		}
 	}

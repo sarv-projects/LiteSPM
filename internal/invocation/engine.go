@@ -568,13 +568,16 @@ func (e *Engine) errorMessage(id string) string {
 	return e.errors[id]
 }
 
-// finishCall closes the call's completion signal and forgets it.
+// finishCall cancels the call's context, closes its completion signal, and forgets it.
 func (e *Engine) finishCall(id string) {
 	e.mu.Lock()
 	c := e.calls[id]
 	delete(e.calls, id)
 	e.mu.Unlock()
 	if c != nil {
+		if c.cancel != nil {
+			c.cancel()
+		}
 		close(c.done)
 	}
 }

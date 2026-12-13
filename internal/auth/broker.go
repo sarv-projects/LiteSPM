@@ -270,13 +270,14 @@ func (b *AuthBroker) RevokeAuth(ctx context.Context, profileID string) error {
 	// of swallowed — a revoked profile whose secret survives is a leak.
 	// Not-found means the secret is already gone and is not a failure.
 	ref, err := secrets.ParseSecretRef(prof.SecretRef)
-	if err == nil {
-		if derr := b.secrets.Delete(ctx, *ref); derr != nil {
-			if domain.ErrorCode(derr) != "LPSM-STATE-NOT-FOUND" {
-				// Message check for stores that return plain not-found text.
-				if !strings.Contains(strings.ToLower(derr.Error()), "not found") {
-					return fmt.Errorf("revoke %s: secret delete failed: %w", profileID, derr)
-				}
+	if err != nil {
+		return fmt.Errorf("revoke %s: invalid secret reference %q: %w", profileID, prof.SecretRef, err)
+	}
+	if derr := b.secrets.Delete(ctx, *ref); derr != nil {
+		if domain.ErrorCode(derr) != "LPSM-STATE-NOT-FOUND" {
+			// Message check for stores that return plain not-found text.
+			if !strings.Contains(strings.ToLower(derr.Error()), "not found") {
+				return fmt.Errorf("revoke %s: secret delete failed: %w", profileID, derr)
 			}
 		}
 	}

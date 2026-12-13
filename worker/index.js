@@ -11,7 +11,7 @@
 // pages-dist/; `wrangler deploy` uploads it. Set WEB_ORIGIN in wrangler.toml
 // (or the dashboard) to the Vercel production origin.
 
-const DEFAULT_WEB_ORIGIN = "https://litespm-web.sarveshbh-2022.workers.dev";
+const DEFAULT_WEB_ORIGIN = "";
 
 export default {
   async fetch(request, env) {
@@ -23,8 +23,32 @@ export default {
       return env.ASSETS.fetch(request);
     }
 
-    const origin = (env.WEB_ORIGIN || DEFAULT_WEB_ORIGIN).replace(/\/+$/, "");
-    const target = `${origin}${url.pathname}${url.search}`;
+    const rawOrigin = (env.WEB_ORIGIN || DEFAULT_WEB_ORIGIN).trim().replace(/\/+$/, "");
+    if (!rawOrigin) {
+      return new Response("Not Found\n", {
+        status: 404,
+        headers: { "content-type": "text/plain; charset=utf-8" },
+      });
+    }
+
+    let targetOrigin;
+    try {
+      targetOrigin = new URL(rawOrigin).origin;
+    } catch {
+      return new Response("Not Found\n", {
+        status: 404,
+        headers: { "content-type": "text/plain; charset=utf-8" },
+      });
+    }
+
+    if (targetOrigin === url.origin) {
+      return new Response("Not Found\n", {
+        status: 404,
+        headers: { "content-type": "text/plain; charset=utf-8" },
+      });
+    }
+
+    const target = `${targetOrigin}${url.pathname}${url.search}`;
     return Response.redirect(target, 302);
   },
 };

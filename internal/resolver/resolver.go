@@ -109,6 +109,9 @@ func (r *Resolver) Resolve(ctx context.Context, rootListingID string, rootConstr
 		}
 		var parsedList []parsedVerMeta
 		for _, v := range availVersions {
+			if strings.TrimSpace(v.Version) == "" {
+				v.Version = ImplicitVersion
+			}
 			pv, err := ParseVersion(v.Version)
 			if err == nil {
 				parsedList = append(parsedList, parsedVerMeta{meta: v, ver: pv})
@@ -181,6 +184,41 @@ func (r *Resolver) Resolve(ctx context.Context, rootListingID string, rootConstr
 
 	if err := explore(rootListingID, rootConstraint, 0, true); err != nil {
 		return nil, err
+	}
+
+	// Prune orphaned nodes left behind when a diamond node was re-resolved to
+	// a different version with a different dependency subgraph.
+	reachable := make(map[string]bool)
+	var markReachable func(string)
+	markReachable = func(id string) {
+		if reachable[id] {
+			return
+		}
+		reachable[id] = true
+		for _, dep := range graph[id] {
+			markReachable(dep)
+		}
+	}
+	markReachable(rootListingID)
+	for id := range selectedVersions {
+		if !reachable[id] {
+			delete(selectedVersions, id)
+		}
+	}
+	for id := range nodes {
+		if !reachable[id] {
+			delete(nodes, id)
+		}
+	}
+	for id := range constraints {
+		if !reachable[id] {
+			delete(constraints, id)
+		}
+	}
+	for id := range graph {
+		if !reachable[id] {
+			delete(graph, id)
+		}
 	}
 
 	// Step 2: Validate consistency of all selected versions against final intersected constraints

@@ -122,3 +122,61 @@ func TestNoTimestampsInLock(t *testing.T) {
 		}
 	}
 }
+
+func TestStripLockCommentEscapedQuotes(t *testing.T) {
+	cases := []struct {
+		name string
+		in   string
+		want string
+	}{
+		{
+			name: "escaped quote before hash inside string",
+			in:   `publisherName = "Acme \"#1\" Corp" # trailing comment`,
+			want: `publisherName = "Acme \"#1\" Corp" `,
+		},
+		{
+			name: "escaped backslash before closing quote and comment",
+			in:   `publisherName = "Acme\\" # trailing comment`,
+			want: `publisherName = "Acme\\" `,
+		},
+		{
+			name: "escaped backslash and escaped quote before hash",
+			in:   `publisherName = "foo\\\"#bar" # real comment`,
+			want: `publisherName = "foo\\\"#bar" `,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := stripLockComment(tc.in); got != tc.want {
+				t.Errorf("stripLockComment(%q) = %q, want %q", tc.in, got, tc.want)
+			}
+		})
+	}
+}
+
+func TestLockRoundTripEscapedQuoteAndHash(t *testing.T) {
+	m := testManifest(t)
+	resolver := func(id, constraint string) (LockedEntry, error) {
+		in, err := stubResolver(id, constraint)
+		if err != nil {
+			return in, err
+		}
+		in.PublisherName = `Acme "#1" \ Lab`
+		return in, nil
+	}
+	l, err := Freeze(m, resolver)
+	if err != nil {
+		t.Fatalf("Freeze: %v", err)
+	}
+	path := t.TempDir() + "/litespm.lock"
+	if err := l.WriteFile(path); err != nil {
+		t.Fatalf("WriteFile: %v", err)
+	}
+	loaded, err := Load(path)
+	if err != nil {
+		t.Fatalf("Load (escaped quote + hash must not cause LPSM-LOCK-DRIFT): %v", err)
+	}
+	if loaded.Entries[0].PublisherName != `Acme "#1" \ Lab` {
+		t.Errorf("PublisherName = %q, want %q", loaded.Entries[0].PublisherName, `Acme "#1" \ Lab`)
+	}
+}

@@ -651,16 +651,16 @@ func promoteTree(src, dst, scratchRoot string) (created bool, err error) {
 	if err := os.MkdirAll(scratchRoot, 0700); err != nil {
 		return false, fmt.Errorf("failed to create promotion scratch dir %s: %w", scratchRoot, err)
 	}
-	tmp, err := os.MkdirTemp(scratchRoot, "promote-")
+	tmpRoot, err := os.MkdirTemp(scratchRoot, "promote-")
 	if err != nil {
 		return false, fmt.Errorf("failed to create promotion scratch dir: %w", err)
 	}
-	if err := moveOrCopyDir(src, tmp); err != nil {
-		_ = os.RemoveAll(tmp)
+	defer func() { _ = os.RemoveAll(tmpRoot) }()
+	staged := filepath.Join(tmpRoot, "tree")
+	if err := moveOrCopyDir(src, staged); err != nil {
 		return false, err
 	}
-	if err := os.Rename(tmp, dst); err != nil {
-		_ = os.RemoveAll(tmp)
+	if err := os.Rename(staged, dst); err != nil {
 		if _, statErr := os.Lstat(dst); statErr == nil {
 			return false, nil
 		}

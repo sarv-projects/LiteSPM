@@ -431,9 +431,13 @@ async function fallbackBundleSearch(query: CatalogQuery): Promise<CatalogListRes
   if (!bundlesDoc?.bundles?.length) return null;
 
   const byId = new Map<string, CatalogHit>();
+  const hostIdsById = new Map<string, string[]>();
   for (const b of bundlesDoc.bundles) {
     for (const item of b.items ?? []) {
       if (byId.has(item.id)) continue;
+      if (item.hostIds?.length) {
+        hostIdsById.set(item.id, item.hostIds);
+      }
       byId.set(item.id, {
         id: item.id,
         linkKey: item.linkKey,
@@ -464,6 +468,27 @@ async function fallbackBundleSearch(query: CatalogQuery): Promise<CatalogListRes
   let items = Array.from(byId.values());
   if (query.kind && query.kind !== "all") {
     items = items.filter((i) => i.kind === query.kind);
+  }
+  if (query.installable === "1" || query.installable === "true") {
+    items = items.filter((i) => i.installable);
+  }
+  if (query.publisher) {
+    const pub = query.publisher.trim().toLowerCase();
+    if (pub) {
+      items = items.filter((i) => i.publisher.name.toLowerCase() === pub);
+    }
+  }
+  if (query.host) {
+    const rawHost = query.host.trim();
+    const hostId = resolveHostId(rawHost);
+    const target = (hostId ?? rawHost).toLowerCase();
+    if (target) {
+      items = items.filter((i) => {
+        const ids = hostIdsById.get(i.id);
+        if (!ids || ids.length === 0) return false;
+        return ids.some((id) => id.toLowerCase() === target);
+      });
+    }
   }
   if (query.q) {
     const terms = ftsTokens(query.q);
@@ -561,15 +586,19 @@ async function executeD1Search(db: D1Binding, cKey: string, query: CatalogQuery)
       ? `${whereSql} AND (lower(c."name") LIKE ? ESCAPE '\\' OR lower(c."slug") LIKE ? ESCAPE '\\' OR lower(c."name") LIKE ? ESCAPE '\\' OR lower(c."slug") LIKE ? ESCAPE '\\')`
       : `WHERE (lower(c."name") LIKE ? ESCAPE '\\' OR lower(c."slug") LIKE ? ESCAPE '\\' OR lower(c."name") LIKE ? ESCAPE '\\' OR lower(c."slug") LIKE ? ESCAPE '\\')`;
     const candidates = await db
-      .prepare(`SELECT c."name", c."slug", c."hitJson" FROM "CatalogListing" c ${typoWhere} ORDER BY c."installable" DESC, c."rankScore" DESC LIMIT 120`)
+      .prepare(`SELECT c."dk", c."name", c."slug", c."hitJson" FROM "CatalogListing" c ${typoWhere} ORDER BY c."installable" DESC, c."rankScore" DESC LIMIT 200`)
       .bind(...params, prefixPat, prefixPat, suffixPat, suffixPat)
-      .all<{ name: string; slug: string; hitJson: string }>();
-    const matched = candidates.results
-      .filter((r) => {
-        const words = `${r.name} ${r.slug}`.toLowerCase().match(/[a-z0-9]+/g) ?? [];
-        return words.some((w) => editDistanceAtMost1(singleRawToken, w));
-      })
-      .map((r) => JSON.parse(r.hitJson) as CatalogHit);
+      .all<{ dk: string; name: string; slug: string; hitJson: string }>();
+    const seenDk = new Set<string>();
+    const rawMatched: CatalogHit[] = [];
+    for (const r of candidates.results) {
+      if (seenDk.has(r.dk)) continue;
+      const words = `${r.name} ${r.slug}`.toLowerCase().match(/[a-z0-9]+/g) ?? [];
+      if (!words.some((w) => editDistanceAtMost1(singleRawToken, w))) continue;
+      seenDk.add(r.dk);
+      rawMatched.push(JSON.parse(r.hitJson) as CatalogHit);
+    }
+    const matched = dedupeSearchHits(rawMatched);
     if (matched.length > 0) {
       const typoTotal = matched.length;
       const pageCount = Math.max(1, Math.ceil(typoTotal / pageSize));
@@ -671,9 +700,23 @@ async function executeD1Search(db: D1Binding, cKey: string, query: CatalogQuery)
   const preferredKind = detectKindIntent(query.q, query.kind);
   const readPdfIntent = Boolean(query.q && /\bread\b.*\bpdfs?\b|\bpdfs?\b.*\bread\b/i.test(query.q));
   const order = orderBySql(query.sort, Boolean(activeFts), allowTestSpam, exactSlug, readPdfIntent, preferredKind);
-  const fetchLimit = Math.min(100, pageSize + 24);
+  const fetchLimit = Math.min(100, pageSize + 12);
   const rowsRes = await db
-    .prepare(`SELECT c."hitJson" ${fromSql} ${fullWhere} ${order.sql} LIMIT ? OFFSET ?`)
+    .prepare(
+      `WITH ordered AS MATERIALIZED (
+        SELECT c."id", c."dk" ${fromSql} ${fullWhere} ${order.sql}
+      ),
+      numbered AS (
+        SELECT "id", "dk", ROW_NUMBER() OVER () AS _ord FROM ordered
+      ),
+      deduped AS (
+        SELECT "id", _ord, ROW_NUMBER() OVER (PARTITION BY "dk" ORDER BY _ord ASC) AS _rn FROM numbered
+      ),
+      paged AS (
+        SELECT "id", _ord FROM deduped WHERE _rn = 1 ORDER BY _ord ASC LIMIT ? OFFSET ?
+      )
+      SELECT c."hitJson" FROM paged p JOIN "CatalogListing" c ON c."id" = p."id" ORDER BY p._ord ASC`,
+    )
     .bind(...fullParams, ...order.params, fetchLimit, offset)
     .all<{ hitJson: string }>();
 

@@ -1,7 +1,7 @@
 import type { Listing } from "./types";
 import { tomlLocalEntry, jsonSnippet, validateCommandLine } from "./config-snippet";
 import { norm, stripNamespace } from "./ranking";
-import { HOSTS } from "./hosts";
+import { HOSTS, registryTransport } from "./hosts";
 import { formatVersion } from "../../lib/litespm/format";
 
 export interface HostConfigItem {
@@ -118,8 +118,8 @@ function hostSupportsRemote(
   transport: string | null | undefined,
 ): boolean {
   if (!host.remote) return false;
-  const wanted = (transport ?? "").toLowerCase();
-  const supported = (host.remoteTransports ?? []).map((value) => value.toLowerCase());
+  const wanted = registryTransport(transport);
+  const supported = (host.remoteTransports ?? []).map((value) => registryTransport(value));
   if (supported.length === 0) return true;
   if (!wanted || wanted === "streamable-http" || wanted === "http") {
     return supported.includes("streamable-http") || supported.includes("http");

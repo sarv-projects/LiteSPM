@@ -217,7 +217,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
         "/insights",
       );
     case "docs": {
-      const docSlug = slug.length > 1 ? slug[1]! : "introduction";
+      const docSlug = slug.length > 1 ? slug[1]! : "getting-started";
       const docMeta = DOC_SECTIONS_META[docSlug];
       if (!docMeta) {
         return { title: "Documentation not found · LiteSPM", robots: { index: false } };

@@ -43,7 +43,7 @@ if (projection === "compact") {
   const t = await trending();
   assert.equal(t.status, 200);
   const b = await t.json();
-  assert(b.items.length > 0 && b.source.includes("verified leaderboard"));
+  assert(b.items.length > 0 && b.source.includes("exact-publisher matched leaderboard"));
   assert(t.headers.get("cache-control")?.includes("s-maxage"));
   const request = (url: string, body: object) => new NextRequest(url, {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body)

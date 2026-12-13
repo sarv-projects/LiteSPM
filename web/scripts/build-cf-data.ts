@@ -55,6 +55,13 @@ writeFileSync(path.join(outDir, "insights.json"), JSON.stringify(insights));
 writeFileSync(path.join(outDir, "agents.json"), JSON.stringify({ agents: agentRows, stats: agentSummary }));
 writeFileSync(path.join(outDir, "agent-details.json"), JSON.stringify(agentDetails));
 writeFileSync(path.join(outDir, "facets.json"), JSON.stringify(defaultFacets.facets));
+writeFileSync(path.join(outDir, "meta.json"), JSON.stringify({ release: dataset.release }));
+writeFileSync(
+  path.join(outDir, "hosts.json"),
+  JSON.stringify({
+    hosts: (dataset.hosts?.length ? dataset.hosts : HOSTS).map((h) => ({ id: h.id, name: h.name })),
+  }),
+);
 console.log("Wrote precomputed JSONs to", outDir);
 
 // Generate D1 schema + seed files

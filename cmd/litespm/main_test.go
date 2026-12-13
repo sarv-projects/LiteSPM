@@ -1065,9 +1065,12 @@ func TestHostApplySetup_RealBehavior(t *testing.T) {
 	h := newHarness(t)
 	ctx := context.Background()
 
-	const approvalID = "appr_host_setup_test"
-	if err := h.db.RecordApproval(ctx, approvalID, "capability-grant", "opencode", approvalActorHumanCLI, "cli-tty", "user", nil); err != nil {
-		t.Fatalf("RecordApproval failed: %v", err)
+	recordHostSetupApproval := func(t *testing.T, id, hostID string) string {
+		t.Helper()
+		if err := h.db.RecordApproval(ctx, id, "capability-grant", hostID, approvalActorHumanCLI, "cli-tty", "user", nil); err != nil {
+			t.Fatalf("RecordApproval(%s) failed: %v", id, err)
+		}
+		return id
 	}
 
 	t.Run("missing approvalId is refused fail-closed", func(t *testing.T) {
@@ -1082,6 +1085,7 @@ func TestHostApplySetup_RealBehavior(t *testing.T) {
 	})
 
 	t.Run("unknown host is invalid params", func(t *testing.T) {
+		approvalID := recordHostSetupApproval(t, "appr_host_setup_unknown", "no-such-host")
 		var raw json.RawMessage
 		err := h.client.Call(ctx, "host.apply_setup", map[string]any{
 			"hostId":     "no-such-host",
@@ -1131,6 +1135,7 @@ func TestHostApplySetup_RealBehavior(t *testing.T) {
 			ConfigPath string `json:"configPath"`
 			Success    bool   `json:"success"`
 		}
+		approvalID := recordHostSetupApproval(t, "appr_host_setup_opencode", "opencode")
 		// No binaryPath is sent: the handler writes the RUNNING binary, and a
 		// caller-named path is refused (see the sibling subtest). A path that is
 		// not this executable must never reach an agent host config.
@@ -1172,6 +1177,7 @@ func TestHostApplySetup_RealBehavior(t *testing.T) {
 			t.Fatalf("write decoy: %v", werr)
 		}
 
+		approvalID := recordHostSetupApproval(t, "appr_host_setup_decoy", "opencode")
 		var raw json.RawMessage
 		err := h.client.Call(ctx, "host.apply_setup", map[string]any{
 			"hostId":     "opencode",

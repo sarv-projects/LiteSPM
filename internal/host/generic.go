@@ -270,7 +270,7 @@ func mergeTOMLEntry(orig, table, block string) (string, error) {
 	skipping := false
 	replaced := false
 	for _, l := range lines {
-		if tomlHeaderMatches(l, table) {
+		if tomlHeaderMatchesOrChild(l, table) {
 			skipping = true
 			if !replaced {
 				out = append(out, strings.TrimRight(block, "\n"))

@@ -148,15 +148,18 @@ func resolveSymlinkChain(targetPath string) (string, error) {
 		return resolved, nil
 	}
 	cur := targetPath
+	resolvedHop := false
 	for depth := 0; depth < 40; depth++ {
 		fi, err := os.Lstat(cur)
 		if err != nil {
 			if os.IsNotExist(err) {
+				resolvedHop = true
 				break
 			}
 			return "", err
 		}
 		if fi.Mode()&os.ModeSymlink == 0 {
+			resolvedHop = true
 			break
 		}
 		link, err := os.Readlink(cur)
@@ -170,6 +173,9 @@ func resolveSymlinkChain(targetPath string) (string, error) {
 		if resolved, err := filepath.EvalSymlinks(cur); err == nil {
 			return resolved, nil
 		}
+	}
+	if !resolvedHop {
+		return "", fmt.Errorf("too many levels of symbolic links (max 40) resolving %s", targetPath)
 	}
 	parent := filepath.Dir(cur)
 	if resolvedParent, err := filepath.EvalSymlinks(parent); err == nil {

@@ -77,13 +77,39 @@ func getOrGenerateWindowsMasterKey(vaultPath string) ([]byte, error) {
 	encryptedBytes := make([]byte, outBlob.Size)
 	copy(encryptedBytes, unsafe.Slice(outBlob.Data, outBlob.Size))
 
-	if err := os.MkdirAll(filepath.Dir(keyFile), 0700); err != nil {
+	keyDir := filepath.Dir(keyFile)
+	if err := os.MkdirAll(keyDir, 0700); err != nil {
 		return nil, fmt.Errorf("failed to create directory for master key: %w", err)
 	}
 
-	if err := os.WriteFile(keyFile, encryptedBytes, 0600); err != nil {
-		return nil, fmt.Errorf("failed to save encrypted master key: %w", err)
+	tmpFile, err := os.CreateTemp(keyDir, "master.key.*.tmp")
+	if err != nil {
+		return nil, fmt.Errorf("failed to create temporary master key file: %w", err)
 	}
+	tmpPath := tmpFile.Name()
+	cleanupTmp := true
+	defer func() {
+		if cleanupTmp {
+			_ = os.Remove(tmpPath)
+		}
+	}()
+
+	_ = tmpFile.Chmod(0600)
+	if _, err := tmpFile.Write(encryptedBytes); err != nil {
+		_ = tmpFile.Close()
+		return nil, fmt.Errorf("failed to write temporary master key: %w", err)
+	}
+	if err := tmpFile.Sync(); err != nil {
+		_ = tmpFile.Close()
+		return nil, fmt.Errorf("failed to sync temporary master key: %w", err)
+	}
+	if err := tmpFile.Close(); err != nil {
+		return nil, fmt.Errorf("failed to close temporary master key: %w", err)
+	}
+	if err := os.Rename(tmpPath, keyFile); err != nil {
+		return nil, fmt.Errorf("failed to rename master key into place: %w", err)
+	}
+	cleanupTmp = false
 
 	return key, nil
 }
