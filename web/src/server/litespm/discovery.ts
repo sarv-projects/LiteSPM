@@ -1,7 +1,7 @@
 /**
  * Identity + dedupe helpers ported from the LiteSPM repository's
- * `web/lib/discovery.mjs`, so this UI derives the same 69,311 unique rows the
- * live site serves from the same 69,376 raw rows.
+ * `web/lib/discovery.mjs`, so this UI derives the same 68,933 unique rows the
+ * live site serves from the same 68,998 raw rows.
  */
 
 import type { Listing, ListingArtifact } from "./types";

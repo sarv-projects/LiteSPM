@@ -201,11 +201,11 @@ func planRestore(ctx context.Context, db *state.DB, installID string) (*restoreP
 // planSkillRestore: a skill directory is its own digest, so guard 1 is a
 // whole-tree comparison — while the digest equals what LiteSPM wrote,
 // removing the directory restores the pre-install state exactly.
-func planSkillRestore(_ context.Context, rows []deployment.Mutation, plan *restorePlan) error {
+func planSkillRestore(ctx context.Context, rows []deployment.Mutation, plan *restorePlan) error {
 	m := rows[0]
 	// A skill directory is read from disk by path, so no host config and no
 	// project root are involved in this guard.
-	current := currentOwnedImage(context.Background(), m, "")
+	current := currentOwnedImage(ctx, m, "")
 	switch {
 	case current == "":
 		plan.Notes = append(plan.Notes, fmt.Sprintf("%s: already absent", m.FilePath))

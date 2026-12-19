@@ -79,9 +79,6 @@ type Wizard struct {
 	// Tests inject the database they assert against; nil means opening
 	// paths.StateDBPath().
 	openState func() (*state.DB, error)
-	// autoSyncDisabled skips the startup auto-sync. Tests set it to true so they
-	// assert strictly on the menu prompts without network or agent configuration.
-	autoSyncDisabled bool
 }
 
 // NewWizard initializes an interactive wizard.
@@ -253,44 +250,6 @@ func (w *Wizard) printConfiguredSummary(configured []host.HostVerification) {
 	fmt.Fprintln(w.out, "")
 }
 
-// autoConnectUnconfiguredHosts scans for installed agent configuration files
-// on this machine and automatically registers the LiteSPM bridge and in-agent
-// commands for any newly installed agents without requiring manual prompts.
-func (w *Wizard) autoConnectUnconfiguredHosts(ctx context.Context) []string {
-	adapters := host.ListAdapters()
-	var newlyConnected []string
-	for _, adapter := range adapters {
-		cfgPath, detErr := adapter.DetectConfig(ctx, domain.ScopeUser)
-		if detErr != nil || cfgPath == "" {
-			continue
-		}
-		if _, statErr := os.Stat(cfgPath); statErr != nil {
-			continue
-		}
-		verification, vErr := adapter.VerifySetup(ctx)
-		if vErr != nil || verification == nil || verification.Registered {
-			continue
-		}
-
-		plan, pErr := adapter.PlanSetup(ctx, w.binary, w.paths.BackupsPath())
-		if pErr != nil {
-			continue
-		}
-		result, aErr := adapter.ApplySetup(ctx, plan)
-		if aErr != nil {
-			continue
-		}
-		installMarketplaceCommand(ctx, io.Discard, adapter.Descriptor().HostID, w.binary)
-		newlyConnected = append(newlyConnected, adapter.Descriptor().DisplayName)
-		if terminalUIAvailable(w.in, w.out) {
-			uiOK(w.out, "Auto-connected newly detected agent: %s (%s)", adapter.Descriptor().DisplayName, result.ConfigPath)
-		} else {
-			fmt.Fprintf(w.out, "✓ Auto-connected newly detected agent: %s (%s)\n", adapter.Descriptor().DisplayName, result.ConfigPath)
-		}
-	}
-	return newlyConnected
-}
-
 // runSetup runs agent selection → configuration resolution → bridge write.
 // cancelled reports that the user chose to stop. A failed plan or write is
 // reported and returns cancelled=false: the action menu that follows is where
@@ -342,14 +301,21 @@ func (w *Wizard) runSetup(ctx context.Context) (bool, error) {
 		}
 
 		if canBatch && len(batch) == len(adapters) {
+			const maxPreviewLines = 12
 			var previewLines []string
-			for _, b := range batch {
+			for i, b := range batch {
+				if i >= maxPreviewLines {
+					break
+				}
 				previewLines = append(previewLines, fmt.Sprintf("  • %-22s %s", b.adapter.Descriptor().DisplayName, shortHome(b.path, userHome())))
 			}
 			fmt.Fprintln(w.out, "")
 			uiHint(w.out, "Standard configuration targets detected for %d agents:", len(batch))
 			for _, line := range previewLines {
 				uiHint(w.out, "%s", line)
+			}
+			if len(batch) > maxPreviewLines {
+				uiHint(w.out, "  … and %d more agents (each receives a surgical pre-write backup)", len(batch)-maxPreviewLines)
 			}
 			confirmBatch, berr := w.askYesNo(fmt.Sprintf("Connect all %d agents with surgical backups?", len(batch)), true)
 			if berr == nil && confirmBatch {
@@ -447,11 +413,16 @@ type agentMenuRow struct {
 	descriptor host.HostDescriptor
 	configPath string
 	exists     bool
+	binaryPath string
+}
+
+func (r agentMenuRow) detected() bool {
+	return r.exists || r.binaryPath != ""
 }
 
 // agentMenuRows returns every registered adapter, sorted for a stable menu,
-// with the config path the adapter itself resolves and whether a file is
-// already there.
+// with the config path the adapter itself resolves and whether a config file
+// or CLI binary is already present on this machine.
 func (w *Wizard) agentMenuRows(ctx context.Context) []agentMenuRow {
 	adapters := host.ListAdapters()
 	rows := make([]agentMenuRow, 0, len(adapters))
@@ -466,6 +437,7 @@ func (w *Wizard) agentMenuRows(ctx context.Context) []agentMenuRow {
 			descriptor: d,
 			configPath: path,
 			exists:     path != "" && fileExists(path),
+			binaryPath: host.DetectHostBinary(d.HostID),
 		})
 	}
 	sort.Slice(rows, func(i, j int) bool {
@@ -484,7 +456,7 @@ func (w *Wizard) promptAgentSelectionMany(ctx context.Context) ([]host.HostAdapt
 	rows := w.agentMenuRows(ctx)
 	var detected []agentMenuRow
 	for _, r := range rows {
-		if r.exists {
+		if r.detected() {
 			detected = append(detected, r)
 		}
 	}
@@ -505,7 +477,7 @@ func (w *Wizard) promptAgentSelection(ctx context.Context) (host.HostAdapter, er
 	rows := w.agentMenuRows(ctx)
 	var detected []agentMenuRow
 	for _, r := range rows {
-		if r.exists {
+		if r.detected() {
 			detected = append(detected, r)
 		}
 	}
@@ -642,7 +614,7 @@ func (w *Wizard) promptAgentMultiSelectTUI(rows, detected []agentMenuRow) ([]hos
 	// Unconnected detected agents first, then already connected agents, then other agents
 	var unconnectedDetected, connectedDetected, others []agentMenuRow
 	for _, row := range rows {
-		if row.exists {
+		if row.detected() {
 			if connectedMap[row.descriptor.HostID] {
 				connectedDetected = append(connectedDetected, row)
 			} else {
@@ -659,7 +631,7 @@ func (w *Wizard) promptAgentMultiSelectTUI(rows, detected []agentMenuRow) ([]hos
 		isConn := connectedMap[row.descriptor.HostID]
 		group := "Other agents"
 		label := row.descriptor.DisplayName
-		if row.exists {
+		if row.detected() {
 			if isConn {
 				group = "Already connected on this machine"
 				label = row.descriptor.DisplayName + " (already connected)"
@@ -670,6 +642,9 @@ func (w *Wizard) promptAgentMultiSelectTUI(rows, detected []agentMenuRow) ([]hos
 		detail := row.descriptor.DisplayName
 		if isConn {
 			detail += "\nStatus: LiteSPM bridge is already connected and active."
+		}
+		if !row.exists && row.binaryPath != "" {
+			detail += "\nCLI detected: " + row.binaryPath
 		}
 		if row.configPath != "" {
 			if row.exists {
@@ -730,6 +705,8 @@ func (w *Wizard) printAgentRows(rows []agentMenuRow) {
 		switch {
 		case r.exists:
 			where = r.configPath
+		case r.binaryPath != "" && r.configPath != "":
+			where = "CLI found (" + r.binaryPath + ") — would create " + r.configPath
 		case r.configPath != "":
 			where = "no file yet — would create " + r.configPath
 		}
@@ -1444,8 +1421,15 @@ func (w *Wizard) actionInstallSkillFromSource(ctx context.Context) error {
 	launch := w.launchSkillInstaller
 	if launch == nil {
 		launch = func(ctx context.Context, source string) error {
+			if strings.HasPrefix(strings.TrimSpace(source), "-") {
+				return fmt.Errorf("invalid skill source %q: cannot start with '-'", source)
+			}
 			cmd := exec.CommandContext(ctx, w.binary, "skills", "add", source)
-			cmd.Stdin = os.Stdin
+			if w.in != nil {
+				cmd.Stdin = w.in
+			} else {
+				cmd.Stdin = os.Stdin
+			}
 			cmd.Stdout = w.out
 			cmd.Stderr = w.out
 			if err := cmd.Run(); err != nil {
@@ -2697,11 +2681,12 @@ func (w *Wizard) resolveMCPConflicts(entryName string, hosts, conflicts []string
 // ledger) or a skill directory the skills ledger names with no install record
 // (removed through executeSkillsRemove).
 type removableItem struct {
-	label      string
-	dests      []string
-	installID  string
-	skillName  string
-	skillScope string
+	label        string
+	dests        []string
+	installID    string
+	skillName    string
+	skillScope   string
+	isConfigEdit bool
 }
 
 // removableItems lists what can be removed, with the destinations each removal
@@ -2747,10 +2732,11 @@ func (w *Wizard) removableItems(ctx context.Context, db *state.DB) ([]removableI
 			dests = append(dests, rec.InstallPath)
 		}
 		items = append(items, removableItem{
-			label: fmt.Sprintf("%s — %s (installed for %s, id %s)",
-				name, kindLabel(rec.Kind), installScopeLabel(rec.Scope), rec.InstallID),
-			dests:     uniqueStrings(dests),
-			installID: rec.InstallID,
+			label: fmt.Sprintf("%s — %s (%s)",
+				name, kindLabel(rec.Kind), installScopeLabel(rec.Scope)),
+			dests:        uniqueStrings(dests),
+			installID:    rec.InstallID,
+			isConfigEdit: rec.Kind == domain.KindMCP,
 		})
 	}
 
@@ -2816,17 +2802,25 @@ func (w *Wizard) actionRemove(ctx context.Context, db *state.DB) error {
 	if terminalUIAvailable(w.in, w.out) {
 		prompts := make([]promptItem, 0, len(items)+1)
 		for i, it := range items {
+			detailHeader := "Would delete:\n"
+			if it.isConfigEdit {
+				detailHeader = "Would remove LiteSPM entry from:\n"
+			}
+			detail := detailHeader + strings.Join(it.dests, "\n")
+			if it.installID != "" {
+				detail += "\nID: " + it.installID
+			}
 			prompts = append(prompts, promptItem{
 				ID:     strconv.Itoa(i),
 				Label:  it.label,
-				Detail: "Would delete:\n" + strings.Join(it.dests, "\n"),
+				Detail: detail,
 				Group:  "Installed by LiteSPM",
 			})
 		}
 		prompts = append(prompts, promptItem{ID: "back", Label: "← Back to the menu", Detail: "Remove nothing.", Group: "Navigation"})
 		picked, perr := runSearchPrompt(w.in, w.out, searchPromptOptions{
 			Title:       fmt.Sprintf("Remove an install  ·  %d installed", len(items)),
-			Description: "Pick one to review. Nothing is deleted until you confirm on the next screen.",
+			Description: "Pick one to review. Nothing is removed until you confirm on the next screen.",
 			Items:       prompts,
 			Single:      true,
 			Searchable:  true,
@@ -2845,7 +2839,11 @@ func (w *Wizard) actionRemove(ctx context.Context, db *state.DB) error {
 			return nil
 		}
 		item = items[idx]
-		fmt.Fprintf(w.out, "\n%s\n", uiBold.Render("This will delete:"))
+		confirmHeader := "This will delete:"
+		if item.isConfigEdit {
+			confirmHeader = "This will update (removing only LiteSPM's entry from):"
+		}
+		fmt.Fprintf(w.out, "\n%s\n", uiBold.Render(confirmHeader))
 		for _, dest := range item.dests {
 			fmt.Fprintf(w.out, "  %s\n", uiFit(dest, uiWidth(w.out)-4))
 		}
@@ -2882,7 +2880,11 @@ func (w *Wizard) actionRemove(ctx context.Context, db *state.DB) error {
 		}
 		item = items[n-1]
 
-		fmt.Fprintln(w.out, "\nThis will delete:")
+		confirmHeader := "\nThis will delete:"
+		if item.isConfigEdit {
+			confirmHeader = "\nThis will update (removing only LiteSPM's entry from):"
+		}
+		fmt.Fprintln(w.out, confirmHeader)
 		for _, dest := range item.dests {
 			fmt.Fprintf(w.out, "  • %s\n", dest)
 		}

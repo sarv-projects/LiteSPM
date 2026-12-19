@@ -1,12 +1,12 @@
 # Architecture Index & Governance
 
-> **Snapshot basis:** reconciled against commit `386aebd` (2026-10-21). Re-probed 2026-11-10: the live
-> origin still serves `rel-2026-10-21-01` (sequence 151); the repository pointer is at
-> `rel-2026-11-05-03` (sequence 154), cut but not deployed to that origin. Host count today: 52
-> adapters (47 remote-capable), 81 skill targets, 13 bridge tools. Figures a document carries
-> are dated by the document that states them; the live-origin figures above are the probe of
-> 2026-10-21. A document that disagrees with [STATUS.md](../STATUS.md) is the document that is
-> wrong.
+> **Snapshot basis:** reconciled against commit `dc02df0f` (2026-12-14). The committed pointer is
+> `rel-2026-12-14-01` (sequence 156, 68,998 items: 48,040 mcp / 20,320 skill / 638 plugin). The
+> canonical origin `https://litespm-web.sarveshbh-2022.workers.dev` serves `rel-2026-12-10-01`
+> (sequence 155, 68,998 items); the legacy Worker still serves `rel-2026-10-21-01` (sequence 151,
+> 69,376 items). Host count today: 52 adapters (47 remote-capable), 81 skill targets, 13 bridge
+> tools. Figures a document carries are dated by the document that states them. A document that
+> disagrees with [STATUS.md](../STATUS.md) is the document that is wrong.
 
 ## 1. Document Status & Precedence
 
@@ -21,8 +21,8 @@ This architecture defines the complete specification for **LiteSPM**, comprising
     tree or a normative document above it.)
 *   **Figure freshness — read catalog numbers in ARCH as dated, not current.** These documents are
     design records, so the figures they carry (`5,814 items`; `4,079 mcp / 1,103 skill / 632 plugin`;
-    pointer `rel-2026-10-05-01`) describe the state at the time each was written. As of **2026-10-21**
-    the released catalog is **`rel-2026-10-21-01`, sequence 151, 69,376 items** — **48,418 mcp /
+    pointer `rel-2026-10-05-01`) describe the state at the time each was written. As of **2026-12-14**
+    the committed catalog is **`rel-2026-12-14-01`, sequence 156, 68,998 items** — **48,040 mcp /
     20,320 skill / 638 plugin** — split across six shard files, and `v0.4.0` (2026-10-11) and
     `v0.4.1` (2026-10-15) each publish a keyless Sigstore bundle for every asset, where every earlier
     tag publishes none. The origin holds the *current* release, so a probe of an older release now
@@ -113,7 +113,7 @@ sit at the repository root. Status columns state the highest honest evidence sta
 *   **Artifact:** The physical software bundle (tarball, zip, git tree, or container image) retrieved from an upstream publisher.
 *   **Content-Addressed Storage (CAS):** Local immutable storage indexed strictly by SHA-256 content digest, preventing in-place corruption and enabling safe rollbacks.
 *   **SourceSnapshot:** A point-in-time capture of an upstream registry or marketplace, recording sync status (`healthy`, `partial`, `failed`, `stale`), upstream commit/revision, item count, and content digest.
-*   **CatalogRelease:** An immutable, sequence-numbered public catalog deployment (`/v1/releases/<release-id>/...`) verified by a top-level `manifest.json`. **Published and served live** — the origin answers `200` for `/v1/current.json` and for every shard of `/v1/releases/<id>/`, and `litespm catalog sync` was verified against it from a clean data root (probe 2026-10-21, release `rel-2026-10-21-01`, sequence 151); see [STATUS.md](../STATUS.md) §2. `index.json` / `shards/` / `items/` remain un-emitted by design ([31](31-COMPETITIVE-LANDSCAPE-AND-ROADMAP.md) §4.2 records the defect this closes).
+*   **CatalogRelease:** An immutable, sequence-numbered public catalog deployment (`/v1/releases/<release-id>/...`) verified by a top-level `manifest.json`. **Published and served live** — the origin answers `200` for `/v1/current.json` and for every shard of `/v1/releases/<id>/`, and `litespm catalog sync` was verified against it from a clean data root (probe 2026-12-14, canonical origin serving `rel-2026-12-10-01`, sequence 155); the repository has since cut `rel-2026-12-14-01` (sequence 156); see [STATUS.md](../STATUS.md) §2. `index.json` / `shards/` / `items/` remain un-emitted by design ([31](31-COMPETITIVE-LANDSCAPE-AND-ROADMAP.md) §4.2 records the defect this closes).
 *   **Evidence State:** Where `DESIGNED`, `IMPLEMENTED`, `WIRED`, `TESTED`, `VERIFIED`, or `SHIPPED` appears as a status, it means exactly what [31](31-COMPETITIVE-LANDSCAPE-AND-ROADMAP.md#2-evidence-vocabulary-binding-repo-wide) §2 defines. Those states are never collapsed.
 *   **InstallPlan (v2):** A cryptographically bound, immutable description of an install, update, or removal operation. It contains exact versions, artifact digests, local filesystem effects, declared permissions, and preconditions, hashed into a canonical SHA-256 `planHash`.
 *   **Approval:** An authorization record binding a specific user confirmation (or explicit policy grant) to an immutable `subjectHash` (e.g., `planHash` or `schemaFingerprint`), with replay prevention for one-time approvals.

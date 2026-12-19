@@ -115,9 +115,10 @@ func installSkillFromListing(
 		observedRef = gitHeadCommit(workRoot)
 	}
 
-	scanRoot := workRoot
-	if src.Subpath != "" {
-		scanRoot = filepath.Join(workRoot, filepath.FromSlash(src.Subpath))
+	scanRoot, err := resolveSkillScanRoot(workRoot, src.Subpath)
+	if err != nil {
+		return nil, domain.ErrArtifactUnavailable(listing.ID,
+			fmt.Sprintf("invalid skill subpath %q: %v", src.Subpath, err))
 	}
 	found, err := discoverSkillsIncludingRoot(scanRoot)
 	if err != nil {

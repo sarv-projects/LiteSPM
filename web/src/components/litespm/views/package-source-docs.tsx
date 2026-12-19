@@ -311,7 +311,7 @@ export function SourceDocSection({
   fallbackSourceUrl?: string | null;
 }) {
   const title = kind === "skill" ? "SKILL.md" : "README";
-  const [expanded, setExpanded] = React.useState(false);
+  const [expanded, setExpanded] = React.useState(true);
   const [overflowing, setOverflowing] = React.useState(false);
   const bodyRef = React.useRef<HTMLDivElement>(null);
 

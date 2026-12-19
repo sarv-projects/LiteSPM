@@ -8,15 +8,17 @@ the code, it is marked `DESIGNED` rather than described as running.
 
 The LiteSPM Daemon is a single-instance background worker per operating system
 user account (`litespm daemon serve`). It manages state mutations, provider
-processes, and security policy evaluation. **It is started by an operator, not by
-a client**: no code path spawns it (§1.2).
+processes, and security policy evaluation. **It is started by an operator, or by
+the bridge on a cold machine**; the bridge is the only production code path that
+spawns the daemon (§1.2).
 
 ```text
 ┌────────────────────────────────────────────────────────────────────────────┐
 │                        Daemon Lifecycle States                             │
 │                                                                            │
 │   [Not Running]                                                            │
-│         │  operator: `litespm daemon serve`   (no auto-boot — §1.2)        │
+│         │  operator: `litespm daemon serve`                                │
+│         │  or bridge cold-start (§1.2)                                     │
 │         ▼                                                                  │
 │   [Initializing] ──> Open secret store -> Acquire DATA_ROOT/daemon.lock    │
 │                      -> Open SQLite (run migrations) -> Startup recovery   │
@@ -25,7 +27,7 @@ a client**: no code path spawns it (§1.2).
 │         ▼                                                                  │
 │   [Listening]    ──> Serve Named Pipe / Domain Socket JSON-RPC             │
 │         │                                                                  │
-│         ▼ (SIGINT / SIGTERM — cmd/litespm/main.go:1211-1232)               │
+│         ▼ (SIGINT / SIGTERM — cmd/litespm/main.go:3558-3578)               │
 │   [Shutting Down]──> server.Stop -> close listener -> StopAll providers    │
 │                      -> close DB -> release daemon.lock                    │
 │         │                                                                  │
@@ -34,16 +36,16 @@ a client**: no code path spawns it (§1.2).
 └────────────────────────────────────────────────────────────────────────────┘
 ```
 
-Ordering facts, `cmd/litespm/main.go:1121-1233`:
+Ordering facts, `cmd/litespm/main.go:3478-3592`:
 
 *   **Secrets first.** `secrets.OpenSecretStore()` runs before anything else; if
     the vault is unavailable the daemon halts rather than storing credentials
-    unprotected (`LPSM-AUTH-VAULT-UNAVAILABLE`, `main.go:1135-1140`).
+    unprotected (`LPSM-AUTH-VAULT-UNAVAILABLE`, `main.go:3478-3484`).
 *   **Recovery before serving.** `runStartupRecovery` executes *after* the DB
-    opens and *before* the IPC listener is bound (`main.go:1162-1176`); a journal
+    opens and *before* the IPC listener is bound (`main.go:3510-3520`); a journal
     failure halts startup instead of serving unreconciled state.
 *   **Providers start before the listener accepts.** `provider.StartConfigured`
-    runs at `main.go:1184-1194`; `supervisor.StopAll` is deferred.
+    runs at `main.go:3532-3538`; `supervisor.StopAll` is deferred.
 *   **Shutdown order** is the defer chain LIFO: listener → `StopAll` → DB → lock.
 
 ### 1.1 Exclusive Instance Locking
@@ -51,46 +53,57 @@ Ordering facts, `cmd/litespm/main.go:1121-1233`:
 To prevent split-brain scenarios where two daemon processes run concurrently:
 
 *   **Location:** `DATA_ROOT/daemon.lock` — `DaemonLockPath()` returns
-    `filepath.Join(p.DataRoot, "daemon.lock")` (`internal/config/paths.go:207-209`).
+    `filepath.Join(p.DataRoot, "daemon.lock")` (`internal/config/paths.go:231-234`).
     The lock is **not** under `RuntimeRoot`, and there is **no `daemon.pid`
-    file**: the PID is the *contents* of `daemon.lock`.
-*   **Mechanism (all platforms):** an atomic `O_CREATE|O_EXCL` file creation
-    holding the daemon's PID (`cmd/litespm/main.go:1919-1937`, mode `0600`), not
-    `flock`/`LockFileEx`. A pre-existing lock is read; if its PID looks alive the
-    daemon refuses to start with `active daemon process running with PID %d`
-    (`main.go:1142-1147`), otherwise the stale file is removed and re-created.
-*   **Stale-lock caveat:** liveness is `processAlive`, which signals `0` on Unix
-    but returns `true` unconditionally on Windows whenever `os.FindProcess`
-    succeeds (`main.go:1946-1957`). A leftover `daemon.lock` after a Windows
-    crash therefore blocks startup until the file is deleted by hand.
+    file**: the PID is part of the *contents* of `daemon.lock`.
+*   **Mechanism (all platforms):** `acquireLock` (`cmd/litespm/main.go:5388-5400`)
+    delegates to `fslock.TryAcquire` (`internal/fslock/lock.go`). The complete lock
+    file is published atomically by hard link (with an `O_EXCL` fallback on
+    filesystems without hard links) and carries a random ownership token. A live
+    holder is refused with `active daemon process running with PID %d`; a lock
+    whose recorded PID is dead is reclaimed under a short-lived guard, with
+    staleness re-checked inside the guard so two reclaimers cannot both win.
+    `releaseLock` (`main.go:5402-5404`) removes the file only while this holder's
+    token still matches, so a reclaimed lock is never deleted by its old owner.
+*   **Liveness:** `fslock.ProcessAlive` signals `0` on Unix
+    (`internal/fslock/alive_unix.go:13-27`) and, on Windows, opens the process and
+    reads its exit code — `STILL_ACTIVE` (259) means running, and access-denied
+    means the process exists (`internal/fslock/alive_windows.go:20-37`). A
+    leftover `daemon.lock` after a Windows crash is therefore reclaimed instead of
+    blocking startup until the file is deleted by hand.
 *   **A second invocation does not attach.** `daemon serve` exits on lock
-    contention; it does not connect to the running daemon. The only production
-    IPC client is the bridge shim, which dials the endpoint itself
-    (`cmd/litespm/main.go:344`).
+    contention; it does not connect to the running daemon. The bridge shim is the
+    production IPC client and dials the endpoint itself (`cmd/litespm/main.go:1027`).
 
-### 1.2 Autostart Behavior — `DESIGNED`, not implemented
+### 1.2 Autostart Behavior — `WIRED` for cold start, no boot-time daemon
 
-The previously documented flow (shim spawns `litespm daemon serve --background`
-and polls with exponential backoff) **does not exist**. What actually happens:
+`litespm bridge stdio --host <id>` dials the daemon once
+(`cmd/litespm/main.go:1027`). If that dial fails (`ENOENT` / `ECONNREFUSED` / no
+listener), it starts a background goroutine that calls `connectOrStartDaemon`
+(`main.go:1029-1047`, `cmd/litespm/daemon_autostart.go:34-64`): that function
+re-dials, spawns `litespm daemon serve` detached (its own session on Unix, a
+hidden console with `CREATE_NO_WINDOW` on Windows — `daemon_spawn_unix.go:18-25`,
+`daemon_spawn_windows.go:22-29`), then polls the endpoint every 100 ms for up to
+15 seconds. The MCP handshake is answered immediately while that happens, and a
+tool call waits up to 90 seconds for the pending client
+(`internal/bridge/shim.go:99-128`), because a cold daemon loads the whole catalog
+before it listens and agents time the handshake out.
 
-1.  `litespm bridge stdio --host <id>` resolves platform paths and performs
-    **one** `ipc.Dial(paths.IPCEndpoint())` (`cmd/litespm/main.go:328-358`).
-2.  If the dial fails (`ENOENT` / `ECONNREFUSED` / no listener), the shim prints
-    `daemon dial failed: …; running standalone with no capabilities (start the
-    daemon with 'litespm daemon serve')` and starts anyway with a `nil` client
-    (`main.go:346`).
-3.  In standalone mode every tool fails closed with
-    `LPSM-IPC-DAEMON-UNREACHABLE` — no inventory, status, or result is fabricated
-    (`internal/bridge/shim.go:707-716`); `ping` honestly reports
-    `{"connected": false}` (`shim.go:258-267`).
+Autostart is disabled for test binaries and by `LITESPM_NO_DAEMON_AUTOSTART=1`
+(`daemon_autostart.go:68-83`). If the spawn or the wait fails, the bridge prints
+`daemon dial failed: …; running standalone with no capabilities` plus a bounded
+daemon-log tail and serves with a nil client (`main.go:1032-1038`); every tool
+then fails closed with `LPSM-IPC-DAEMON-UNREACHABLE` — no inventory, status, or
+result is fabricated (`internal/bridge/shim.go:707-716`), and `ping` reports
+`{"connected": false}` (`shim.go:258-267`).
 
-There is no spawn, no connect retry, and no backoff for the daemon endpoint
-anywhere in the tree (the only `exec.Command` uses in the CLI are `git` in
-`cmd/litespm/skills_update.go`). An
-idle-timeout exit is equally absent: `config.DefaultConfig` defines
-`IdleTimeout: 30 * time.Minute` (`internal/config/config.go:66`) but **no code
-reads it**, so the daemon runs until a signal arrives. Both behaviours remain
-`DESIGNED`; `STATUS.md` does not claim them.
+There is **no boot-time autostart**: nothing starts the daemon at login. An
+idle-timeout *exit* is also absent: `config.DefaultConfig` defines
+`IdleTimeout: 30 * time.Minute` (`internal/config/config.go:67`) but no code
+reads that field, so the daemon runs until a signal arrives. The IPC server does
+enforce its own fixed 30-minute per-connection read deadline
+(`internal/ipc/server.go:52,239`), which reclaims idle connections, not the
+daemon process.
 
 ---
 
@@ -168,19 +181,19 @@ reads it**, so the daemon runs until a signal arrives. Both behaviours remain
 
 ## 3. IPC Protocol Contract (JSON-RPC 2.0)
 
-All communications between clients (the bridge shim, and any future CLI/doctor
-client) and the daemon use JSON-RPC 2.0 over line-delimited streaming messages:
+All communications between clients (the bridge shim — the production client — and
+the CLI) and the daemon use JSON-RPC 2.0 over line-delimited streaming messages:
 newline-terminated frames, `MaxMessageSize = 16 MiB`
-(`internal/ipc/protocol.go:25-26, 110-166`), sequential integer request IDs minted by
-the caller (`internal/ipc/client.go:110-114`), and ID-less notifications.
+(`internal/ipc/protocol.go:25-26`), sequential integer request IDs minted by
+the caller (`internal/ipc/client.go:274`), and ID-less notifications.
 
-The daemon registers `daemon.handshake` plus 19 application methods
-(`cmd/litespm/main.go:1956-2744`, inside `registerCoreHandlers`): `tools.list`, `catalog.search`,
+The daemon registers `daemon.handshake` plus 20 application methods
+(`cmd/litespm/main.go:3609` `registerCoreHandlers`; registrations at `:3675-4673`): `tools.list`, `catalog.search`,
 `catalog.get_item`, `resolver.prepare_plan`, `install.execute`, `install.remove`,
 `skills.list`, `skills.load_body`, `skills.read_resource`,
 `capabilities.search`, `capabilities.describe`, `provider.probe`,
-`provider.invoke`, `invocation.get`, `invocation.cancel`, `host.detect_config`,
-`host.apply_setup`, `doctor.run_checks`, `system.status`. Method-by-method
+`provider.invoke`, `invocation.get`, `invocation.cancel`, `adopt.execute`,
+`host.detect_config`, `host.apply_setup`, `doctor.run_checks`, `system.status`. Method-by-method
 contract lives in [ARCH/06 §3.2](06-API-CONTRACTS.md).
 
 ### 3.1 Handshake Procedure (`daemon.handshake`)
@@ -238,18 +251,22 @@ Exact field inventory — nothing else exists:
 *   **No** `sessionId`, `serverVersion`, `supportedFeatures`,
     `minimumClientVersion`, `protocolVersion`-in-params, or `clientType` fields
     exist.
-*   **The handshake is neither mandatory nor enforced.** The server handler
-    accepts any well-formed params (including empty) and returns the result
-    without version gating (`internal/ipc/server.go:48-64`); no other method
-    checks that a handshake happened. Version rejection
-    (`LPSM-IPC-VERSION-INCOMPATIBLE`) is `DESIGNED` — no such error code exists in
-    `internal/domain/errors.go`, whose only `LPSM-IPC-*` code is
+*   **The handshake is mandatory and enforced, but lazy.** The production
+    client performs it once via `ensureHandshake` (`internal/ipc/client.go:229-243`)
+    before the first real call on a connection (`Call`, `:246-268`), sending
+    `clientVersion: buildinfo.Version` (`:210-224`). The server refuses every
+    other method until it succeeds (`internal/ipc/server.go:276-306`,
+    `CodeUnauthorized`: "daemon.handshake is required before any other
+    method") and rejects empty params / a missing `clientKind`
+    (`server.go:74-86`). There is still no version gating:
+    `LPSM-IPC-VERSION-INCOMPATIBLE` is `DESIGNED` — no such error code exists in
+    `internal/domain/errors.go`, whose `LPSM-IPC-*` code is
     `LPSM-IPC-DAEMON-UNREACHABLE`.
-*   **No production client calls it.** `ipc.Client.Handshake`
-    (`internal/ipc/client.go:94-109`, sends `clientVersion: "0.1.0"`) has a single
-    caller, `internal/ipc/ipc_test.go:78`; `runBridge` dials and serves without
-    handshaking. Treat the procedure as the contract to wire, not as a step that
-    occurs today.
+*   **The bridge is the production client.** Every bridge tool call goes through
+    `ipc.Client.Call` (`internal/bridge/shim.go`), so the handshake happens on
+    the first tool call after connect; `runBridge` not handshaking explicitly at
+    dial time is not "no handshake" — `Call` ensures it. Tests also call
+    `Handshake` directly (`internal/ipc/ipc_test.go:80`).
 *   **Agrees with ARCH/06.** [ARCH/06 §3.1](06-API-CONTRACTS.md) shows the same
     example and the same field inventory; both match `protocol.go`, and the
     earlier "ARCH/06 §3.1 is stale" flag has been withdrawn.
@@ -270,16 +287,17 @@ Clients can cancel in-flight work by sending a standard notification:
 
 *   **Implemented both ways.** The client emits it automatically when a caller's
     `context` is cancelled before the response arrives
-    (`internal/ipc/client.go:143-151`, `CancelParams` at `protocol.go:71-73`); the
-    server intercepts the notification **before** handler dispatch, looks up the
-    per-connection `cancelFuncs` map keyed by the raw request id, and cancels that
-    request's context (`internal/ipc/server.go:155-166, 191-207`).
+    (`internal/ipc/client.go:313`, `CancelParams` at `protocol.go:78-80`); the
+    server intercepts the notification **before** handler dispatch (`internal/ipc/server.go:260-273`),
+    looks up the per-connection `cancelFuncs` map keyed by the raw request id, and
+    cancels that request's context.
 *   Each request runs under `context.WithCancel(s.ctx)` derived from the server
     lifecycle context, so `server.Stop()` also cancels every in-flight handler.
 *   Propagation depth: cancellation reaches whatever the handler honours its
-    `ctx` (HTTP fetches, catalog reads). Provider child processes are *not*
-    killed by this path — process teardown is the supervisor's job
-    ([ARCH/14 §2](14-BRIDGE-PROVIDER-MCP.md)), and `provider.invoke` is
-    unimplemented anyway ([STATUS.md](../STATUS.md) §4).
+    `ctx` (HTTP fetches, catalog reads, and provider invocation, which runs
+    inside the invocation engine's cooperative cancellation). Provider child
+    processes are *not* killed by this path — process teardown is the
+    supervisor's job ([ARCH/14 §2](14-BRIDGE-PROVIDER-MCP.md)); `provider.invoke`
+    itself is `WIRED` through `internal/discover` ([STATUS.md](../STATUS.md) §4).
 *   Cancelling an unknown or already-finished id is a silent no-op, and a
     notification never produces a response.

@@ -201,18 +201,29 @@ func startBackgroundSync(paths *config.PlatformPaths, now time.Time) {
 // TTL (a crashed sync) is taken over.
 func acquireSyncLock(paths *config.PlatformPaths) (func(), bool) {
 	path := autoSyncLockPath(paths)
-	if info, err := os.Stat(path); err == nil {
-		if time.Since(info.ModTime()) < autoSyncLockTTL {
-			return func() {}, false
-		}
-		_ = os.Remove(path)
-	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return func() {}, false
 	}
 	f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
 	if err != nil {
-		return func() {}, false
+		if !os.IsExist(err) {
+			return func() {}, false
+		}
+		reclaim := path + ".reclaim"
+		rf, rerr := os.OpenFile(reclaim, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+		if rerr != nil {
+			return func() {}, false
+		}
+		_ = rf.Close()
+		info, serr := os.Stat(path)
+		if serr == nil && time.Since(info.ModTime()) >= autoSyncLockTTL {
+			_ = os.Remove(path)
+			f, err = os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+		}
+		_ = os.Remove(reclaim)
+		if err != nil {
+			return func() {}, false
+		}
 	}
 	_, _ = fmt.Fprintf(f, "%d\n%s\n", os.Getpid(), time.Now().UTC().Format(time.RFC3339))
 	_ = f.Close()

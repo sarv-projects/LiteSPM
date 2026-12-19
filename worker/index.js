@@ -1,6 +1,6 @@
 // Cloudflare origin for the catalog release tree.
 //
-// The website is now a Next.js standalone app deployed on Vercel. The old
+// The website is a Next.js standalone app deployed on Cloudflare Workers. The old
 // static-export Worker (which rewrote /package/* shell HTML) depended on
 // modules that no longer exist and described a build that `next build` does
 // not produce. This Worker keeps the one thing this origin still owns — the
@@ -9,7 +9,7 @@
 //
 // Deployment: `scripts/deploy-pages.sh` materializes the catalog tree into
 // pages-dist/; `wrangler deploy` uploads it. Set WEB_ORIGIN in wrangler.toml
-// (or the dashboard) to the Vercel production origin.
+// (or the dashboard) to the app production origin.
 
 const DEFAULT_WEB_ORIGIN = "";
 
@@ -18,7 +18,7 @@ export default {
     const url = new URL(request.url);
 
     // The catalog tree is public, immutable release data. Serve it from the
-    // asset binding exactly as uploaded; do not proxy it through Vercel.
+    // asset binding exactly as uploaded; do not proxy it through the app origin.
     if (url.pathname === "/v1" || url.pathname.startsWith("/v1/")) {
       return env.ASSETS.fetch(request);
     }

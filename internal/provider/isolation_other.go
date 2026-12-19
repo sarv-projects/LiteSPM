@@ -44,3 +44,6 @@ func killProcessTree(h *ProviderHandle, gracePeriod time.Duration) error {
 // killGroupNow is a no-op here: there is no process group to signal; the
 // caller kills the direct child.
 func killGroupNow(pid int) {}
+
+// releaseProcessJob is a no-op: there is no job-object handle to release.
+func releaseProcessJob(pid int) {}

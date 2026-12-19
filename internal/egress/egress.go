@@ -422,7 +422,9 @@ func CheckRedirectWithLookup(p Policy, req *http.Request, via []*http.Request, l
 		return err
 	}
 	if port := req.URL.Port(); port != "" && port != "443" {
-		return domain.ErrEgressBlocked(req.URL.String(), "redirects may only use the default HTTPS port")
+		if !(p.AllowLoopbackHTTP && IsLoopbackHost(req.URL.Hostname())) {
+			return domain.ErrEgressBlocked(req.URL.String(), "redirects may only use the default HTTPS port")
+		}
 	}
 	return resolvePublic(req.Context(), req.URL.Hostname(), lookup)
 }

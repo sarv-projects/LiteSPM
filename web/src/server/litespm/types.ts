@@ -46,7 +46,7 @@ export interface Listing {
   transport?: string;
   runtime?: string;
   artifact?: ListingArtifact;
-  /** GitHub stars of the upstream repo, when a source publishes them. Always null today. */
+  /** GitHub stars of the upstream repo when a measured count was hydrated; null otherwise. */
   stars: number | null;
   version: string | null;
   /** The launch endpoint an MCP row's own record names, when published. */

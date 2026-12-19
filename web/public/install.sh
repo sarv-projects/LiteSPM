@@ -113,7 +113,11 @@ else
     log_step "2/4" "Downloading LiteSPM (latest release)..."
 fi
 TMP_DIR="$(mktemp -d 2>/dev/null || mktemp -d -t 'litespm')"
+STAGE_BIN=""
 cleanup() {
+    if [ -n "${STAGE_BIN}" ] && [ -f "${STAGE_BIN}" ]; then
+        rm -f "${STAGE_BIN}"
+    fi
     rm -rf "${TMP_DIR}"
 }
 trap cleanup EXIT INT TERM

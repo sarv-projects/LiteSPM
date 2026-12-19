@@ -22,7 +22,6 @@ type Client struct {
 	seq     uint64
 	pending map[string]chan *Response
 	mu      sync.Mutex
-	done    chan struct{}
 
 	// connMu guards the connection and codec, which a transport failure can
 	// replace while calls are in flight. writeMu serializes writes so
@@ -61,7 +60,6 @@ func Dial(endpoint string) (*Client, error) {
 		conn:     conn,
 		codec:    NewLineDelimitedCodec(conn),
 		pending:  make(map[string]chan *Response),
-		done:     make(chan struct{}),
 		endpoint: endpoint,
 		redial: func() (net.Conn, error) {
 			return DialIPC(endpoint)
@@ -78,7 +76,6 @@ func NewClientFromConn(conn net.Conn) *Client {
 		conn:    conn,
 		codec:   NewLineDelimitedCodec(conn),
 		pending: make(map[string]chan *Response),
-		done:    make(chan struct{}),
 	}
 	go c.readLoop(c.codec)
 	return c
@@ -146,13 +143,18 @@ func (c *Client) writeRequest(req *Request) error {
 // keeps no per-connection state beyond the handshake, so a new connection is
 // the whole recovery. Old calls are left to fail; a retry is the caller's
 // decision (see Call).
-func (c *Client) reconnect() error {
+func (c *Client) reconnect(failedConn net.Conn) error {
 	c.reconnectMu.Lock()
 	defer c.reconnectMu.Unlock()
 	c.connMu.Lock()
 	redial := c.redial
 	old := c.conn
 	c.connMu.Unlock()
+	// Another goroutine already replaced the failed connection while we waited
+	// on reconnectMu; do not tear down the fresh connection.
+	if failedConn != nil && old != failedConn {
+		return nil
+	}
 	if redial == nil {
 		return errors.New("client has no dialer to reconnect with")
 	}
@@ -245,12 +247,15 @@ func (c *Client) ensureHandshake(ctx context.Context) error {
 // ctx is cancelled. The connection handshake is performed first if it has not
 // happened yet.
 func (c *Client) Call(ctx context.Context, method string, params any, result any) error {
+	c.connMu.Lock()
+	conn := c.conn
+	c.connMu.Unlock()
 	if method != "daemon.handshake" {
 		if err := c.ensureHandshake(ctx); err != nil {
 			// The handshake failed before the real method was sent, so a
 			// reconnect plus one more handshake cannot duplicate anything.
 			if isTransportError(err) {
-				if rerr := c.reconnect(); rerr == nil {
+				if rerr := c.reconnect(conn); rerr == nil {
 					if herr := c.ensureHandshake(ctx); herr == nil {
 						return c.call(ctx, method, params, result)
 					}
@@ -259,9 +264,12 @@ func (c *Client) Call(ctx context.Context, method string, params any, result any
 			return err
 		}
 	}
+	c.connMu.Lock()
+	conn = c.conn
+	c.connMu.Unlock()
 	err := c.call(ctx, method, params, result)
 	if err != nil && isTransportError(err) && retryableMethod(method) {
-		if rerr := c.reconnect(); rerr == nil {
+		if rerr := c.reconnect(conn); rerr == nil {
 			if herr := c.ensureHandshake(ctx); herr == nil {
 				return c.call(ctx, method, params, result)
 			}

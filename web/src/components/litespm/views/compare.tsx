@@ -450,7 +450,7 @@ export function CompareView({ keys }: { keys: string[] }) {
               </CompareRow>
               <CompareRow label="Endpoint">
                 {columns.map((column) =>
-                  column.url ? (
+                  column.url && /^https?:\/\//i.test(column.url) ? (
                     <a
                       key={column.linkKey}
                       href={column.url}

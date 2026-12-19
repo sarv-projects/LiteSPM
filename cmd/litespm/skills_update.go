@@ -704,9 +704,13 @@ func executeUpdateGroup(ctx context.Context, g *skillUpdateGroup, installer *ski
 	}
 	newRef := src.RecordedRef(commit)
 
-	scanRoot := workRoot
-	if src.Subpath != "" {
-		scanRoot = filepath.Join(workRoot, filepath.FromSlash(src.Subpath))
+	scanRoot, err := resolveSkillScanRoot(workRoot, src.Subpath)
+	if err != nil {
+		if explicitSource {
+			return nil, err
+		}
+		appendErrors(err)
+		return results, nil
 	}
 	found, err := discoverSkillsIncludingRoot(scanRoot)
 	if err != nil {
@@ -891,6 +895,22 @@ var gitCloneTimeout = func() time.Duration {
 	return 5 * time.Minute
 }()
 
+// githubAuthEnv carries a GitHub token to git through GIT_CONFIG_* instead of
+// "-c http.https://github.com/.extraHeader=...". argv is readable by other
+// processes (Task Manager/WMI on Windows, /proc/<pid>/cmdline on Linux) for
+// the whole clone, so a credential in argv leaks while git runs; the
+// environment channel keeps it out of the command line that way.
+func githubAuthEnv(token string) (authHeader, encodedAuth string, env []string) {
+	encodedAuth = base64.StdEncoding.EncodeToString([]byte("x-access-token:" + token))
+	authHeader = "AUTHORIZATION: basic " + encodedAuth
+	env = []string{
+		"GIT_CONFIG_COUNT=1",
+		"GIT_CONFIG_KEY_0=http.https://github.com/.extraHeader",
+		"GIT_CONFIG_VALUE_0=" + authHeader,
+	}
+	return authHeader, encodedAuth, env
+}
+
 // fallbackCatalogSkillSource checks if a repository name like "anthropics/pdf" matches
 // a known catalog skill ID (e.g. "skill:anthropics:pdf"). If so, it returns the real
 // fetchable source descriptor from the catalog.
@@ -947,7 +967,7 @@ func fetchSkillSourceTreeInner(src skills.SkillSource, allowCatalogFallback bool
 	if strings.TrimSpace(src.Pin) != "" {
 		args = append(args, "--branch", src.Pin)
 	}
-	args = append(args, src.CloneURL, tmp)
+	args = append(args, "--", src.CloneURL, tmp)
 
 	// git runs with the caller's ambient environment, which means it also
 	// honours the user's global gitconfig: a credential helper or askpass can
@@ -970,19 +990,18 @@ func fetchSkillSourceTreeInner(src skills.SkillSource, allowCatalogFallback bool
 	gitArgs := append(append([]string(nil), gitCloneLFSArgs...), args...)
 	var authHeader string
 	var encodedAuth string
+	var authEnv []string
 	if token != "" && strings.Contains(src.CloneURL, "github.com") {
-		encodedAuth = base64.StdEncoding.EncodeToString([]byte("x-access-token:" + token))
-		authHeader = "AUTHORIZATION: basic " + encodedAuth
-		gitArgs = append([]string{"-c", "http.https://github.com/.extraHeader=" + authHeader}, gitArgs...)
+		authHeader, encodedAuth, authEnv = githubAuthEnv(token)
 	}
 
 	cloneCtx, cancel := context.WithTimeout(context.Background(), gitCloneTimeout)
 	defer cancel()
 	cmd := exec.CommandContext(cloneCtx, "git", gitArgs...)
-	cmd.Env = append(os.Environ(), gitCloneEnv...)
+	cmd.Env = append(append(os.Environ(), gitCloneEnv...), authEnv...)
 	if out, cloneErr := cmd.CombinedOutput(); cloneErr != nil {
 		// Fallback to gh repo clone if git clone failed and gh CLI is available for github.com
-		if src.RepoPath != "" && strings.Contains(src.CloneURL, "github.com") {
+		if src.RepoPath != "" && !strings.HasPrefix(src.RepoPath, "-") && strings.Contains(src.CloneURL, "github.com") {
 			_ = os.RemoveAll(tmp)
 			_ = os.MkdirAll(tmp, 0o755)
 			ghArgs := []string{"repo", "clone", src.RepoPath, tmp, "--", "--depth", "1"}

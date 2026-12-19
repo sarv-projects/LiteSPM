@@ -1,7 +1,7 @@
 // LiteSPM marketplace — local interaction data.
 //
 // The catalog itself is the upstream generated dataset under
-// `data/litespm/` and is read-only; these models record what this
+// `web/data/` and is read-only; these models record what this
 // deployment's visitors actually do, which is the only data this site
 // owns.
 
@@ -12,7 +12,7 @@ generator client {
 
 datasource db {
   provider = "sqlite"
-  url      = "file:../db/custom.db"
+  url      = env("DATABASE_URL")
 }
 
 /// One row per catalog listing that has been opened. `linkKey` is the
@@ -36,4 +36,6 @@ model FeedbackEntry {
   listing   String? // catalog id or link key the note is about
   message   String
   createdAt DateTime @default(now())
+
+  @@index([createdAt])
 }

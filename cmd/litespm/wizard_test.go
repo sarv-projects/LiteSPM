@@ -32,6 +32,8 @@ func hermeticWizardHome(t *testing.T) string {
 	t.Setenv("USERPROFILE", home)
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
 	t.Setenv("APPDATA", filepath.Join(home, "AppData", "Roaming"))
+	t.Setenv("LOCALAPPDATA", filepath.Join(home, "AppData", "Local"))
+	t.Setenv("PATH", t.TempDir())
 	for _, v := range []string{
 		"CLINE_MCP_SETTINGS_PATH", "CLINE_DATA_DIR", "CLINE_DIR",
 		"PI_CODING_AGENT_DIR", "GROK_HOME", "CODEX_HOME", "OPENCODE_CONFIG_DIR",
@@ -62,7 +64,6 @@ func newTestWizard(t *testing.T, in string, paths *config.PlatformPaths) (*Wizar
 	var out bytes.Buffer
 	w := NewWizard(strings.NewReader(in), &out, paths)
 	w.registeredHosts = func(context.Context) ([]host.HostVerification, error) { return nil, nil }
-	w.autoSyncDisabled = true
 	return w, &out
 }
 
@@ -73,7 +74,7 @@ func wizardRowIndex(t *testing.T, w *Wizard, hostID string, detectedOnly bool) i
 	rows := w.agentMenuRows(context.Background())
 	var pool []agentMenuRow
 	for _, r := range rows {
-		if detectedOnly && !r.exists {
+		if detectedOnly && !r.detected() {
 			continue
 		}
 		pool = append(pool, r)
@@ -811,7 +812,7 @@ func TestWizard_ListActionShowsTheSharedInventory(t *testing.T) {
 		t.Fatalf("list run: %v", err)
 	}
 	outStr := listOut.String()
-	if !strings.Contains(outStr, "unique capabilities") {
+	if !strings.Contains(outStr, "unique capabilit") {
 		t.Errorf("list action did not render the shared inventory:\n%s", outStr)
 	}
 	if !strings.Contains(outStr, "demo-skill") {

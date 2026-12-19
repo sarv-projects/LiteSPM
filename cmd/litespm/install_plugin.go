@@ -1004,7 +1004,20 @@ func resolvePluginServerReference(treeDir, ref, listingID string) ([]interop.Plu
 		return nil, 0, domain.ErrArtifactUnavailable(listingID,
 			fmt.Sprintf("the plugin's manifest points its MCP servers at %q, which is outside the plugin's own tree", ref))
 	}
-	data, err := interop.ReadFileBounded(resolved)
+	realRoot, err := filepath.EvalSymlinks(root)
+	if err != nil {
+		return nil, 0, fmt.Errorf("resolve the plugin's MCP server reference: %w", err)
+	}
+	realResolved, err := filepath.EvalSymlinks(resolved)
+	if err != nil {
+		return nil, 0, domain.ErrArtifactUnavailable(listingID,
+			fmt.Sprintf("the plugin's manifest points its MCP servers at %q, which could not be resolved: %v", ref, err))
+	}
+	if realResolved != realRoot && !strings.HasPrefix(realResolved, realRoot+string(filepath.Separator)) {
+		return nil, 0, domain.ErrArtifactUnavailable(listingID,
+			fmt.Sprintf("the plugin's manifest points its MCP servers at %q, which resolves outside the plugin's own tree", ref))
+	}
+	data, err := interop.ReadFileBounded(realResolved)
 	if err != nil {
 		return nil, 0, domain.ErrArtifactUnavailable(listingID,
 			fmt.Sprintf("the plugin's manifest points its MCP servers at %q, which could not be read: %v", ref, err))
@@ -1257,14 +1270,4 @@ func printPluginInstallTo(w io.Writer, outcome *pluginInstallOutcome) {
 	for _, warning := range outcome.Warnings {
 		fmt.Fprintf(w, "  Note: %s\n", warning)
 	}
-}
-
-// sortedCountKeys returns the counted kinds in a stable order.
-func sortedCountKeys(counts map[string]int) []string {
-	keys := make([]string, 0, len(counts))
-	for k := range counts {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	return keys
 }

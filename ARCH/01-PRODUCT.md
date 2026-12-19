@@ -40,15 +40,15 @@ LiteSPM solves this by providing **centralized federated discovery** combined wi
 4.  **Proprietary Adapter Scripting:** Third-party execution code is not downloaded dynamically during ingestion or resolution.
 5.  **Universal Direct Tool Projection:** LiteSPM does not project thousands of catalog tools into an agent's context window simultaneously. Tool discovery is progressively routed on-demand.
 
-### Forward-Looking Scope (all `DESIGNED`)
+### Forward-Looking Scope (not yet fully shipped)
 
-Several product expectations above imply capabilities that are specified but **not implemented**. Each is documented in a dedicated design record and must not be presented as working:
+Several product expectations above imply capabilities that are specified but **not fully implemented**. Each is documented in a dedicated design record and must not be presented as more complete than its state says:
 
 | Product expectation | Design record | State |
 |---|---|---|
-| Reproducible installs, project manifest/lockfile, interop export, canonical identity graph | `ARCH/32` (Manifest, Lockfile & Interop) | `DESIGNED` |
-| Durable ownership of host-config edits and uninstall/update reconciliation | `ARCH/33` (Deployment Ledger & Reconciliation) | `DESIGNED` |
-| Real capability invocation, receipts, schema-drift session handling at runtime | `ARCH/34` (Runtime, Invocation & Receipts) | `DESIGNED` |
+| Reproducible installs, project manifest/lockfile, interop export, canonical identity graph | `ARCH/32` (Manifest, Lockfile & Interop) | `IMPLEMENTED` for manifest/lockfile/import; `DESIGNED` for export and the canonical identity graph |
+| Durable ownership of host-config edits and uninstall/update reconciliation | `ARCH/33` (Deployment Ledger & Reconciliation) | `IMPLEMENTED` for install/reconcile/uninstall; `DESIGNED` for update routing |
+| Real capability invocation, receipts, schema-drift session handling at runtime | `ARCH/34` (Runtime, Invocation & Receipts) | `WIRED` for the registry, engine and receipts; `DESIGNED` for health/restart/circuit-breaker/fallback (§4, §7) |
 | Runtime profiles and time/scope-bounded capability leases | `ARCH/35` (Profiles & Capability Leases) | `DESIGNED` |
 | Policy hierarchy + `policy explain`, `audit --ci`, advisories/quarantine, signed catalog, SBOM | `ARCH/36` (Enterprise Policy, Audit, Provenance & Supply-Chain Trust) | `DESIGNED` |
 | Terminal TUI, local dashboard, shell completion, `why` | `ARCH/37` (TUI, Local Dashboard & Shell Completion) | `DESIGNED` |
@@ -119,7 +119,7 @@ Inside any configured agent (e.g., Claude Code, Codex, OpenCode), the agent or u
 User / Agent: /marketplace search postgres
 ```
 
-1.  **Bounded MCP Surface:** The agent queries the local LiteSPM Bridge shim — 12 registered tools (`internal/bridge/shim.go:initTools`). All twelve resolve against the daemon: the search/read/plan/invoke tools over the catalog and `internal/discover`, and `get_invocation` / `cancel_invocation` over the invocation registry and receipt chain (`ARCH/34` §2), where an unknown id is a typed `LPSM-INVOCATION-NOT-FOUND` ([STATUS.md](../STATUS.md) §4); `request_install` completes for skill, MCP-server and pinned-source plugin listings, and fails closed for a plugin with no fetchable pinned source (see item 3).
+1.  **Bounded MCP Surface:** The agent queries the local LiteSPM Bridge shim — 13 registered tools (`internal/bridge/shim.go:initTools`). All thirteen resolve against the daemon: the search/read/plan/invoke tools over the catalog and `internal/discover`, and `get_invocation` / `cancel_invocation` over the invocation registry and receipt chain (`ARCH/34` §2), where an unknown id is a typed `LPSM-INVOCATION-NOT-FOUND` ([STATUS.md](../STATUS.md) §4); `request_install` completes for skill, MCP-server and pinned-source plugin listings, and fails closed for a plugin with no fetchable pinned source (see item 3).
 2.  **Progressive Disclosure:** Search results return compact summaries (name, kind, publisher, verified status). Detailed tool schemas and skill contents are retrieved only when specifically requested.
 3.  **Install Plan Display:** When an agent proposes installing a capability, it calls `prepare_install`, which previews an immutable `InstallPlan` (resolver → plan, `planHash` persisted) detailing affected paths, the runtime launch line (a `command` **or** a remote endpoint, sealed per host in each `HostChange.valueJson`), and declared permissions; the human approval prompt renders that same descriptor as `command : …` or `endpoint : "…" (transport)` (`cmd/litespm/install_authz.go:360-368`). Execution goes through `request_install` (`planId` + human approval token), not CLI flags — **and it completes for skills** (installed as files through the skills ledger), **for MCP servers** (registered as a named entry in each target host's config) **and for plugins that publish a pinned git tree** (the tree is fetched at that commit, its declared servers are registered and its skills copied into each target host's skills tree; `cmd/litespm/install_plugin.go`). A plugin with no fetchable pinned source fails closed with `LPSM-ARTIFACT-UNAVAILABLE`, and one that declares components this build has no adapter for is refused with `LPSM-INSTALL-PARTIAL` unless the plan carries the `allowPartial` acknowledgement — an unacknowledged partial install writes nothing ([STATUS.md](../STATUS.md) §3).
 4.  **User Confirmation Boundary:** Installation cannot proceed without out-of-band user approval. If the agent's host UI does not support reliable interactive form elicitation, the human path is the CLI. The Bridge surfaces the daemon's refusal as an MCP tool error; it does **not** generate a command string. The documented CLI invocation is:
@@ -127,7 +127,7 @@ User / Agent: /marketplace search postgres
     To approve this installation, run in your terminal:
     litespm install <listing-id> --version <ver> --scope user|project
     ```
-    (`litespm install` usage: `litespm install <listing-id> [--version <ver>] [--scope user|project]`; `--workspace` is rejected because workspace-targeted installs are not implemented. There is no caller-supplied `--plan-id` flag: the CLI records and consumes its own plan and approval. It routes by kind — skills and MCP servers install; plugins fail closed until artifact wiring is available.)
+    (`litespm install` usage: `litespm install <listing-id> [--version <ver>] [--scope user|project] [--workspace <dir>] [--allow-partial]`; `--workspace` names the project for a project-scope install, implies `--scope project`, and is sealed into the plan so the approval binds it. There is no caller-supplied `--plan-id` flag: the CLI records and consumes its own plan and approval. It routes by kind — skills and MCP servers install; a plugin with a pinned git source installs its portable components, and one with no fetchable pinned source fails closed with `LPSM-ARTIFACT-UNAVAILABLE`.)
 
 ---
 

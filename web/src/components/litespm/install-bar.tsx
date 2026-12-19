@@ -62,7 +62,10 @@ export function InstallBar({
   return (
     <div
       className={cn(
-        "relative flex items-stretch overflow-hidden rounded-lg border border-border/70 bg-[oklch(0.16_0.01_163)]",
+        "relative flex items-stretch overflow-hidden rounded-lg border bg-[oklch(0.16_0.01_163)] transition-colors duration-200",
+        copied
+          ? "border-emerald-500/75 shadow-[0_0_0_1px_rgba(16,185,129,0.28)]"
+          : "border-border/70",
         className,
       )}
     >

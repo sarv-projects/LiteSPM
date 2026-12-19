@@ -11,7 +11,7 @@ import facts from "@/lib/litespm/site-facts.json";
 import { formatCompact } from "@/lib/litespm/format";
 import { Logo } from "./logo";
 import { NavLink } from "./nav-link";
-import { AgentPickerButton, AgentPickerModal } from "./agent-picker";
+import { AgentPickerModal } from "./agent-picker";
 
 const NAV: Array<{ label: string; hash: string; match: Route["view"][] }> = [
   { label: "Marketplace", hash: "/marketplace", match: ["marketplace", "package"] },
@@ -234,18 +234,16 @@ export function Header() {
             <Search className="h-4 w-4" />
           </button>
 
-          <AgentPickerButton className="hidden lg:inline-flex" />
-
           <button
             id="assistant-launcher"
             type="button"
             onClick={() => setAssistant(true)}
             aria-label="Open Ask AI assistant"
             title="Ask AI about packages and hosts"
-            className="hidden h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-brand/35 bg-brand-soft px-2.5 text-[12.5px] font-semibold text-brand transition-colors hover:bg-brand/15 md:inline-flex"
+            className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-transparent px-2.5 text-[12.5px] font-medium text-muted-foreground transition-colors hover:border-border/70 hover:bg-muted/60 hover:text-foreground"
           >
-            <Sparkles className="h-3.5 w-3.5 shrink-0" />
-            <span>Ask AI</span>
+            <Sparkles className="h-3.5 w-3.5 shrink-0 text-brand" />
+            <span className="hidden sm:inline">Ask AI</span>
           </button>
 
           <div className="shrink-0">
@@ -320,9 +318,6 @@ export function Header() {
                 {item.label}
               </NavLink>
             ))}
-            <div className="px-3 py-1">
-              <AgentPickerButton className="w-full justify-start" />
-            </div>
             <button
               type="button"
               onClick={() => {

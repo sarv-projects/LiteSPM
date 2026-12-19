@@ -23,6 +23,11 @@ import (
 
 // Item actions (CopyItem.Action).
 const (
+	// reasonUnchanged is the one spelling of the "identical, nothing to do"
+	// skip reason. add() counts Unchanged from it, so producers and the counter
+	// cannot drift apart.
+	reasonUnchanged = "already identical on the target"
+
 	// ActionDirect will be written as-is: source and target shapes agree.
 	ActionDirect = "direct"
 	// ActionTranslated will be written through a shape change (for example a
@@ -305,7 +310,7 @@ func (p *CopyPlan) add(item CopyItem) {
 	if item.Kind == "" && item.ID == "" && item.Action == "" {
 		return
 	}
-	if item.Action == ActionSkipped && item.Reason == "already identical on the target" {
+	if item.Action == ActionSkipped && item.Reason == reasonUnchanged {
 		p.Unchanged++
 	}
 	p.Items = append(p.Items, item)
@@ -425,7 +430,7 @@ func planMCPItem(plan *CopyPlan, src *Source, tgt *TargetCaps, m SourceMCP, stra
 	}
 	if c.SourceFingerprint == c.TargetFingerprint {
 		item.Action = ActionSkipped
-		item.Reason = "already identical on the target"
+		item.Reason = reasonUnchanged
 		return item
 	}
 	return applyStrategy(plan, &item, c, strategy, writeAction)
@@ -482,7 +487,7 @@ func planSkillItem(plan *CopyPlan, tgt *TargetCaps, s SourceSkill, strategy stri
 	if existing.Digest != "" && existing.Digest == s.ContentDigest {
 		// Same content already at the target: not a conflict.
 		item.Action = ActionSkipped
-		item.Reason = "already identical on the target"
+		item.Reason = reasonUnchanged
 		return item
 	}
 	if existing.Digest == "" {

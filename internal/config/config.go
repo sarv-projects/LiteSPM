@@ -96,7 +96,9 @@ func LoadConfig(projectDir string) (*Config, error) {
 	// Load user config if exists. ConfigRoot may itself have been adopted from
 	// the legacy root, so the legacy config.toml is found without extra work.
 	userConfigFile := filepath.Join(paths.ConfigRoot, "config.toml")
-	_ = parseSimpleTOML(userConfigFile, cfg, false)
+	if err := parseSimpleTOML(userConfigFile, cfg, false); err != nil && !os.IsNotExist(err) {
+		return nil, fmt.Errorf("failed to load user config %s: %w", userConfigFile, err)
+	}
 
 	// Load project config if exists. The old name is only read when the new one
 	// is absent, so a migrated project cannot be shadowed by a stale directory.
@@ -109,7 +111,9 @@ func LoadConfig(projectDir string) (*Config, error) {
 				projectConfigFile = legacy
 			}
 		}
-		_ = parseSimpleTOML(projectConfigFile, cfg, true)
+		if err := parseSimpleTOML(projectConfigFile, cfg, true); err != nil && !os.IsNotExist(err) {
+			return nil, fmt.Errorf("failed to load project config %s: %w", projectConfigFile, err)
+		}
 	}
 
 	// Apply environment overrides
@@ -202,7 +206,7 @@ func parseSimpleTOML(filePath string, cfg *Config, isProjectConfig bool) error {
 			continue
 		}
 		key := strings.TrimSpace(parts[0])
-		val := strings.Trim(strings.TrimSpace(parts[1]), "\"'")
+		val := parseTOMLValue(parts[1])
 
 		switch currentSection {
 		case "catalog":
@@ -212,14 +216,36 @@ func parseSimpleTOML(filePath string, cfg *Config, isProjectConfig bool) error {
 			switch key {
 			case "registry_url":
 				cfg.Catalog.RegistryURL = val
+			case "cache_ttl":
+				if d, err := time.ParseDuration(val); err == nil && d > 0 {
+					cfg.Catalog.CacheTTL = d
+				}
 			}
 		case "daemon":
 			switch key {
 			case "log_level":
 				cfg.Daemon.LogLevel = val
+			case "idle_timeout":
+				if d, err := time.ParseDuration(val); err == nil && d >= 0 {
+					cfg.Daemon.IdleTimeout = d
+				}
 			case "max_concurrent_providers":
 				if n, err := strconv.Atoi(val); err == nil && n > 0 {
 					cfg.Daemon.MaxConcurrentProviders = n
+				}
+			}
+		case "network":
+			if isProjectConfig {
+				continue
+			}
+			switch key {
+			case "timeout":
+				if d, err := time.ParseDuration(val); err == nil && d > 0 {
+					cfg.Network.Timeout = d
+				}
+			case "max_download_size_bytes":
+				if n, err := strconv.ParseInt(val, 10, 64); err == nil && n > 0 {
+					cfg.Network.MaxDownloadSizeBytes = n
 				}
 			}
 		case "policy":
@@ -237,4 +263,27 @@ func parseSimpleTOML(filePath string, cfg *Config, isProjectConfig bool) error {
 		}
 	}
 	return scanner.Err()
+}
+
+// parseTOMLValue strips inline comments outside quotes and unwraps one pair
+// of matching outer quotes.
+func parseTOMLValue(raw string) string {
+	s := strings.TrimSpace(raw)
+	if len(s) >= 2 && (s[0] == '"' || s[0] == '\'') {
+		q := s[0]
+		for i := 1; i < len(s); i++ {
+			if s[i] == '\\' && q == '"' {
+				i++
+				continue
+			}
+			if s[i] == q {
+				return s[1:i]
+			}
+		}
+		return s[1:]
+	}
+	if idx := strings.IndexByte(s, '#'); idx >= 0 {
+		s = strings.TrimSpace(s[:idx])
+	}
+	return s
 }

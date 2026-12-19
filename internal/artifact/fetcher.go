@@ -154,6 +154,11 @@ func NewHTTPArchiveFetcher(opts FetcherOptions) *HTTPArchiveFetcher {
 			if req.URL.User != nil {
 				return domain.ErrEgressBlocked(req.URL.String(), "redirect URL embedding credentials is refused")
 			}
+			if port := req.URL.Port(); port != "" && port != "443" {
+				if opts.Transport == nil {
+					return domain.ErrEgressBlocked(req.URL.String(), "redirects may only use the default HTTPS port")
+				}
+			}
 			if len(via) > opts.MaxRedirects {
 				return domain.ErrEgressBlocked(req.URL.String(),
 					fmt.Sprintf("redirect chain exceeds %d hops", opts.MaxRedirects))

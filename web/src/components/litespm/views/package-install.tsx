@@ -66,6 +66,8 @@ export function InstallSection({
   selectedHostId: string | null;
   setSelectedHostId: (id: string) => void;
 }) {
+  const [showSteps, setShowSteps] = React.useState(false);
+
   if (!data.installable) {
     // Discovery-only: no tabs, no commands that would not work.
     return (
@@ -261,38 +263,51 @@ export function InstallSection({
           </div>
 
           <div className="space-y-2.5">
+            <InstallBar
+              command={installCommand!}
+              label={`Install into ${host}`}
+              copyLabel="Copy install command"
+              copiedLabel="Copied install command"
+            />
             <div>
-              <p className="mb-1 text-[11px] font-medium text-muted-foreground">
-                1. Preview diff &amp; backup path (dry run, makes no changes):
-              </p>
-              <InstallBar
-                command={`${installCommand!} --dry-run`}
-                label="Preview"
-                copyLabel="Copy preview command"
-                copiedLabel="Copied preview command"
-              />
-            </div>
-            <div>
-              <p className="mb-1 text-[11px] font-medium text-foreground">
-                2. Apply install into <span className="font-mono">{host}</span>:
-              </p>
-              <InstallBar
-                command={installCommand!}
-                label="Apply"
-                copyLabel="Copy apply command"
-                copiedLabel="Copied apply command"
-              />
-            </div>
-            <div>
-              <p className="mb-1 text-[11px] font-medium text-muted-foreground">
-                3. Verify installed &amp; check host health:
-              </p>
-              <InstallBar
-                command={`litespm list --agent ${shellArg(host)} && litespm doctor`}
-                label="Verify"
-                copyLabel="Copy verify command"
-                copiedLabel="Copied verify command"
-              />
+              <button
+                type="button"
+                aria-expanded={showSteps}
+                onClick={() => setShowSteps((v) => !v)}
+                className="inline-flex items-center gap-1.5 text-[11.5px] font-medium text-muted-foreground transition-colors hover:text-foreground"
+              >
+                <ChevronDown
+                  className={cn("h-3.5 w-3.5 transition-transform duration-150", showSteps && "rotate-180")}
+                  aria-hidden="true"
+                />
+                <span>{showSteps ? "Hide dry-run & verify steps" : "Preview diff (--dry-run) & verify steps"}</span>
+              </button>
+              {showSteps && (
+                <div className="mt-2.5 space-y-2.5 border-l-2 border-border/70 pl-3">
+                  <div>
+                    <p className="mb-1 text-[11px] font-medium text-muted-foreground">
+                      1. Preview diff &amp; backup path (dry run, makes no changes):
+                    </p>
+                    <InstallBar
+                      command={`${installCommand!} --dry-run`}
+                      label="Preview"
+                      copyLabel="Copy preview command"
+                      copiedLabel="Copied preview command"
+                    />
+                  </div>
+                  <div>
+                    <p className="mb-1 text-[11px] font-medium text-muted-foreground">
+                      2. Verify installed &amp; check host health:
+                    </p>
+                    <InstallBar
+                      command={`litespm list --agent ${shellArg(host)} && litespm doctor`}
+                      label="Verify"
+                      copyLabel="Copy verify command"
+                      copiedLabel="Copied verify command"
+                    />
+                  </div>
+                </div>
+              )}
             </div>
           </div>
           <p className="mt-2.5 text-[12px] leading-relaxed text-muted-foreground">
@@ -390,7 +405,7 @@ export function InstallSection({
                   <StepNumber n={1} />
                   <div className="min-w-0">
                     Get the skill from its source
-                    {repo ? (
+                    {repo && /^https?:\/\//i.test(data.skillSource ?? repo) ? (
                       <>
                         {" "}
                         (
@@ -411,7 +426,7 @@ export function InstallSection({
                           <CopyButton value={`git clone ${cleanGitRepoUrl(repo)}`} />
                         </div>
                       </>
-                    ) : data.skillSource ? (
+                    ) : data.skillSource && /^https?:\/\//i.test(data.skillSource) ? (
                       <>
                         :{" "}
                         <a

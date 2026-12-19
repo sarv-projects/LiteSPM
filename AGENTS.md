@@ -146,6 +146,11 @@ action it offers delegates to the same shared implementation the CLI uses.
     *   `[6] Install skills from GitHub, a URL, or a folder` — launches the interactive skills
         installer (`runInteractiveSkillsAdd`), which discovers skills, previews destinations, and
         asks for approval before copying into the target agent's skills tree.
+    *   `[7] Open the browser marketplace` — opens the local/web marketplace (`litespm marketplace`).
+    *   `[8] Run diagnostics (doctor)` — runs `litespm doctor` checks.
+    *   `[9] Audit catalog & receipts` — runs `litespm audit`.
+    *   `[10] Detect & list agent hosts` — runs `litespm host detect` / `litespm host list`.
+    *   `[s] Sync catalog & hosts` — runs `litespm sync`.
 7.  **Input that ends stops the wizard.** On an interactive terminal the pickers are arrow-key driven (`cmd/litespm/terminal_ui.go`); with piped or redirected input they fall back to the numbered text prompts. Every prompt checks its read error: EOF / Ctrl-D / a closed
     pipe prints one guidance line (`No more input could be read … Re-run litespm in a terminal to
     continue.`) and exits cleanly with nothing further changed — never the old "Invalid option."

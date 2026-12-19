@@ -342,15 +342,26 @@ func writeAutoUpdateMarker(path string, marker autoUpdateMarker) {
 // removed after autoUpdateLockTTL.
 func lockAutoUpdate(dir string, now time.Time) (func(), bool) {
 	path := filepath.Join(dir, "update-session.lock")
-	if info, err := os.Stat(path); err == nil {
-		if now.Sub(info.ModTime()) < autoUpdateLockTTL {
-			return func() {}, false
-		}
-		_ = os.Remove(path)
-	}
 	f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
 	if err != nil {
-		return func() {}, false
+		if !os.IsExist(err) {
+			return func() {}, false
+		}
+		reclaim := path + ".reclaim"
+		rf, rerr := os.OpenFile(reclaim, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+		if rerr != nil {
+			return func() {}, false
+		}
+		_ = rf.Close()
+		info, serr := os.Stat(path)
+		if serr == nil && now.Sub(info.ModTime()) >= autoUpdateLockTTL {
+			_ = os.Remove(path)
+			f, err = os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+		}
+		_ = os.Remove(reclaim)
+		if err != nil {
+			return func() {}, false
+		}
 	}
 	_, _ = fmt.Fprintf(f, "%d\n%s\n", os.Getpid(), now.Format(time.RFC3339))
 	_ = f.Close()

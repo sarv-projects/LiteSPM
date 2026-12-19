@@ -44,7 +44,7 @@ web/
   src/server/litespm/       dataset, search (bm25 + text), hosts, package detail, type specs,
                             availability, identity, insights, rate limit, assistant-*
   src/server/llm/           multi-provider gateway (env credentials only)
-  data/catalog.json         committed producer dataset (~57 MB, 69,376 rows)
+  data/catalog.json         committed producer dataset (~48 MB, 68,998 rows)
   data/search-*.json.gz     compact projection + precomputed BM25F index (loaded at runtime)
   data/hosts.json           host adapters (generated from internal/host)
   data/skill-targets.json   skill targets (generated from internal/skills)
@@ -106,8 +106,9 @@ those numbers. It runs in `predev`, `build` and `pretype-check`; the file is com
 
 `src/server/litespm/dataset.ts` parses `data/catalog.json` once per process (used by
 package pages, compare, insights); search uses the compact projection. The current release
-is `rel-2026-11-05-03`, sequence 154, 69,376 raw rows (69,311 unique): 48,418 MCP servers,
-20,320 skills and 638 plugins.
+is `rel-2026-12-14-01`, sequence 156, 68,998 raw rows (68,933 unique): 48,040 MCP servers,
+20,320 skills and 638 plugins. The canonical origin still serves `rel-2026-12-10-01`
+(sequence 155, the same 68,998 rows) until this pointer is deployed.
 
 **`availabilityOf()` (`availability.ts`) is the only web-side installability rule**
 (search, facets, cards, package pages, trending and the sitemap all call it):

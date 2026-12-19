@@ -29,6 +29,9 @@ func killGroupNow(pid int) {
 	_ = syscall.Kill(-pid, syscall.SIGKILL)
 }
 
+// releaseProcessJob is a no-op: the process group needs no handle to release.
+func releaseProcessJob(pid int) {}
+
 func killProcessTree(h *ProviderHandle, gracePeriod time.Duration) error {
 	if h.Cmd == nil || h.Cmd.Process == nil {
 		return nil

@@ -60,8 +60,8 @@ authoritative one.
 ### 1.2 Version-less listings resolve to the release's implicit pin (2026-10-08)
 
 A listing that publishes no versions — `listing.Versions == []`, which was 5,811 of the 5,825
-listings in `rel-2026-10-07-01` and is **29,279 of 69,376** in the release cut of 2026-10-17
-(`rel-2026-10-17-01`, probe 2026-10-19; the 2026-10-21 re-cut carries the same 69,376 rows) —
+listings in `rel-2026-10-07-01` and was **29,279 of 69,376** in the 2026-10-17 cut
+(`rel-2026-10-17-01`, probe 2026-10-19; the committed dataset has since changed to 68,998 rows) —
 used to fail inside `Resolve` with `LPSM-RESOLVE-CONFLICT`
 ("no versions available in catalog"). Recommendation A2 changed the resolver contract as follows:
 

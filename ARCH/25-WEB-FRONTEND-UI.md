@@ -104,8 +104,8 @@ Each capability is rendered as a clean card:
 *   **Metadata Badges:**
     *   Exactly two tags: type + category.
     *   Host-compatibility chips derived from registries (MCP → all 52 bridge adapters; skill → all 81 skill targets; plugin → publisher-declared).
-    *   No stars: the catalog publishes no popularity figures. `publisher.verified` is a registry flag with a not-a-security-audit disclaimer (`PublisherMark.tsx`, `SiteFooter.tsx`).
-*   **One-Click Copy Command:** Button that copies `litespm install <id>` to clipboard with toast feedback. A row that carries an `installHint` gets a second copyable line, and the label follows whose command it is: a skill's hint is *our* `litespm skills add …` ("Install it straight from the source repo"), a plugin's is the host's own `/plugin install` ("The host's own command"), because LiteSPM cannot install plugins at all (`AddSteps.tsx`). Package names and commands render in monospace.
+    *   Measured GitHub stars render when present (29,073 rows in the 2026-12-14 dataset); no install counts are published. `publisher.verified` is a registry flag with a not-a-security-audit disclaimer (`PublisherMark.tsx`, `SiteFooter.tsx`).
+*   **One-Click Copy Command:** Button that copies `litespm install <id>` to clipboard with toast feedback. A row that carries an `installHint` gets a second copyable line, and the label follows whose command it is: a skill's hint is *our* `litespm skills add …` ("Install it straight from the source repo"), a plugin's is the host's own `/plugin install` ("The host's own command"), because that line is the host's own installer, not LiteSPM's pinned-tree plugin install path (`AddSteps.tsx`). Package names and commands render in monospace.
 
 ### 3.4 Package Detail Page (`/package/<slug>`)
 Clicking any card opens the canonical detail page. The canonical URL is the **path** form
@@ -125,7 +125,7 @@ scrolling page, not a modal):
 ## 4. Technical Stack & Deployment
 
 *   **Framework (Frozen):** **Next.js 15.5.27 (App Router with `output: 'export'`, `trailingSlash: true`, `images.unoptimized`)** and React 19.
-*   **Static Generation:** Query-route detail pages (`/package/<slug>`, canonicalised from `?slug=`); no per-item `generateStaticParams` (the committed dataset `web/data/catalog.json` holds 69,376 rows, far past the 20k-file Pages limit — see ARCH/18 §2.1 and ARCH/26 §6.3). The one exception is `/agents/<id>/`, where the 50 bridge hosts are a closed registry and each gets a static page.
+*   **Static Generation:** Query-route detail pages (`/package/<slug>`, canonicalised from `?slug=`); no per-item `generateStaticParams` (the committed dataset `web/data/catalog.json` holds 68,998 rows, far past the 20k-file Pages limit — see ARCH/18 §2.1 and ARCH/26 §6.3). The one exception is `/agents/<id>/`, where the 52 bridge hosts are a closed registry and each gets a static page.
 *   **Styling:** Tailwind CSS 4, consumed through the legacy `@config` bridge in `web/app/globals.css` (`@config "../tailwind.config.js"`), with CSS variables for the light palette plus the dark overrides keyed to `data-theme`/`prefers-color-scheme`; `tailwind-merge` + `clsx` for class composition.
 *   **Component Primitives:** Local primitives only (`DiscoveryCard`, `TabList`, `CountUp`, `Toast`); no Radix dependency (`web/package.json`).
 *   **Icons:** Lucide React.

@@ -1,7 +1,7 @@
 // Package scan checks a catalog dataset for content that must never ship.
 //
 // The rules here are the site's own promises, made checkable. The catalogue
-// publishes 69,376 rows, and every rule below is a statement the producer
+// publishes 68,998 rows, and every rule below is a statement the producer
 // has already been told to keep:
 //
 //   - a row that cannot be installed must not carry a launch line, because a

@@ -16,10 +16,14 @@ var (
 	procCreateJobObjectW         = kernel32.NewProc("CreateJobObjectW")
 	procSetInformationJobObject  = kernel32.NewProc("SetInformationJobObject")
 	procAssignProcessToJobObject = kernel32.NewProc("AssignProcessToJobObject")
+	procTerminateJobObject       = kernel32.NewProc("TerminateJobObject")
 
-	globalJobObject syscall.Handle
-	jobObjectOnce   sync.Once
-	jobObjectErr    error
+	// processJobs maps a provider PID to the job object that contains it and
+	// every descendant it spawns. A job per provider is what makes killing one
+	// provider a tree kill without touching its siblings: the old single
+	// global job could only be terminated by exiting the daemon.
+	jobMu       sync.Mutex
+	processJobs = map[int]syscall.Handle{}
 )
 
 const (
@@ -60,36 +64,31 @@ type jobObjectExtendedLimitInformation struct {
 	PeakJobMemoryUsed     uintptr
 }
 
-func getOrCreateJobObject() (syscall.Handle, error) {
-	jobObjectOnce.Do(func() {
-		hJob, _, err := procCreateJobObjectW.Call(0, 0)
-		if hJob == 0 {
-			jobObjectErr = fmt.Errorf("CreateJobObjectW failed: %w", err)
-			return
-		}
+// createJobObject creates a kill-on-close job. Closing the last handle (or the
+// daemon exiting) kills every process still assigned to it, so an untracked
+// provider cannot outlive the supervisor.
+func createJobObject() (syscall.Handle, error) {
+	hJob, _, err := procCreateJobObjectW.Call(0, 0)
+	if hJob == 0 {
+		return 0, fmt.Errorf("CreateJobObjectW failed: %w", err)
+	}
 
-		info := jobObjectExtendedLimitInformation{
-			BasicLimitInformation: jobObjectBasicLimitInformation{
-				LimitFlags: jobObjectLimitKillOnJobClose,
-			},
-		}
-
-		ret, _, err := procSetInformationJobObject.Call(
-			hJob,
-			uintptr(jobObjectExtendedLimitInformationClass),
-			uintptr(unsafe.Pointer(&info)),
-			uintptr(unsafe.Sizeof(info)),
-		)
-		if ret == 0 {
-			_ = syscall.CloseHandle(syscall.Handle(hJob))
-			jobObjectErr = fmt.Errorf("SetInformationJobObject failed: %w", err)
-			return
-		}
-
-		globalJobObject = syscall.Handle(hJob)
-	})
-
-	return globalJobObject, jobObjectErr
+	info := jobObjectExtendedLimitInformation{
+		BasicLimitInformation: jobObjectBasicLimitInformation{
+			LimitFlags: jobObjectLimitKillOnJobClose,
+		},
+	}
+	ret, _, callErr := procSetInformationJobObject.Call(
+		hJob,
+		uintptr(jobObjectExtendedLimitInformationClass),
+		uintptr(unsafe.Pointer(&info)),
+		uintptr(unsafe.Sizeof(info)),
+	)
+	if ret == 0 {
+		_ = syscall.CloseHandle(syscall.Handle(hJob))
+		return 0, fmt.Errorf("SetInformationJobObject failed: %w", callErr)
+	}
+	return syscall.Handle(hJob), nil
 }
 
 func setupProcessIsolation(cmd *exec.Cmd) {
@@ -105,23 +104,61 @@ func postStartProcessIsolation(cmd *exec.Cmd, h *ProviderHandle) error {
 		return nil
 	}
 
-	hJob, err := getOrCreateJobObject()
+	hJob, err := createJobObject()
 	if err != nil {
 		return err
 	}
 
 	hProc, err := syscall.OpenProcess(processSetQuota|processTerminate, false, uint32(cmd.Process.Pid))
 	if err != nil {
+		_ = syscall.CloseHandle(hJob)
 		return fmt.Errorf("OpenProcess failed: %w", err)
 	}
 	defer syscall.CloseHandle(hProc)
 
 	ret, _, callErr := procAssignProcessToJobObject.Call(uintptr(hJob), uintptr(hProc))
 	if ret == 0 {
+		_ = syscall.CloseHandle(hJob)
 		return fmt.Errorf("AssignProcessToJobObject failed: %w", callErr)
 	}
 
+	jobMu.Lock()
+	processJobs[cmd.Process.Pid] = hJob
+	jobMu.Unlock()
 	return nil
+}
+
+// terminateProcessJob terminates the PID's job and releases its handle. It
+// returns false when no job was recorded, so callers can fall back to killing
+// the direct child.
+func terminateProcessJob(pid int) bool {
+	jobMu.Lock()
+	job, ok := processJobs[pid]
+	if ok {
+		delete(processJobs, pid)
+	}
+	jobMu.Unlock()
+	if !ok {
+		return false
+	}
+	ret, _, _ := procTerminateJobObject.Call(uintptr(job), 1)
+	_ = syscall.CloseHandle(job)
+	return ret != 0
+}
+
+// releaseProcessJob closes a job after its direct child was reaped. Any
+// descendants still alive are killed by KILL_ON_JOB_CLOSE, which is the
+// zero-orphan contract the global job used to provide only at daemon exit.
+func releaseProcessJob(pid int) {
+	jobMu.Lock()
+	job, ok := processJobs[pid]
+	if ok {
+		delete(processJobs, pid)
+	}
+	jobMu.Unlock()
+	if ok {
+		_ = syscall.CloseHandle(job)
+	}
 }
 
 func killProcessTree(h *ProviderHandle, gracePeriod time.Duration) error {
@@ -129,24 +166,32 @@ func killProcessTree(h *ProviderHandle, gracePeriod time.Duration) error {
 		return nil
 	}
 
-	_ = h.Cmd.Process.Kill()
+	terminated := terminateProcessJob(h.PID)
+	if !terminated {
+		_ = h.Cmd.Process.Kill()
+	}
 
 	if h.waitDone == nil {
 		time.Sleep(gracePeriod)
-		_ = h.Cmd.Process.Kill()
+		if !terminated {
+			_ = h.Cmd.Process.Kill()
+		}
 		return nil
 	}
 
 	select {
 	case <-time.After(gracePeriod):
+		// TerminateJobObject is asynchronous; the direct child may still be
+		// unwinding. Kill it too, then wait for the single reaper to observe
+		// the exit.
 		_ = h.Cmd.Process.Kill()
-		// Wait for the single reaper (monitorProcess) to observe the exit.
 		<-h.waitDone
 	case <-h.waitDone:
 	}
 	return nil
 }
 
-// killGroupNow is a no-op here: there is no process group to signal; the
-// caller kills the direct child.
-func killGroupNow(pid int) {}
+// killGroupNow terminates the PID's whole job immediately.
+func killGroupNow(pid int) {
+	_ = terminateProcessJob(pid)
+}

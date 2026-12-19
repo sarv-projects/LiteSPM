@@ -76,3 +76,33 @@ func TestGitCloneTimeoutIsBounded(t *testing.T) {
 		t.Errorf("gitCloneTimeout = %v, which is long enough to read as a hang", gitCloneTimeout)
 	}
 }
+
+// A GitHub token must never be placed in git's argv, where another process
+// can read it for the lifetime of the clone. The credential travels through
+// git's GIT_CONFIG_* environment channel instead; pin that shape so a future
+// edit cannot quietly reintroduce "-c ...extraHeader=...".
+func TestGitHubAuthEnvKeepsTokenOutOfArgv(t *testing.T) {
+	const token = "ghp_example_secret_value"
+	header, encoded, env := githubAuthEnv(token)
+	if !strings.Contains(header, encoded) {
+		t.Fatalf("auth header %q does not carry encoded credential %q", header, encoded)
+	}
+	if strings.Contains(strings.Join(env, " "), token) {
+		t.Fatalf("environment entries contain the raw token: %q", env)
+	}
+	want := map[string]bool{
+		"GIT_CONFIG_COUNT=1": false,
+		"GIT_CONFIG_KEY_0=http.https://github.com/.extraHeader": false,
+		"GIT_CONFIG_VALUE_0=" + header:                          false,
+	}
+	for _, entry := range env {
+		if _, ok := want[entry]; ok {
+			want[entry] = true
+		}
+	}
+	for entry, found := range want {
+		if !found {
+			t.Errorf("githubAuthEnv is missing %q", entry)
+		}
+	}
+}

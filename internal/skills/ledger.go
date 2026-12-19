@@ -125,14 +125,18 @@ func (l *Ledger) SetRoots(roots ...string) {
 }
 
 // withLock runs fn holding the in-process mutex and the cross-process lock.
-func (l *Ledger) withLock(fn func() error) error {
+func (l *Ledger) withLock(fn func() error) (err error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	fl, err := fslock.Acquire(l.path+".lock", fslock.Options{Timeout: ledgerLockTimeout})
 	if err != nil {
 		return fmt.Errorf("lock skills ledger %s: %w", l.path, err)
 	}
-	defer func() { _ = fl.Release() }()
+	defer func() {
+		if relErr := fl.Release(); relErr != nil && err == nil {
+			err = fmt.Errorf("release skills ledger lock %s: %w", l.path+".lock", relErr)
+		}
+	}()
 	return fn()
 }
 

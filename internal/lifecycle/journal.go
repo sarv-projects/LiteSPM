@@ -326,7 +326,10 @@ func rollbackSkillStep(step journalStep) error {
 		}
 		return err
 	}
-	if step.PostDigest != "" && prov.Digest != step.PostDigest {
+	if step.PostDigest == "" {
+		return fmt.Errorf("no post-write digest recorded")
+	}
+	if prov.Digest != step.PostDigest {
 		return fmt.Errorf("skill directory changed after LiteSPM wrote it; refusing to overwrite the newer contents")
 	}
 	if !step.PreExists {
@@ -354,13 +357,23 @@ func rollbackSkillStep(step journalStep) error {
 		_ = os.RemoveAll(staged)
 		return fmt.Errorf("stage backup restore: %w", err)
 	}
-	if err := os.RemoveAll(step.Path); err != nil {
+	var oldMoved string
+	if _, statErr := os.Lstat(step.Path); statErr == nil {
+		oldMoved = filepath.Join(parent, ".litespm-old-"+filepath.Base(staged))
+		if err := os.Rename(step.Path, oldMoved); err != nil {
+			_ = os.RemoveAll(staged)
+			return err
+		}
+	}
+	if err := os.Rename(staged, step.Path); err != nil {
+		if oldMoved != "" {
+			_ = os.Rename(oldMoved, step.Path)
+		}
 		_ = os.RemoveAll(staged)
 		return err
 	}
-	if err := os.Rename(staged, step.Path); err != nil {
-		_ = os.RemoveAll(staged)
-		return err
+	if oldMoved != "" {
+		_ = os.RemoveAll(oldMoved)
 	}
 	return nil
 }

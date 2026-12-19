@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"sync"
 	"time"
 
@@ -71,6 +72,11 @@ func NewFileEncryptedSecretStoreWithKey(vaultPath string, key []byte) (*FileEncr
 
 // DefaultVaultPath returns the platform-standard location of the encrypted secrets vault.
 func DefaultVaultPath() string {
+	for _, env := range []string{"LITESPM_DATA_ROOT", "LITEPSM_DATA_ROOT"} {
+		if root := strings.TrimSpace(os.Getenv(env)); root != "" {
+			return filepath.Join(root, "secrets", "vault.enc")
+		}
+	}
 	if runtime.GOOS == "windows" {
 		if appData := os.Getenv("LOCALAPPDATA"); appData != "" {
 			return filepath.Join(appData, "LiteSPM", "secrets", "vault.enc")

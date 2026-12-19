@@ -85,7 +85,6 @@ type Shim struct {
 	tools       []MCPTool
 	reader      *bufio.Reader
 	writer      io.Writer
-	writeMu     sync.Mutex
 
 	// pending delivers the daemon connection when it is still being made
 	// (a cold daemon loads the whole catalog before it listens). The MCP
@@ -338,7 +337,10 @@ func (s *Shim) HandleRequest(ctx context.Context, req *ipc.Request) *ipc.Respons
 	case "ping":
 		// ping reports connection state truthfully in both modes: standalone
 		// shims answer connected=false rather than pretending to be healthy.
-		result, _ := json.Marshal(map[string]any{"connected": s.client != nil})
+		s.pendingMu.Lock()
+		connected := s.client != nil
+		s.pendingMu.Unlock()
+		result, _ := json.Marshal(map[string]any{"connected": connected})
 		return &ipc.Response{
 			JSONRPC: "2.0",
 			ID:      req.ID,
@@ -391,8 +393,8 @@ func (s *Shim) HandleRequest(ctx context.Context, req *ipc.Request) *ipc.Respons
 			}}
 		}
 		query := strings.TrimSpace(params.Arguments["query"])
-		if len(query) > 240 {
-			query = query[:240]
+		if runes := []rune(query); len(runes) > 240 {
+			query = string(runes[:240])
 		}
 		result, _ := json.Marshal(map[string]any{
 			"description": "Browse the LiteSPM capability catalog using the LiteSPM MCP tools.",
@@ -448,15 +450,6 @@ func (s *Shim) HandleRequest(ctx context.Context, req *ipc.Request) *ipc.Respons
 			},
 		}
 	}
-}
-
-func methodNotFound(req *ipc.Request, method string) *ipc.Response {
-	if req.ID == nil {
-		return nil
-	}
-	return &ipc.Response{JSONRPC: "2.0", ID: req.ID, Error: &ipc.RPCError{
-		Code: ipc.CodeMethodNotFound, Message: fmt.Sprintf("method not found: %s", method),
-	}}
 }
 
 func marketplacePromptText(query string) string {
@@ -1030,7 +1023,7 @@ func FormatInstalledPanel(items []CapabilityItem) string {
 			} else {
 				note = "[External / Detected] (adopt with adopt_capability)"
 			}
-		} else if it.Verified {
+		} else if it.Verified && it.Kind != "skill" {
 			note = "Verified ✓ [Uninstall: litespm install remove " + it.ID + "]"
 		}
 		if !it.IsExternal && row.deployments > 1 {
@@ -1070,7 +1063,16 @@ func standaloneError(tool string) MCPToolResult {
 
 // FormatErrorResult converts any error into a machine-readable JSON error envelope.
 func FormatErrorResult(err error) MCPToolResult {
-	if lpsmErr, ok := err.(*domain.LPSMError); ok {
+	if err == nil {
+		fallbackErr := domain.ErrInternal("unknown error", nil)
+		jsonBytes, _ := fallbackErr.JSON()
+		return MCPToolResult{
+			Content: []MCPContent{{Type: "text", Text: string(jsonBytes)}},
+			IsError: true,
+		}
+	}
+	var lpsmErr *domain.LPSMError
+	if errors.As(err, &lpsmErr) {
 		jsonBytes, _ := lpsmErr.JSON()
 		return MCPToolResult{
 			Content: []MCPContent{{Type: "text", Text: string(jsonBytes)}},

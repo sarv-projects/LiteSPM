@@ -167,7 +167,7 @@ function InstalledTab() {
         <p className="mt-1.5 text-[12.5px] leading-relaxed text-muted-foreground">
           This hosted site cannot read your local LiteSPM ledger. Run{" "}
           <code className="font-mono text-foreground">litespm list --json</code> in your terminal
-          to inspect installed capabilities on v0.6.0, or use the local{" "}
+          to inspect installed capabilities on v{facts.npmVersion}, or use the local{" "}
           <code className="font-mono text-foreground">litespm marketplace</code> viewer (CLI main / next release)
           to browse your ledger in the browser.
         </p>

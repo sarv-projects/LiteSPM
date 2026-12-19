@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils";
 import { displayPackageName } from "@/lib/litespm/format";
 import { useApp } from "@/lib/litespm/router";
 import { shellArg } from "@/lib/litespm/shell";
+import facts from "@/lib/litespm/site-facts.json";
 import type { BundleData, BundleDifficulty, BundlesResponse } from "@/lib/litespm/types";
 import { KindBadge } from "../primitives";
 import { NavLink } from "../nav-link";
@@ -190,7 +191,7 @@ export function BundleCard({
               type="button"
               onClick={copyBundleBar}
               disabled={!primaryCommand}
-              title={`Copy ${forAgent.length} tested install commands for v0.6.0`}
+              title={`Copy ${forAgent.length} tested install commands for v${facts.npmVersion}`}
               aria-label={`Copy ${forAgent.length} install commands for ${bundle.title}`}
               className="inline-flex shrink-0 items-center gap-1 text-[11px] font-medium text-brand hover:underline disabled:opacity-40"
             >
@@ -208,7 +209,7 @@ export function BundleCard({
               className="inline-flex h-8 min-w-[204px] shrink-0 justify-center items-center gap-1.5 whitespace-nowrap rounded-lg bg-brand px-3 text-[12px] font-semibold text-brand-foreground transition-opacity hover:opacity-90 disabled:opacity-40"
             >
               {copiedInstall ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : <Copy className="h-3.5 w-3.5" aria-hidden="true" />}
-              {copiedInstall ? "Copied commands!" : `Copy ${forAgent.length} commands (v0.6.0)`}
+              {copiedInstall ? "Copied commands!" : `Copy ${forAgent.length} commands (v${facts.npmVersion})`}
             </button>
             <button
               type="button"
@@ -258,7 +259,7 @@ export function BundleCard({
             </div>
           )}
           <p className="mt-2 text-[11.5px] text-muted-foreground">
-            Copies {forAgent.length} tested <code className="font-mono text-foreground">litespm install</code> commands for published v0.6.0.
+            Copies {forAgent.length} tested <code className="font-mono text-foreground">litespm install</code> commands for published v{facts.npmVersion}.
             {skipped > 0 ? ` (${skipped} item${skipped === 1 ? "" : "s"} left out for this agent).` : " Each item previews its diff and saves a backup before writing."}
           </p>
         </div>
@@ -378,7 +379,7 @@ export function BundleCard({
                   className="inline-flex h-8 min-w-[176px] justify-center items-center gap-1.5 whitespace-nowrap rounded-lg bg-brand px-3 text-[12px] font-semibold text-brand-foreground transition-opacity hover:opacity-90 disabled:opacity-40"
                 >
                   {copiedInstall ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : <Copy className="h-3.5 w-3.5" aria-hidden="true" />}
-                  {copiedInstall ? "Copied commands!" : `Copy ${forAgent.length} commands (v0.6.0)`}
+                  {copiedInstall ? "Copied commands!" : `Copy ${forAgent.length} commands (v${facts.npmVersion})`}
                 </button>
                 <button
                   type="button"
@@ -391,7 +392,7 @@ export function BundleCard({
                 </button>
               </div>
               <p className="text-[11px] text-muted-foreground">
-                Preview (CLI main / upcoming release): <code className="font-mono text-foreground/80">{previewBundleCommand}</code> — not yet in published npm v0.6.0.
+                Preview (CLI main / upcoming release): <code className="font-mono text-foreground/80">{previewBundleCommand}</code> — not yet in published npm v{facts.npmVersion}.
               </p>
             </div>
           </div>
@@ -401,13 +402,15 @@ export function BundleCard({
   );
 }
 
+let BUNDLES_CACHE: BundlesResponse | null = null;
+
 export function useBundles(initial?: BundlesResponse): {
   data: BundlesResponse | null;
   error: boolean;
   timedOut: boolean;
   retry: () => void;
 } {
-  const [data, setData] = React.useState<BundlesResponse | null>(initial ?? null);
+  const [data, setData] = React.useState<BundlesResponse | null>(initial ?? BUNDLES_CACHE);
   const [error, setError] = React.useState(false);
   const [timedOut, setTimedOut] = React.useState(false);
   const [attempt, setAttempt] = React.useState(0);
@@ -417,7 +420,7 @@ export function useBundles(initial?: BundlesResponse): {
     setAttempt((n) => n + 1);
   }, []);
   React.useEffect(() => {
-    if (initial) return;
+    if (initial || (BUNDLES_CACHE && attempt === 0)) return;
     const controller = new AbortController();
     let didTimeout = false;
     const timeoutId = window.setTimeout(() => {
@@ -427,6 +430,7 @@ export function useBundles(initial?: BundlesResponse): {
     fetch("/api/litespm/bundles", { signal: controller.signal })
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
       .then((response: BundlesResponse) => {
+        BUNDLES_CACHE = response;
         setData(response);
         setError(false);
         setTimedOut(false);
@@ -465,7 +469,7 @@ export function BundlesView({ initial }: { initial?: BundlesResponse } = {}) {
         </h1>
         <p className="mt-3 text-[14.5px] leading-relaxed text-muted-foreground">
           Curated sets of installable MCP servers and agent skills for Web Development, DevOps, and Data Science. Copy tested
-          per-package <code className="font-mono text-foreground">litespm install &lt;id&gt;</code> commands for published v0.6.0
+          per-package <code className="font-mono text-foreground">litespm install &lt;id&gt;</code> commands for published v{facts.npmVersion}
           with diff preview and backup before every write.{" "}
           <NavLink to="/docs/methodology" className="font-medium text-brand hover:underline">
             How we rank and label

@@ -14,12 +14,12 @@
 //
 // # What it deliberately does not do
 //
-// It does not persist invocations. An invocation whose process died with the
-// daemon is worse than a forgotten one, so the asynchronous invocation registry
-// stays where ARCH/34 puts it (DESIGNED) and `invocation.get` /
-// `invocation.cancel` keep failing closed with that reason. `provider.invoke`
-// itself is synchronous, which is what ARCH/06 §4 and the Bridge tool contract
-// (`invoke_capability` -> `{output, isError}`) already specify.
+// It does not itself persist invocation receipts. `provider.invoke` is
+// synchronous and returns the result, which is what ARCH/06 §4 and the Bridge
+// tool contract (`invoke_capability` -> `{output, isError}`) specify; the
+// daemon writes the receipt and serves `invocation.get` / `invocation.cancel`
+// from the ARCH/34 registry, so an id that was never issued is a typed
+// LPSM-INVOCATION-NOT-FOUND rather than a -32601 stub.
 //
 // # Remote (URL) providers
 //
@@ -79,6 +79,7 @@ type options struct {
 	supervisor *provider.Supervisor
 	actor      string
 	hostID     string
+	scope      domain.InstallScope
 	effects    []policy.EffectDeclaration
 	// secrets is the vault a `secret:<ns>/<key>` environment reference is
 	// resolved from. It is nil when the caller has no vault, and a reference
@@ -100,6 +101,15 @@ func WithActor(actor string) Option { return func(o *options) { o.actor = actor 
 
 // WithHostID records the calling host in the policy input.
 func WithHostID(hostID string) Option { return func(o *options) { o.hostID = hostID } }
+
+// WithScope sets the policy scope ("user" | "project"); defaults to domain.ScopeUser.
+func WithScope(scope domain.InstallScope) Option {
+	return func(o *options) {
+		if scope != "" {
+			o.scope = scope
+		}
+	}
+}
 
 // WithEffects replaces the default effect classification of the invocation.
 // The default is conservative (a local process is spawned with the user's
@@ -171,6 +181,10 @@ func (o *options) authorize(ctx context.Context, capabilityID, fingerprint strin
 			fmt.Sprintf("invocation of %s denied: no policy engine configured and the invocation is not classified read-only", capabilityID),
 			map[string]any{"capabilityId": capabilityID})
 	}
+	scope := o.scope
+	if scope == "" {
+		scope = domain.ScopeUser
+	}
 	decision := o.policy.Evaluate(ctx, policy.PolicyInput{
 		Actor:             o.actor,
 		HostID:            o.hostID,
@@ -179,7 +193,7 @@ func (o *options) authorize(ctx context.Context, capabilityID, fingerprint strin
 		CapabilityID:      capabilityID,
 		Effects:           effects,
 		SchemaFingerprint: fingerprint,
-		Scope:             domain.ScopeUser,
+		Scope:             scope,
 	})
 	if decision.Decision == policy.DecisionAllow {
 		return nil

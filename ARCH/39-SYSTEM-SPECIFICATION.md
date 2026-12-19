@@ -6,7 +6,7 @@
 > code and from `ARCH/`. It is written for contributors and reviewers rather than for first-time
 > users. Where it and [STATUS.md](../STATUS.md) disagree, **STATUS.md wins**.
 
-> **Snapshot basis:** reconciled against commit `386aebd` (2026-10-21). The package counts below are
+> **Snapshot basis:** reconciled against commit `dc02df0f` (2026-12-14). The package counts below are
 > `go list ./internal/...` against that tree (`44`); `go list ./...` is `46`, adding `cmd/litespm`
 > and `test/`.
 
@@ -223,8 +223,9 @@ render the installed view as a table. Tool-by-tool state is in [STATUS.md](../ST
 **Installed view (`list_installed`).** The daemon returns ledger-backed installs plus
 **read-only** components detected in the host's own config file. LiteSPM does **not** health-check
 installed capabilities, so no ready/needs-auth/stopped light is asserted: unobserved status renders
-as `— Unknown`. External components are detected; there is **no `Adopt` action** — the label is
-rendered by the panel, but no adopt handler or tool exists (it is `DESIGNED`).
+as `— Unknown`. External components are detected and adoption is **implemented**: the label reads
+`[External / Detected] (adopt with adopt_capability)`, and `adopt_capability` / `litespm adopt`
+take ownership without writing the host config; the change is reversible.
 
 ### 2.5 Capability Schema-Drift & Identity Protection (`WIRED` for the drift gate, `WIRED` for grants)
 *   Upon tool discovery, LiteSPM generates a SHA-256 fingerprint of the tool's input JSON Schema (`schemaFingerprint`).
@@ -376,8 +377,9 @@ litespm init [name] [--dir <path>] [--force]
 litespm version                          version + protocol + build target
 litespm search <query>                   search the local catalog index
 litespm install <id> [--version <v>] [--scope user|project] [--workspace <dir>]
-                                          records a plan + human approval; skills and MCP servers
-                                          install, plugins need artifact wiring (STATUS.md).
+                                          records a plan + human approval; skills, MCP servers
+                                          and pinned-source plugins install; a plugin with no
+                                          fetchable pinned source fails closed (STATUS.md).
                                           --workspace names the project for a project-scope install
                                           (it implies --scope project; the default is the working
                                           directory) and is sealed into the plan

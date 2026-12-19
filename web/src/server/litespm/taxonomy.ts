@@ -1,6 +1,6 @@
 // The editorial goal taxonomy — the browse axis the source categories are not.
 //
-// The sources' own labels put 45,373 of 69,376 rows (65.4%) in one bucket,
+// The sources' own labels put 44,995 of 68,998 rows (65.2%) in one bucket,
 // "Developer Tools", and the next largest is "Agent Skills" (19,209) — a bin
 // and a format. Neither answers the question a reader arrives with ("what
 // can my agent do for me?"). This module maps every row onto a small set of

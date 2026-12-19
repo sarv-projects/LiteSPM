@@ -679,7 +679,11 @@ func (e *Engine) checkHostRegistrations(ctx context.Context) CheckResult {
 		}
 	}
 
-	msg := fmt.Sprintf("%d registered agent hosts detected", readyCount)
+	hostWord := "hosts"
+	if readyCount == 1 {
+		hostWord = "host"
+	}
+	msg := fmt.Sprintf("%d registered agent %s detected", readyCount, hostWord)
 	if readyCount == 0 {
 		// Nothing is connected yet. That is a state to fix, not a state to
 		// congratulate: an all-green report that says "0 hosts" would tell the

@@ -758,14 +758,6 @@ func pluralY(n int) string {
 	return "ies"
 }
 
-func repeat(s string, n int) string {
-	out := make([]byte, 0, len(s)*n)
-	for i := 0; i < n; i++ {
-		out = append(out, s...)
-	}
-	return string(out)
-}
-
 // removeSkillsPicked removes the chosen candidates, one call per recorded scope,
 // and reports the outcome. Shared by the arrow-key and the numbered picker.
 func removeSkillsPicked(opts skillsRemoveOptions, paths *config.PlatformPaths, candidates []removeCandidate, picked []int) {

@@ -366,7 +366,7 @@ function PackageDetailBody({ data }: { data: PackageDetailData }) {
               <span>GitHub</span>
               <ExternalLink className="h-3 w-3 opacity-70" />
             </a>
-          ) : data.url ? (
+          ) : data.url && /^https?:\/\//i.test(data.url) ? (
             <a
               href={data.url}
               target="_blank"
@@ -1100,10 +1100,12 @@ function PackageDetailBody({ data }: { data: PackageDetailData }) {
           {/* Related */}
           {data.related.length > 0 && (
             <section aria-labelledby="related-title">
-              <h2 id="related-title" className="flex flex-wrap items-center gap-2 text-[15px] font-semibold">
-                Related listings
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 id="related-title" className="text-[15px] font-semibold">
+                  Related listings
+                </h2>
                 <RankExplainer />
-              </h2>
+              </div>
               <p className="mt-1 text-[12.5px] text-muted-foreground">
                 Matched on shared vocabulary, kind, goal and category.
               </p>
@@ -1199,7 +1201,7 @@ function PackageDetailBody({ data }: { data: PackageDetailData }) {
                     <code className="font-mono text-[10.5px]">{data.artifact.sha.slice(0, 10)}…</code>
                   </FactRow>
                 )}
-                {data.url && (
+                {data.url && /^https?:\/\//i.test(data.url) && (
                   <FactRow label="Endpoint">
                     <a
                       href={data.url}
@@ -1212,7 +1214,7 @@ function PackageDetailBody({ data }: { data: PackageDetailData }) {
                     </a>
                   </FactRow>
                 )}
-                {data.publisher.url && !data.publisher.url.includes("github.com") && (
+                {data.publisher.url && /^https?:\/\//i.test(data.publisher.url) && !data.publisher.url.includes("github.com") && (
                   <FactRow label="Publisher Site">
                     <a
                       href={data.publisher.url}

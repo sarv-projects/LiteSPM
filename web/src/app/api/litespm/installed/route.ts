@@ -1,7 +1,9 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
+
+import { clientIp, rateLimit, tooManyRequests } from "@/server/litespm/rate-limit";
 
 const execFileAsync = promisify(execFile);
 
@@ -16,7 +18,12 @@ export const dynamic = "force-dynamic";
  * `available: false` and the page tells the reader to run the command locally
  * instead of pretending the list is empty.
  */
-export async function GET() {
+export async function GET(request: NextRequest) {
+  // The body is read-only, but it spawns a local process; cap how often one
+  // caller can ask this instance to do that.
+  const limit = rateLimit(`installed:${clientIp(request)}`, 30, 60_000);
+  if (!limit.allowed) return tooManyRequests(limit);
+
   if (
     process.env.NEXT_RUNTIME === "edge" ||
     typeof (globalThis as { WebSocketPair?: unknown }).WebSocketPair !== "undefined" ||

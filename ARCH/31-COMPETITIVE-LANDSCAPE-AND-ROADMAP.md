@@ -252,7 +252,7 @@ is amended. Leaving both while calling the Go one canonical means the canonical 
 > `canonical_id()`; its `LITESPM_RELEASE_ID` override was removed with the pointer write). The
 > Python builder is no longer a second *release* builder and no longer
 > writes `web/public/v1/*`. The dataset is also no longer "a ~3.4 MB blob the web app
-> bundles": it is 69,376 rows served as build-time artifacts (shard index + fallback shards,
+> bundles": it is 68,998 rows served as build-time artifacts (shard index + fallback shards,
 > product-page buckets, postings index, 68-row display shards — §9), and the compiler now splits
 > an oversized listings/versions kind into transport shards (`ARCH/18` §2.1), so "emits exactly
 > four files" describes the comparison-time state, not the current one.
@@ -262,8 +262,8 @@ is amended. Leaving both while calling the Go one canonical means the canonical 
 > records the decision: the split is ratified — the Python producer owns **ingestion**, the Go
 > builder owns **publication**, and the two are proven to agree, which is what the single-builder
 > rule was protecting. `scripts/test_builder_parity.py` compiles the Go release over the committed
-> dataset and compares it with the producer row by row: on the 2026-10-17 release, **69,376 of
-> 69,376 rows agree** on id, kind, name, summary, version, installability, source, publisher, url
+> dataset and compares it with the producer row by row: on the 2026-12-14 cut, **68,998 of
+> 68,998 rows agree** on id, kind, name, summary, version, installability, source, publisher, url
 > and transport, with **0 differing**, and the harness names the four field-ownership splits the
 > two answer differently by design. Canonical listing ids remain 4-segment, and the Go builder
 > enforces the source vocabulary (`catalogbuild.ProducerSourceIDs`). **What remains** is not a
@@ -418,7 +418,7 @@ Corrections to existing documents. Each is a factually wrong statement today, no
 | R3 | `ARCH/18` §1, §2 | **RESOLVED.** The `index.json`, `shards/`, `items/`, `metadata.json` tree the compiler never emits is now labelled `DESIGNED` at the top of §1 and inline in §2; the emitted subset (`v1/current.json` + `v1/releases/<id>/{manifest,listings,versions}.json`) is stated as the client contract | Done — no action |
 | R4 | `ARCH/18` §4 | **No defect.** The `_headers` CDN policy is implemented in `scripts/deploy-pages.sh:31-42` as a deploy-time build artifact under the gitignored `pages-dist/`. Recorded here because an earlier draft of this document wrongly flagged it — the retraction is in §4.4 | None; do not "fix" |
 | R5 | `REMEDIATION-PLAN.md` | **RESOLVED.** "Where things stand" now cites `ff0a1db` and states the rename and phases 0–3 are committed | Done — no action |
-| R6 | `REMEDIATION-PLAN.md` D4 | "Go `catalogbuild` is the single builder" is contradicted by `scripts/build_full_catalog.py` being the real producer (§4.3) | **RESOLVED (2026-10-19).** D4 is **amended, not reversed** ([ARCH/07 D-022](07-DECISIONS.md#d-022-canonical-catalog-builder-is-the-go-catalogbuild-d4--contested-open)): the Python producer owns ingestion, the Go builder owns publication, and `scripts/test_builder_parity.py` proves the two agree on 69,376 of 69,376 rows. The residual is a backlog row, not a decision — the Go ingest path still has only test callers |
+| R6 | `REMEDIATION-PLAN.md` D4 | "Go `catalogbuild` is the single builder" is contradicted by `scripts/build_full_catalog.py` being the real producer (§4.3) | **RESOLVED (2026-10-19).** D4 is **amended, not reversed** ([ARCH/07 D-022](07-DECISIONS.md#d-022-canonical-catalog-builder-is-the-go-catalogbuild-d4--contested-open)): the Python producer owns ingestion, the Go builder owns publication, and `scripts/test_builder_parity.py` proves the two agree on 68,998 of 68,998 rows. The residual is a backlog row, not a decision — the Go ingest path still has only test callers |
 | R7 | `ARCH/00-INDEX.md` §2 | **RESOLVED.** `18` is registered `Normative for the client path + search contract; DESIGNED for the unbuilt shard tree`, `17` is status-qualified the same way, `16`/`19` are now scoped to the sections their code supports, `19`'s blurb names the real backends, the ADR range is `D-001 through D-025`, and `12` claims "22 tables" (correct) | Done — no action |
 | R8 | `README.md` §5 | **RESOLVED, then extended.** The tree lists `LICENSE` and `NOTICE`, the CLI file listing matches `cmd/litespm` (including `skills_update.go`, `skills_policy.go`), and the ARCH count has since grown to `38 … (00–37)` with `32`–`37` and `scripts/README.md` / `web/README.md` registered | Done — no action |
 | R9 | `ARCH/29` | **RESOLVED.** `ARCH/29` now carries the D1 status note: `internal/connector` was deleted for having zero production importers and no wiring path | Done — no action |
@@ -432,7 +432,7 @@ Corrections to existing documents. Each is a factually wrong statement today, no
 
 | Target | Current | Optimization |
 |---|---|---|
-| `web/data/catalog.json` | **Done for the site, on the measured trigger** — the 69,376-row dataset is no longer hydrated into browser JS: the build emits a shard index + ordered fallback shards, a 256-way product-page partition, a postings index and 68-row display shards, and a first search now costs **2.80 MiB gzip with 0 long tasks** (was 7.03 MiB / 1,113 ms; commit `bc75f1c`, 2026-10-15) | The remaining half is the **binary** client's catalog: `catalog sync` still downloads the full release and local search is `internal/catalog/search.go`; deltas (#43) remain deferred |
+| `web/data/catalog.json` | **Done for the site, on the measured trigger** — the 68,998-row dataset is no longer hydrated into browser JS: the build emits a shard index + ordered fallback shards, a 256-way product-page partition, a postings index and 68-row display shards, and a first search now costs **2.80 MiB gzip with 0 long tasks** (was 7.03 MiB / 1,113 ms; commit `bc75f1c`, 2026-10-15) | The remaining half is the **binary** client's catalog: `catalog sync` still downloads the full release and local search is `internal/catalog/search.go`; deltas (#43) remain deferred |
 | Catalog sync | full release re-download per sequence bump | Delta releases with immutable full snapshots retained for recovery (#43) |
 | Provider stderr | bounded ring buffer exists | Add rate limiting, ANSI stripping, binary detection, UTF-8 validation, secret redaction — and the hard rule that stderr never enters model context (#26) |
 | Resolver | pure DFS, cycle detection | Keep the pure property. Add lockfile-driven resolution so a frozen install skips solving entirely (#8) |
@@ -503,10 +503,11 @@ Until the corresponding phase gate passes, the following may not appear in `READ
 release notes, or any document — in any wording that implies present capability:
 
 1. Any "verified", "audited", or "certified" badge not backed by a real, attributable check.
-   A static scan is a **scan**. `Popularity`, `stars`, or a security score with no source renders as
-   `Not published` (`ARCH/26` §12.4).
-2. Any popularity, install-count, or usage number. The dataset has none; the builder hard-codes
-   `stars: null` on all rows.
+   A static scan is a **scan**. A security score with no source renders as `Not published`. A
+   GitHub star count may render only as the measured count (`ARCH/26` §12.4).
+2. Any install-count, download or usage number. The dataset has none. GitHub stars are the one
+   measured popularity signal (29,073 rows); show them labelled as GitHub stars, never as installs
+   or usage, and never invented.
 3. Any sandbox or isolation claim above the tier actually implemented and reported by `doctor`.
 4. Any implication that arbitrary MCP servers cannot receive credentials (see R10).
 5. Any "unique" or "only" competitive claim. Three of the capabilities in the source analysis that

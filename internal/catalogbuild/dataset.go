@@ -148,11 +148,12 @@ func (a *DatasetArtifact) artifactProblem() string {
 // scripts/build_full_catalog.py (web/data/catalog.json).
 //
 // The dataset is richer than the domain model in ways the domain deliberately
-// refuses to model: web display hints (compatibleHosts, installHint), an
-// upstream `verified` flag, and stars (null everywhere by policy -- see the
-// note at the top of the generator). Fields that have no domain counterpart
-// are not decoded here and are never copied into a listing, so a dataset row
-// cannot smuggle an unrepresentable claim past conversion.
+// refuses to model: web display hints (compatibleHosts, installHint) and an
+// upstream `verified` flag. Stars is decoded and mapped to ScoreStars, so a
+// measured GitHub count survives conversion; null means no count was hydrated,
+// not zero. Fields that have no domain counterpart are not decoded here and
+// are never copied into a listing, so a dataset row cannot smuggle an
+// unrepresentable claim past conversion.
 type DatasetRow struct {
 	ID               string           `json:"id"`
 	Kind             string           `json:"kind"`

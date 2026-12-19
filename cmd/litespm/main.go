@@ -1095,7 +1095,35 @@ func runHostCommand(args []string) {
 			return
 		}
 		showAll := hasFlag(args[1:], "--all") || hasFlag(args[1:], "-a")
+		jsonOut := hasFlag(args[1:], "--json")
 		cwd, _ := os.Getwd()
+		if jsonOut {
+			detected, err := host.DescribeDetection(ctx, cwd)
+			if err != nil {
+				fmt.Fprintf(os.Stderr, "Detection error: %v\n", err)
+				os.Exit(1)
+			}
+			out := detected
+			if !showAll {
+				out = make([]host.DetectRow, 0, len(detected))
+				for _, v := range detected {
+					if v.Configured || v.BinaryPath != "" || v.Registered {
+						out = append(out, v)
+					}
+				}
+			}
+			enc := json.NewEncoder(os.Stdout)
+			enc.SetIndent("", "  ")
+			if err := enc.Encode(map[string]any{
+				"totalSupported": len(detected),
+				"detectedCount":  len(out),
+				"hosts":          out,
+			}); err != nil {
+				fmt.Fprintf(os.Stderr, "JSON encode error: %v\n", err)
+				os.Exit(1)
+			}
+			return
+		}
 		if code := renderHostDetect(ctx, os.Stdout, cwd, showAll); code != 0 {
 			os.Exit(code)
 		}
@@ -5047,34 +5075,57 @@ func buildInstallPlan(ctx context.Context, catClient *catalog.Client, id, versio
 		targetHosts = kept
 		droppedHosts = drops
 		// A project-scope MCP install is written into a project config file,
-		// and only the data-driven targets document one. Refusing here — before
-		// the plan is persisted and before a human is asked to approve it —
-		// beats discovering it at execution time, when the approval has already
-		// been spent (internal/host.SupportsProjectScope is the same predicate
-		// the write itself enforces).
-		if scope == domain.ScopeProject {
-			for _, hostID := range targetHosts {
-				adapter, adapterErr := host.GetAdapter(hostID)
-				if adapterErr != nil {
-					return nil, nil, &ipc.RPCError{Code: ipc.CodeInternalError, Message: adapterErr.Error()}
-				}
+		// and only the data-driven targets document one; conversely, project-only
+		// hosts (such as Ona) have no user-scope config path. When the caller
+		// explicitly named a host (--host / --agent), refuse fail-closed before
+		// persisting the plan. On a default fan-out (e.g., interactive wizard or
+		// bare `litespm install`), filter out hosts that do not support the chosen
+		// scope and record them in droppedHosts, refusing only if zero capable
+		// hosts remain.
+		var scopeKept []string
+		var firstScopeRefusal string
+		for _, hostID := range targetHosts {
+			adapter, adapterErr := host.GetAdapter(hostID)
+			if adapterErr != nil {
+				return nil, nil, &ipc.RPCError{Code: ipc.CodeInternalError, Message: adapterErr.Error()}
+			}
+			if scope == domain.ScopeProject {
 				if !host.SupportsProjectScope(adapter) {
-					return nil, nil, &ipc.RPCError{Code: ipc.CodeInvalidParams,
-						Message: fmt.Sprintf("host %s has no documented project-scope config path, so %s cannot be installed for a single project; install it with --scope user, or choose a host that documents a project file", adapter.Descriptor().DisplayName, id)}
+					msg := fmt.Sprintf("host %s has no documented project-scope config path, so %s cannot be installed for a single project; install it with --scope user, or choose a host that documents a project file", adapter.Descriptor().DisplayName, id)
+					if explicit {
+						return nil, nil, &ipc.RPCError{Code: ipc.CodeInvalidParams, Message: msg}
+					}
+					if firstScopeRefusal == "" {
+						firstScopeRefusal = msg
+					}
+					droppedHosts = append(droppedHosts, hostCapabilityDrop{
+						HostID: hostID,
+						Reason: "no documented project-scope config path",
+					})
+					continue
 				}
-			}
-		} else {
-			for _, hostID := range targetHosts {
-				adapter, adapterErr := host.GetAdapter(hostID)
-				if adapterErr != nil {
-					return nil, nil, &ipc.RPCError{Code: ipc.CodeInternalError, Message: adapterErr.Error()}
-				}
+			} else {
 				if !host.SupportsUserScope(adapter) {
-					return nil, nil, &ipc.RPCError{Code: ipc.CodeInvalidParams,
-						Message: fmt.Sprintf("host %s documents only a project-scope config path, so %s cannot be installed across all projects; install it with --scope project (and --workspace <dir>)", adapter.Descriptor().DisplayName, id)}
+					msg := fmt.Sprintf("host %s documents only a project-scope config path, so %s cannot be installed across all projects; install it with --scope project (and --workspace <dir>)", adapter.Descriptor().DisplayName, id)
+					if explicit {
+						return nil, nil, &ipc.RPCError{Code: ipc.CodeInvalidParams, Message: msg}
+					}
+					if firstScopeRefusal == "" {
+						firstScopeRefusal = msg
+					}
+					droppedHosts = append(droppedHosts, hostCapabilityDrop{
+						HostID: hostID,
+						Reason: "documents only a project-scope config path",
+					})
+					continue
 				}
 			}
+			scopeKept = append(scopeKept, hostID)
 		}
+		if len(scopeKept) == 0 && len(targetHosts) > 0 {
+			return nil, nil, &ipc.RPCError{Code: ipc.CodeInvalidParams, Message: firstScopeRefusal}
+		}
+		targetHosts = scopeKept
 	}
 
 	// A skill writes directories, not config entries, so its destinations are a

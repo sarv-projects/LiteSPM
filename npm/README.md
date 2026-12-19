@@ -53,7 +53,7 @@ command elsewhere). `litespm host remove <id>` removes it again.
 
 ## What you get
 
-- **69,376 catalog listings:** 48,418 MCP servers, 20,320 skills, 638 plugins.
+- **68,998 catalog listings:** 48,040 MCP servers, 20,320 skills, 638 plugins.
 - **52 agent adapters, 81 skill targets;** 47 of the 52 take remote (URL) MCP
   servers. Claude Desktop, Code Studio, iFlow CLI, Mux and ZCode do not document a
   remote entry, so LiteSPM refuses remote entries for them.

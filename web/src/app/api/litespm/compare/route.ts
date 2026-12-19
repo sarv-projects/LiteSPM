@@ -93,7 +93,7 @@ export async function GET(request: NextRequest) {
         installCommand: availability.installable ? `litespm install ${shellArg(row.id)}` : "",
         transport: row.transport ?? null,
         runtime: row.runtime ?? null,
-        url: row.url ?? null,
+        url: row.url && /^https?:\/\//i.test(row.url) ? row.url : null,
         version: row.version ?? null,
         hosts: hosts.slice(0, 8).map((h) => h.name),
         hostCount: hosts.length,

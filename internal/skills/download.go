@@ -393,6 +393,9 @@ func extractTarEntries(r io.Reader, dst string, limits downloadLimits) error {
 		if err != nil {
 			return fmt.Errorf("reading tar archive: %w", err)
 		}
+		if hdr.Typeflag == tar.TypeXGlobalHeader || hdr.Typeflag == tar.TypeXHeader {
+			continue
+		}
 		entries++
 		if entries > limits.extractMaxFiles {
 			return fmt.Errorf("archive contains too many entries (more than %d); set %s to override", limits.extractMaxFiles, extractMaxFilesEnv)

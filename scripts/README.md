@@ -121,7 +121,7 @@ network responses, so producer safety checks do not depend on upstream availabil
   manifests, and the two registries `web/data/hosts.json` + `web/data/skill-targets.json` (run
   `gen_hosts_ts.go` first — if they are unreadable the script warns and publishes **empty** host
   lists).
-- **Outputs.** `web/data/catalog.json` (**69,376 rows** as committed; every listing id passes through
+- **Outputs.** `web/data/catalog.json` (**68,998 rows** as committed; every listing id passes through
   fail-closed `canonical_id()`, which strips query junk/apostrophes and maps everything outside
   `[A-Za-z0-9_.~%+-]` to `-` — an earlier revision shipped six ids the domain grammar rejects) and
   the dataset stats in `web/data/release.json` (`itemCount`, per-kind counts, `hostCompatibility`,
@@ -149,6 +149,8 @@ network responses, so producer safety checks do not depend on upstream availabil
   lives in `catalogbuild.ParseDataset` and runs at release build time), no non-zero exit when output
   is degraded; vendor-source fetch failures are printed as `skipped` and the build continues. By
   documented policy it publishes `stars: null` on every row (no popularity figures are invented).
+  A separate measured hydration step (`web/scripts/hydrate-github-stars.mjs`) may fill a real
+  GitHub count afterwards; the committed 2026-12-14 dataset carries one on 29,073 rows.
 
 ## `gen_hosts_ts.go` — host registries for the web data files
 

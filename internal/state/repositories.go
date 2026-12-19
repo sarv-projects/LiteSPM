@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -825,6 +826,9 @@ func (db *DB) GetProvider(ctx context.Context, providerID string) (*domain.Provi
 		enabled   int
 	)
 	if err := row.Scan(&rec.ProviderID, &rec.InstallID, &rec.ComponentID, &mode, &launchRaw, &rec.AuthProfileID, &enabled); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, domain.ErrNotFound("provider", providerID)
+		}
 		return nil, err
 	}
 	rec.Transport = mode
@@ -869,6 +873,9 @@ func (db *DB) GetCapability(ctx context.Context, capabilityID string) (*domain.C
 	)
 	if err := row.Scan(&rec.CapabilityID, &rec.ProviderID, &rec.Name, &rec.Description,
 		&rec.InputSchemaJSON, &rec.SchemaFingerprint, &at); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, domain.ErrNotFound("capability", capabilityID)
+		}
 		return nil, err
 	}
 	rec.DiscoveredAt = at
@@ -934,7 +941,6 @@ func (db *DB) SaveCapabilityExec(ctx context.Context, ex Execer, c *domain.Capab
 		description = excluded.description,
 		schema_fingerprint = excluded.schema_fingerprint,
 		input_schema_json = excluded.input_schema_json,
-		discovered_at = excluded.discovered_at,
 		status = 'active';`
 
 	_, err := ex.ExecContext(ctx, query,

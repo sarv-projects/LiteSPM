@@ -4,15 +4,10 @@ import * as React from "react";
 import {
   ChevronLeft,
   ChevronRight,
-  Cloud,
-  Database,
   Filter,
   GitCompareArrows,
-  Github,
-  Globe,
   Search,
   SlidersHorizontal,
-  Terminal,
   X,
 } from "lucide-react";
 
@@ -299,35 +294,6 @@ export function CatalogBrowser({ query, tab }: { query: ExploreQuery; tab: Marke
 
   return (
     <div>
-      {/* Task-oriented search suggestions */}
-      <div className="mb-4 w-full max-w-full overflow-hidden">
-        <div className="flex w-full max-w-full items-center gap-2 overflow-x-auto pb-1 text-[12.5px] no-scrollbar sm:flex-wrap sm:overflow-visible sm:pb-0">
-          <span className="shrink-0 text-muted-foreground font-medium text-[12px]">What do you want your agent to do?</span>
-          {[
-            { label: "GitHub & Issues", q: "github", Icon: Github },
-            { label: "Web Browsing & Scraping", q: "browser puppeteer", Icon: Globe },
-            { label: "Database & SQL", q: "postgres sqlite sql", Icon: Database },
-            { label: "Cloud & Containers", q: "docker kubernetes aws", Icon: Cloud },
-            { label: "Terminal & Scripts", q: "bash python shell", Icon: Terminal },
-          ].map((task) => (
-            <button
-              key={task.q}
-              type="button"
-              onClick={() => setParam("q", task.q)}
-              className={cn(
-                "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11.5px] font-medium transition-colors hover:border-brand/50 hover:bg-muted/40",
-                query.q === task.q
-                  ? "border-brand bg-brand-soft text-brand font-semibold"
-                  : "border-border/70 bg-card text-muted-foreground hover:text-foreground",
-              )}
-            >
-              <task.Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span>{task.label}</span>
-            </button>
-          ))}
-        </div>
-      </div>
-
       {/* Search + sort */}
       <div className="flex w-full min-w-0 flex-wrap items-center gap-2">
         <label className="relative flex h-11 min-w-0 basis-full sm:basis-auto sm:min-w-[14rem] sm:flex-1 items-center gap-2.5 rounded-xl border border-border/80 bg-card px-3.5 focus-within:border-brand/60">
@@ -411,11 +377,19 @@ export function CatalogBrowser({ query, tab }: { query: ExploreQuery; tab: Marke
             />
             Installable only
           </label>
-          {query.host && (
-            <FilterPill active onClick={() => setParam("host", undefined)} title="Remove the host filter">
-              Host: {query.host} <X className="h-3 w-3" aria-hidden="true" />
-            </FilterPill>
-          )}
+          <button
+            type="button"
+            aria-pressed={query.transport === "remote"}
+            onClick={() => setParam("transport", query.transport === "remote" ? undefined : "remote")}
+            className={cn(
+              "inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-1.5 text-[12.5px] font-medium transition-colors",
+              query.transport === "remote"
+                ? "border-brand/60 bg-brand-soft text-brand font-semibold"
+                : "border-border/80 bg-card text-muted-foreground hover:border-brand/40 hover:text-foreground",
+            )}
+          >
+            Remote only
+          </button>
           {activeCount > 0 && (
             <button
               type="button"
@@ -435,12 +409,12 @@ export function CatalogBrowser({ query, tab }: { query: ExploreQuery; tab: Marke
         >
           {status}
           {data && !failed && (
-            <span className="block text-[11px] text-muted-foreground/80">
-              (same-name listings from different publishers are merged){" "}
+            <>
+              {" · "}
               <NavLink to="/docs/methodology" className="underline underline-offset-2 hover:text-foreground">
                 Why?
               </NavLink>
-            </span>
+            </>
           )}
         </p>
       </div>
@@ -554,7 +528,7 @@ export function CatalogBrowser({ query, tab }: { query: ExploreQuery; tab: Marke
             </div>
           ) : data && data.items.length > 0 ? (
             <>
-              {(query.q || query.goal || query.category || query.publisher || query.host || query.installable === "1" || selectedAgent) && (
+              {(query.q || query.goal || query.category || query.publisher || query.host || query.installability || query.transport || selectedAgent) && (
                 <div className="mb-4 flex flex-wrap items-center gap-1.5" aria-label="Active filters">
                   {selectedAgent && !query.host && (
                     <button
@@ -562,7 +536,7 @@ export function CatalogBrowser({ query, tab }: { query: ExploreQuery; tab: Marke
                       onClick={() => setSelectedAgent(null)}
                       className="inline-flex items-center gap-1 rounded-full border border-brand/40 bg-brand-soft px-2.5 py-1 text-[11.5px] font-medium text-brand hover:bg-brand/15"
                     >
-                      Agent: {selectedAgent} <X className="h-3 w-3" />
+                      Target agent: {selectedAgent} <X className="h-3 w-3" />
                     </button>
                   )}
                   {query.host && (
@@ -581,15 +555,6 @@ export function CatalogBrowser({ query, tab }: { query: ExploreQuery; tab: Marke
                       className="inline-flex items-center gap-1 rounded-full border border-border/70 bg-card px-2.5 py-1 text-[11.5px] hover:border-brand/40"
                     >
                       Goal: {query.goal} <X className="h-3 w-3" />
-                    </button>
-                  )}
-                  {query.installable === "1" && (
-                    <button
-                      type="button"
-                      onClick={() => setParam("installable", "0")}
-                      className="inline-flex items-center gap-1 rounded-full border border-border/70 bg-card px-2.5 py-1 text-[11.5px] hover:border-brand/40"
-                    >
-                      Installable only <X className="h-3 w-3" />
                     </button>
                   )}
                   {query.q && (

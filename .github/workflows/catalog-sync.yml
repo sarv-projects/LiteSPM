@@ -67,11 +67,16 @@ jobs:
         run: |
           python3 scripts/check_catalog_coherence.py
 
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.2.4"
+
       - name: Verify Web Build
         working-directory: ./web
         run: |
-          npm ci
-          npm run build
+          bun install --frozen-lockfile
+          bun run build
 
       - name: Commit & Push Catalog Updates
         run: |

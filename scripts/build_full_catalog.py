@@ -337,18 +337,20 @@ class _SourceRedirectHandler(urllib.request.HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 # NOTE ON POPULARITY DATA
-# This builder deliberately publishes NO star / download / popularity figures.
-# The upstream sources it reads (awesome-mcp-servers markdown lists, skills
-# directories) do not expose machine-readable star counts, and an earlier
-# revision of this file invented them -- a hard-coded table plus a
-# `hash(slug)`-derived fallback. That produced numbers that looked like real
-# adoption data, ranked the public index by them, and mis-attributed a
-# 41,200-star plugin to this project's own repository.
+# This builder deliberately publishes NO invented star / download / popularity
+# figures. The upstream sources it reads (awesome-mcp-servers markdown lists,
+# skills directories) do not expose machine-readable star counts, so every row
+# it emits carries "stars": None. A separate measured hydration step
+# (web/scripts/hydrate-github-stars.mjs) may replace null with a real GitHub
+# GraphQL stargazerCount for a row whose repository it can resolve; it never
+# estimates, and null still means "not published" (0 would read as a measured
+# zero). An earlier revision of this file invented figures -- a hard-coded
+# table plus a `hash(slug)`-derived fallback. That produced numbers that looked
+# like real adoption data, ranked the public index by them, and mis-attributed
+# a 41,200-star plugin to this project's own repository.
 #
-# The rule is: publish a signal only when it is measured. `stars` is therefore
-# null everywhere, and the web UI renders "not published" rather than a number.
-# If a real star signal is ever ingested from an API, set it here and nowhere
-# else.
+# The rule is: publish a signal only when it is measured. The producer emits
+# null; only a measured API read may fill a value.
 
 # HOST COMPATIBILITY
 # A capability's host list must come from a registry, not from a constant typed
@@ -3763,10 +3765,11 @@ def build_full_catalog(refresh=False, skip_sources=frozenset(), only_source=None
 
     # Sort catalog deterministically.
     #
-    # No popularity ranking: `stars` is null for every row (see the note at the
-    # top of this file), so there is nothing to rank by. Ordering is
-    # verified-publisher first, then kind, then name -- all measured facts, all
-    # stable across runs and machines.
+    # No popularity ranking at producer time: `stars` is null for every row
+    # until a measured hydration step (see the note at the top of this file),
+    # so there is nothing to rank by here. Ordering is verified-publisher first,
+    # then kind, then name -- all measured facts, all stable across runs and
+    # machines.
     kind_order = {"mcp": 0, "skill": 1, "plugin": 2}
     items.sort(key=lambda i: (
         0 if i.get("publisher", {}).get("verified", False) else 1,

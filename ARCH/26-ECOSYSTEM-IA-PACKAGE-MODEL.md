@@ -5,9 +5,9 @@ A normative decision record for reshaping the public LiteSPM Market website and 
 > **Route note (2026-11-10).** The `/explore` page named below was merged into `/marketplace`; read every
 > `/explore` reference in this document as `/marketplace`.
 
-> **Snapshot basis:** reconciled against commit `386aebd` (2026-10-21). The §4 "v1 reality" column is
-> the site's actual code at that tree; a component path named here exists in the tree unless the row
-> says it was deleted.
+> **Snapshot basis:** reconciled against commit `dc02df0f` (2026-12-14). The §4 "v1 reality"
+> column is the site's actual code at that tree; a component path named here exists in the tree
+> unless the row says it was deleted.
 
 ---
 
@@ -143,11 +143,11 @@ The `agent-runtime` value is deferred as a *distinct* type only; v1 expresses in
 
 ### 3.4.2 v1 type support status (data reality)
 
-Which v1 types are backed by real rows in the current catalog (`web/data/catalog.json`, probe 2026-10-13: **69,376** rows — 48,418 `mcp`, 20,320 `skill`, 638 `plugin`):
+Which v1 types are backed by real rows in the current catalog (`web/data/catalog.json`, probe 2026-12-14: **68,998** rows — 48,040 `mcp`, 20,320 `skill`, 638 `plugin`):
 
 | v1 type | v1 catalog data | Rendering rule |
 |---|---|---|
-| `mcp` | Yes — 48,418 rows | Normal listing |
+| `mcp` | Yes — 48,040 rows | Normal listing |
 | `skill` | Yes — 20,320 rows | Normal listing |
 | `plugin` | Yes — 638 rows | Normal listing |
 | `agent` | No rows | Render as "no packages yet"; never fabricate entries |
@@ -202,23 +202,23 @@ The current implementation is a v1 discovery catalog. The gaps below are factual
 
 | Concern | v1 reality | Evidence | Gap vs target |
 |---|---|---|---|
-| Top-level classification | Nine-value enum: `{plugin, mcp, skill, connector, agent, rule, hook, tool, lsp}` | `internal/domain/models.go` (`KindPlugin`, `KindMCP`, `KindSkill`, `KindConnector`, `KindAgent`, `KindRule`, `KindHook`, `KindTool`, `KindLSP`) | Target `type` enum of eight v1 values (§3.4), with deferred values in §3.4.1; `connector` exists in Go but is a deferred v2 value and never appears in the shipped dataset (all 69,376 rows carry only `mcp`/`skill`/`plugin`) |
+| Top-level classification | Nine-value enum: `{plugin, mcp, skill, connector, agent, rule, hook, tool, lsp}` | `internal/domain/models.go` (`KindPlugin`, `KindMCP`, `KindSkill`, `KindConnector`, `KindAgent`, `KindRule`, `KindHook`, `KindTool`, `KindLSP`) | Target `type` enum of eight v1 values (§3.4), with deferred values in §3.4.1; `connector` exists in Go but is a deferred v2 value and never appears in the shipped dataset (all 68,998 rows carry only `mcp`/`skill`/`plugin`) |
 | Web kind set | Three values: `"mcp" \| "skill" \| "plugin"` | `web/lib/telemetry.ts` (`Listing["kind"]`) | Web drops `connector` and the five zero-row v1 types; must align to the type taxonomy |
-| Shipped dataset kinds | 48,418 `mcp`, 20,320 `skill`, 638 `plugin` (69,376 total, probe 2026-10-13) | `web/data/catalog.json` | No rows for the other v1 types (`agent`, `rule`, `hook`, `tool`, `lsp`) despite `ComponentKind` supporting some; deferred values (§3.4.1) are not tracked in v1 |
+| Shipped dataset kinds | 48,040 `mcp`, 20,320 `skill`, 638 `plugin` (68,998 total, probe 2026-12-14) | `web/data/catalog.json` | No rows for the other v1 types (`agent`, `rule`, `hook`, `tool`, `lsp`) despite `ComponentKind` supporting some; deferred values (§3.4.1) are not tracked in v1 |
 | Component kinds | `skill, mcp-provider, hook, command, agent-definition, agent, rule, tool, lsp, asset` | `internal/domain/models.go` (`ComponentKind`) | Component kinds cover all eight v1 types plus legacy `command`/`agent-definition`/`asset`, but are not surfaced to web |
 
 ### 4.2 Dataset fields vs target
 
-`web/data/catalog.json` rows carry exactly (69,376 rows, checked 2026-10-15):
+`web/data/catalog.json` rows carry exactly (68,998 rows, checked 2026-12-14):
 
 ```text
 id, name, slug, kind, summary, category, publisher{name,verified,url},
-stars (present on all rows, null on all rows — no popularity signal),
+stars (present on all rows; a measured GitHub count on 29,073, null otherwise),
 version, command, args, transport, runtime (mcp rows),
 skillSource (skill rows), compatibleHosts (plugin rows),
-source (the producing SourceID, on all 69,376 rows),
-installability (all rows; "metadata_verified" on 26,803: 25,401 mcp, 764 skill, 638 plugin),
-url (present on 40,083 rows, non-null on 25,401), upstreamTransportHint (1,665 rows),
+source (the producing SourceID, on all 68,998 rows),
+installability (all rows; "metadata_verified" on 55,178: 39,306 mcp, 15,482 skill, 390 plugin),
+url (present on 41,633 rows, non-null on 25,560), upstreamTransportHint (778 rows),
 installHint (446 rows)
 ```
 
@@ -230,9 +230,9 @@ installHint (446 rows)
 | usage / installs | **No** | no field in dataset or domain | `Not published` until a real telemetry source exists |
 | `updatedAt` / maintenance | **No** — only `version`; no dates at all | `catalog.json` keys | `Not published`; do not infer from stars |
 | security | **No** dedicated signal | `catalog.json` keys | Separate provenance signals (§7.4), not one score |
-| stars | **Absent as a signal** — `stars` key is present on all 69,376 rows but `null` on all rows; 0 non-null values | `web/data/catalog.json` key-frequency scan; `scripts/build_full_catalog.py` (sets `"stars": None`, no popularity ranking) | Keep as **not published**; never present stars as a trust/usage signal (§12.4) |
+| stars | **Measured on 29,073 rows** — the key is present on all 68,998 rows; 29,073 carry a real GitHub count and the rest are `null` | `web/data/catalog.json` key-frequency scan; `web/scripts/hydrate-github-stars.mjs` (GitHub GraphQL; no estimates); `scripts/build_full_catalog.py` emits `null` | Render as a **GitHub star count**, never as installs, usage, trust or security (§12.4) |
 | `categories` | Single flat `category` string, 64 distinct values | `catalog.json`; `web/lib/telemetry.ts` (`categoryFacets`) | Replace with hierarchical categories + tags |
-| `testedHosts` | **No longer a field.** The former string array of display names was dropped from the dataset; compatibility is `compatibleHosts` (plugin rows) plus the registry-derived chips | `catalog.json` key scan (2026-10-15) | Replace with per-host compatibility facts carrying evidence level |
+| `testedHosts` | **No longer a field.** The former string array of display names was dropped from the dataset; compatibility is `compatibleHosts` (plugin rows) plus the registry-derived chips | `catalog.json` key scan (2026-12-14) | Replace with per-host compatibility facts carrying evidence level |
 | `publisher.verified` | Boolean, set by the builder | `catalog.json` | Replace with separate source-verified / publisher-verified signals |
 
 ### 4.3 Trust signal status (fixed — verify, do not regress)
@@ -347,7 +347,7 @@ The site is a static export (`web/next.config.ts`: `output: "export"`, `trailing
 
 `wrangler.toml` routes every `/package/*` request to `worker/index.js` (`run_worker_first`, `compatibility_date = "2026-09-01"`), which serves the requested shape: a real pre-rendered page where the bounded set has one, and the shipped shell with the entry's own `<title>`, description, canonical, Open Graph tags, JSON-LD and no-JS identity block otherwise. The Worker resolves the key (`slug` when globally unique, else the full `id`) against the same `/data/pkg/<bucket>.json` files the client uses; `web/app/package/page.tsx` reads the pathname as well as the query, because the Worker is transparent and leaves `window.location.search` empty for a path visit. `scripts/deploy-pages.sh` no longer writes the old `/package/:slug /package/ 200` `_redirects` proxy — it was applied before assets and rewrote the route's own `/package/index.txt` RSC payload to HTML, forcing every entry click into a hard navigation; the Worker owns that shape now.
 
-**Build-size risk (explicit):** the shipped dataset has **69,376 items**. Per-item static pages (`generateStaticParams` over all items) would add at least one HTML file per item, plus assets. The catalog builder is expected to grow. Cloudflare Pages is limited to **20,000 files per project** ([09 — Research](09-RESEARCH.md) §7). Per-item static pages are therefore **not adopted** unless a static-param budget is explicitly approved (e.g. prerender only the top N by a real signal, with the rest served via the query route). This document rejects unbounded `generateStaticParams` for the full catalog; the one bounded exception is `/agents/<id>/`, whose 50 bridge hosts are a closed registry.
+**Build-size risk (explicit):** the shipped dataset has **68,998 items**. Per-item static pages (`generateStaticParams` over all items) would add at least one HTML file per item, plus assets. The catalog builder is expected to grow. Cloudflare Pages is limited to **20,000 files per project** ([09 — Research](09-RESEARCH.md) §7). Per-item static pages are therefore **not adopted** unless a static-param budget is explicitly approved (e.g. prerender only the top N by a real signal, with the rest served via the query route). This document rejects unbounded `generateStaticParams` for the full catalog; the one bounded exception is `/agents/<id>/`, whose 52 bridge hosts are a closed registry.
 
 **Adopted:** a bounded, curated pre-render set (`web/lib/packageEntries.ts`: the installable publisher-manifest rows, capped for the file budget — 4,000 entries at the 2026-10-15 snapshot, 8,000 files) plus the edge Worker (`worker/index.js`) described in §6.3, which carries every other entry's identity into the one shell. The export stays at ~14,865 files; every key's URL answers with that entry in the served HTML, and the sitemap lists exactly the pages the build wrote.
 
@@ -381,7 +381,7 @@ Filter groups:
 | Runtime | node / python / docker / binary / … |
 | Platform | win / mac / linux |
 | License | SPDX (only when present; otherwise excluded from facet) |
-| Popularity | **No v1 facet.** No popularity signal exists in the dataset; stars/installs render `Not published` and the sort mode is omitted rather than shown with fabricated zeroes (see §12.4) |
+| Popularity | **Measured GitHub stars only.** 29,073 rows carry a real star count; no install/download signal exists. Stars may render and sort as GitHub stars; `most installed`/`trending` stay disabled rather than shown with fabricated zeroes (see §12.4) |
 | Recently updated | Only when `updatedAt` is genuinely present |
 
 Sort: **relevance · trending · most installed · recently updated · newest**.
@@ -392,7 +392,7 @@ Rules:
 
 ### 7.3 `/package/<slug>` — detail
 
-Identity block (npm-style): icon/avatar, canonical name (monospace), publisher, type tag, category tag, one-line summary, `Available from` source list (§9), version. No stars: the dataset carries no popularity signal, so any popularity slot renders `Not published` (§12.4).
+Identity block (npm-style): icon/avatar, canonical name (monospace), publisher, type tag, category tag, one-line summary, `Available from` source list (§9), version. GitHub stars render when measured (29,073 rows); a row without one renders `Not published` (§12.4).
 
 Compatibility matrix: rows = consumer hosts, columns = status (`verified` / `compatible` / `unknown`) and evidence (`declared` / `tested` / `none`). This is the primary differentiator and must be visible without scrolling past the fold on desktop.
 
@@ -445,10 +445,10 @@ Restrained, Docker/Cursor-style; information-dense, no marketing chrome.
 ```
 
 Rules:
-*   Elements: icon/avatar, name, publisher, 1–2 line description, **exactly two tags** (type + category), host-compatibility chips. No stars or install counts: the dataset has no popularity signal.
+*   Elements: icon/avatar, name, publisher, 1–2 line description, **exactly two tags** (type + category), host-compatibility chips. No install counts; a measured GitHub star count may be shown for rows that carry one.
 *   **No oversized install CTA.** Clicking the card opens `/package/?slug=…`. Install lives on the detail page.
 *   Package names and commands render in monospace.
-*   Popularity renders `Not published` until a real usage source exists (§12.4).
+*   Popularity renders a measured GitHub star count when present; otherwise `Not published`. Install/usage counts remain unpublished (§12.4).
 *   The whole card is one keyboard-focusable link with a visible focus ring (WCAG 2.2).
 
 ---
@@ -495,7 +495,7 @@ Organised by change class. Each row: **item · why · target milestone** (M1 web
 | Compatibility-first card and detail layout | The one durable differentiator | M1 |
 | Separate provenance signals instead of one score | Honest, auditable trust UX | M3 |
 | Hierarchical categories + tags | 64 flat categories are unusable as navigation | M1 (route), M2 (data) |
-| Query-route detail pages instead of per-item static pages | 69,376 items vs 20k file limit | M1 |
+| Query-route detail pages instead of per-item static pages | 68,998 items vs 20k file limit | M1 |
 | Website and TUI as distinct surfaces | Different state models and audiences | M1/M5 |
 
 ### 11.2 Add
@@ -532,7 +532,7 @@ Organised by change class. Each row: **item · why · target milestone** (M1 web
 | Catalog builder output to emit v2 shape (`type`/`source`/`compatibility`) | Data must lead UI | M2 |
 | `ARCH/25` navigation and detail references to match this document | Doc drift | M1 |
 | `ARCH/00-INDEX` to register this document | Discoverability | Done (registered with 26–30) |
-| Stars absent: render `Not published` | `stars` is `null` on all 69,376 rows; no popularity signal exists | M3 |
+| Stars measured: render the hydrated GitHub count, labelled | `stars` is non-null on 29,073 of 68,998 rows; no fabricated value is allowed | Done (hydrated 2026-12-14) |
 | `VerificationSummary` stays `unverified` unless evidenced | Fixed — all 8 adapters emit `unverified`; regression-pinned, do not regress | M3 |
 
 ### 11.5 Remove
@@ -609,7 +609,7 @@ No surface may display, sort by, or rank on a usage, install-count, download, se
 *   omit the facet, or
 *   render an explicit `Not published` / `Unknown` empty state.
 
-The v1 dataset contains **no popularity signal**: `stars` is present on all 69,376 rows but `null` on every row, and the builder hard-codes `"stars": null`. Stars MUST therefore render as `Not published` — never as illustrative, estimated, or seeded values, and never as a trust or usage signal. Review counts, "verified" checkmarks, and security grades are forbidden until a real source exists.
+The v1 dataset carries **one measured popularity signal**: a GitHub star count on 29,073 of 68,998 rows, hydrated from the GitHub API; every other row carries `null`. A star count MUST be rendered as a GitHub star count (and may be used for a stars sort or a weighted rank component) — never as installs, downloads, usage, trust or a security score, and never estimated, seeded or inferred. `null` means `Not published`, not zero. Install counts, download counts, review counts, "verified" checkmarks, and security grades remain forbidden until a real attributable source exists.
 
 ---
 

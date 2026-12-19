@@ -71,7 +71,9 @@ jobs:
       - name: Check Node.js Entry Points
         run: |
           node --check npm/bin/litespm.js
+          node --check npm/bin/skills.js
           node --check npm/scripts/install-binary.js
+          node --check npm/scripts/uninstall-binary.js
 
       # The installer is the only place this project executes a downloaded
       # native binary, so its refusal paths are tested rather than assumed.
@@ -221,7 +223,7 @@ jobs:
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
         with:
-          bun-version: latest
+          bun-version: "1.2.4"
 
       - name: Install Web Dependencies
         working-directory: ./web

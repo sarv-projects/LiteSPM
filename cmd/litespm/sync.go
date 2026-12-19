@@ -327,8 +327,13 @@ func executeSync(ctx context.Context, out io.Writer, opts syncOptions) (*syncRep
 			if detErr != nil || cfgPath == "" {
 				continue
 			}
-			if _, statErr := os.Stat(cfgPath); statErr != nil {
-				continue
+			_, statErr := os.Stat(cfgPath)
+			binPath := ""
+			if statErr != nil {
+				binPath = host.DetectHostBinary(desc.HostID)
+				if binPath == "" {
+					continue
+				}
 			}
 
 			report.AgentsDetected++
@@ -399,7 +404,7 @@ func executeSync(ctx context.Context, out io.Writer, opts syncOptions) (*syncRep
 				if detErr != nil || cfgPath == "" {
 					continue
 				}
-				if _, statErr := os.Stat(cfgPath); statErr != nil {
+				if _, statErr := os.Stat(cfgPath); statErr != nil && host.DetectHostBinary(desc.HostID) == "" {
 					continue
 				}
 				detectedHostIDs = append(detectedHostIDs, desc.HostID)

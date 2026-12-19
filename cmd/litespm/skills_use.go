@@ -225,9 +225,10 @@ func runSkillsUseTo(out, errOut io.Writer, stdin io.Reader, interactive bool, ar
 	// plain DiscoverSkills here would have meant a source that installs fine
 	// with `add` reporting "No usable skills found" with `use` — the same
 	// source, two answers.
-	scanRoot := workRoot
-	if src.Subpath != "" {
-		scanRoot = filepath.Join(workRoot, filepath.FromSlash(src.Subpath))
+	scanRoot, err := resolveSkillScanRoot(workRoot, src.Subpath)
+	if err != nil {
+		fmt.Fprintf(errOut, "Error: %v\n", err)
+		return 1
 	}
 	found, err := skills.DiscoverSkillsIncludingRoot(scanRoot)
 	if err != nil {

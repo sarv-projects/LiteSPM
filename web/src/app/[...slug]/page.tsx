@@ -67,7 +67,7 @@ const packageDetail = cache((key: string) => getPackageDetail(key));
 
 const listings = `${Math.floor(facts.listings / 1000)}k+`;
 
-export const DOC_SECTIONS_META: Record<string, { title: string; description: string }> = {
+const DOC_SECTIONS_META: Record<string, { title: string; description: string }> = {
   introduction: {
     title: "Introduction · LiteSPM Documentation",
     description: "Overview of LiteSPM, the package manager for AI agents, and how it connects to agent hosts.",

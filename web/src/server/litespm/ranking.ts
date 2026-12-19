@@ -21,17 +21,19 @@
  *   Record quality ................ 0–12  endpoint, tools, readme, command,
  *                                         version
  *   Description substance ......... 0–5   >=120 chars: 5, >=60: 4, >=25: 2, >=10: 1
- *   GitHub stars (when present) ... 0–15  log scale — future-proof: blends in
- *                                         automatically when counts are present
+ *   GitHub stars (when measured) .. 0–15  log scale of the measured count;
+ *                                         absent = 0 points
  *   Junk penalty .................. −45   symbol-initial names, HTTP-header
  *                                         fragments, non-scope "@" names —
  *                                         the SEO/parse-artifact band
  *
  * Exact sum of rubric maximums: 35 + 18 + 15 + 12 + 5 + 15 = 100 points.
  *
- * No popularity data (stars, installs) exists in this dataset, so within an
- * identical editorial standing results tie — the rank sort breaks ties with a
- * junk-aware name bucket, not raw locale order, so artifacts never float up.
+ * GitHub stars are a measured signal when present (hydrated from the GitHub
+ * API), so they contribute up to 15 points; no install or download counts
+ * exist. Within an identical editorial standing and star count results tie —
+ * the rank sort breaks ties with a junk-aware name bucket, not raw locale
+ * order, so artifacts never float up.
  */
 
 import type { Listing } from "./types";

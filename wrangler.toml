@@ -1,6 +1,6 @@
-# The website is a Next.js standalone app on Vercel. This origin owns the
-# signed /v1 catalog release tree and redirects every other path to the app
-# origin (WEB_ORIGIN below). See worker/index.js.
+# The website is a Next.js standalone app deployed on Cloudflare Workers. This
+# origin owns the signed /v1 catalog release tree and redirects every other
+# path to the app origin (WEB_ORIGIN below). See worker/index.js.
 name = "litespm"
 compatibility_date = "2026-09-01"
 

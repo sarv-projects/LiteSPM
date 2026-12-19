@@ -18,10 +18,10 @@
   "skillTargets": 81,
   "catalogRows": 68998,
   "listings": 68933,
-  "mcpServers": 48418,
+  "mcpServers": 48040,
   "skills": 20320,
   "plugins": 638,
-  "releaseId": "rel-2026-12-10-01",
+  "releaseId": "rel-2026-12-14-01",
   "npmVersion": "0.6.0",
   "bridgeTools": 13
 }

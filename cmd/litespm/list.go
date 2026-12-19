@@ -1115,8 +1115,16 @@ func renderHeaderCard(w io.Writer, report *inventoryReport, fl listFlags) {
 
 	title := uiAccentS.Bold(true).Render("◆ LiteSPM") + uiDim.Render("  ·  Capabilities & Deployment Overview")
 
-	metric1 := lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("#a6e3a1")).Render(fmt.Sprintf("%d unique capabilities", report.Counts.UniqueCapabilities))
-	metric2 := lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("#89b4fa")).Render(fmt.Sprintf("%d deployments across agents", report.Counts.Deployments))
+	capWord := "unique capabilities"
+	if report.Counts.UniqueCapabilities == 1 {
+		capWord = "unique capability"
+	}
+	depWord := "deployments"
+	if report.Counts.Deployments == 1 {
+		depWord = "deployment"
+	}
+	metric1 := lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("#a6e3a1")).Render(fmt.Sprintf("%d %s", report.Counts.UniqueCapabilities, capWord))
+	metric2 := lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("#89b4fa")).Render(fmt.Sprintf("%d %s across agents", report.Counts.Deployments, depWord))
 
 	metrics := metric1 + uiDim.Render("  ·  ") + metric2
 	if report.Counts.Unplaced > 0 {

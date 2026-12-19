@@ -7,14 +7,16 @@
 > the **current** code shape first and the **target** shape second. Where the two differ, they are
 > labelled as a known mismatch — this document never claims conformance it cannot demonstrate.
 >
-> **Snapshot basis:** reconciled against commit `386aebd` (2026-10-21). The live-origin figures below
-> are the probe of 2026-10-21 (`rel-2026-10-21-01`, sequence 151).
+> **Snapshot basis:** reconciled against commit `dc02df0f` (2026-12-14). The committed pointer is
+> `rel-2026-12-14-01` (sequence 156, 68,998 items); the canonical origin serves
+> `rel-2026-12-10-01` (sequence 155) and the legacy Worker serves `rel-2026-10-21-01`
+> (sequence 151, 69,376 items).
 
 ## 1. Static Catalog API (v1)
 
 Public discovery metadata is distributed as immutable HTTPS static JSON served from a Cloudflare
 Worker static-assets deployment (`wrangler.toml`); the origin the client defaults to is
-`https://litespm.sarveshbh-2022.workers.dev` (`internal/config/config.go:24`).
+`https://litespm-web.sarveshbh-2022.workers.dev` (`internal/config/config.go:22`).
 
 ### 1.1 Endpoint inventory — what exists, what reads it, what the origin serves
 
@@ -57,16 +59,16 @@ Shape as typed by `catalogbuild.CurrentPointer` (`internal/catalogbuild/compiler
 ```json
 {
   "schemaVersion": 1,
-  "releaseId": "rel-2026-10-21-01",
-  "sequence": 151,
-  "manifestDigest": "sha256:0ee6b2bfb7433fecb8e6b8e62fcfbba33cf3ed72a4331cc1732b40b4a116539c",
-  "itemCount": 69376,
-  "createdAt": "2026-10-21T14:31:30Z"
+  "releaseId": "rel-2026-12-14-01",
+  "sequence": 156,
+  "manifestDigest": "sha256:ca4d8b279b70fde3b17f7879701c95fad788220fbebb0d9637e3bfd4bc8d06be",
+  "itemCount": 68998,
+  "createdAt": "2026-12-14T07:27:33Z"
 }
 ```
 
-*(The values above are the committed pointer `web/public/v1/current.json`, 2026-10-21; the served
-pointer is byte-identical to it.)*
+*(The values above are the committed pointer `web/public/v1/current.json` at 2026-12-14. The
+canonical origin still serves sequence 155; a deploy advances it.)*
 
 *   **Cache Policy:** `Cache-Control: public, no-cache, must-revalidate`, written into a deploy-time
     `_headers` file by `scripts/deploy-pages.sh:31-42` — implemented, not aspirational.
@@ -246,32 +248,33 @@ mechanism, Windows' owner-only pipe DACL) `peerAuth.verified` is `false` **with 
 never a silent claim of verification. Socket/pipe permissions remain the outer boundary
 ([ARCH/11 §2.2](11-LOCAL-RUNTIME-IPC.md) has the per-platform table).
 
-### 3.2 Supported IPC Methods (19 application handlers; `daemon.handshake` is §3.1)
+### 3.2 Supported IPC Methods (20 application handlers; `daemon.handshake` is §3.1)
 
 Status column = highest honest state per [STATUS.md](../STATUS.md) §1/§4.
 
 | Method | Description | Status |
 |---|---|---|
 | `daemon.handshake` | Mandatory connection handshake; every other method is refused until it succeeds | `TESTED` (`internal/ipc/server.go`); the client handshakes lazily (§3.1) |
-| `tools.list` | Lists installed capabilities plus read-only detected external host tools; an optional `projectRoot` adds that workspace's project-scope installs, each row carrying its `scope` | Resolves (`cmd/litespm/main.go:1981`); without a root it is user scope only |
-| `catalog.search` | Queries the local catalog index with filters and limits | Resolves (`:2033`); empty until `catalog sync` succeeds |
-| `catalog.get_item` | Retrieves full listing metadata and version history | Resolves (`:2087`) |
-| `resolver.prepare_plan` | Pure dependency resolution producing an `InstallPlan`, persisted with `planHash`; `scope=project` requires `projectRoot`, which is sealed into `request.workspaceId`/`request.projectRoot` and so into the plan hash | Resolves (`:2106`) |
+| `tools.list` | Lists installed capabilities plus read-only detected external host tools; an optional `projectRoot` adds that workspace's project-scope installs, each row carrying its `scope` | Resolves (`cmd/litespm/main.go:3675`); without a root it is user scope only |
+| `catalog.search` | Queries the local catalog index with filters and limits | Resolves (`:3749`); empty until `catalog sync` succeeds |
+| `catalog.get_item` | Retrieves full listing metadata and version history | Resolves (`:3809`) |
+| `resolver.prepare_plan` | Pure dependency resolution producing an `InstallPlan`, persisted with `planHash`; `scope=project` requires `projectRoot`, which is sealed into `request.workspaceId`/`request.projectRoot` and so into the plan hash | Resolves (`:3828`) |
 | `install.execute` | Submits approval and begins transactional execution | Resolves **for skill, MCP and pinned-source plugin listings** (`main.go` routes `kind=skill` through the skills ledger, `kind=mcp` through host-config registration and `kind=plugin` through the pinned-tree fetcher plus the same ledger/registration, all behind the plan + approval gate in `install_authz.go`); a plugin with no fetchable pinned source returns `LPSM-ARTIFACT-UNAVAILABLE`, and an unacknowledged partial plugin install returns `LPSM-INSTALL-PARTIAL` before any write |
-| `install.remove` | Safe removal and unreferenced CAS pruning | Resolves (`:2328`) |
-| `skills.list` | Returns progressive-disclosure skill index for installed trees; optional `projectRoot` as above | Resolves (`:2354`) |
-| `skills.load_body` | Retrieves progressive `SKILL.md` body on demand; optional `projectRoot`; user scope wins a name collision | Resolves (`:2424`) |
-| `skills.read_resource` | Reads bounded skill supporting resource; optional `projectRoot` | Resolves (`:2478`) |
-| `capabilities.search` | Searches capability/tool names across providers | Resolves (`:2538`) — over the tools discovered on this machine |
-| `capabilities.describe` | Inspects capability schema, effects, and status | Resolves (`:2584`) — real input schema, fingerprint and provider command |
-| `provider.probe` | Reports the supervisor's real view of one provider | Resolves (`:2617`); nothing tracks a provider in practice (no non-test provider rows) |
-| `provider.invoke` | Policy-evaluated tool execution | Resolves (`:2645`) — calls a discovered capability through `internal/discover`; synchronous per §4, and refuses when the tool's schema has drifted since discovery |
+| `install.remove` | Safe removal and unreferenced CAS pruning | Resolves (`:4169`) |
+| `skills.list` | Returns progressive-disclosure skill index for installed trees; optional `projectRoot` as above | Resolves (`:4195`) |
+| `skills.load_body` | Retrieves progressive `SKILL.md` body on demand; optional `projectRoot`; user scope wins a name collision | Resolves (`:4253`) |
+| `skills.read_resource` | Reads bounded skill supporting resource; optional `projectRoot` | Resolves (`:4291`) |
+| `capabilities.search` | Searches capability/tool names across providers | Resolves (`:4338`) — over the tools discovered on this machine |
+| `capabilities.describe` | Inspects capability schema, effects, and status | Resolves (`:4384`) — real input schema, fingerprint and provider command |
+| `provider.probe` | Reports the supervisor's real view of one provider | Resolves (`:4418`); nothing tracks a provider in practice (no non-test provider rows) |
+| `provider.invoke` | Policy-evaluated tool execution | Resolves (`:4447`) — calls a discovered capability through `internal/discover`; synchronous per §4, and refuses when the tool's schema has drifted since discovery |
 | `invocation.get` | Retrieves invocation status | Resolves from the durable registry and receipt chain (`internal/invocation`, `internal/receipts`); an unknown id is `LPSM-INVOCATION-NOT-FOUND` |
 | `invocation.cancel` | Cancels an active invocation | Resolves — cooperative cancellation over the same registry; the `ARCH/34` §4 health/restart/fallback halves remain `DESIGNED` |
-| `host.detect_config` | Probes default agent configuration file path | Resolves (`:2691`) |
-| `host.apply_setup` | Injects the Bridge MCP entry with atomic pre-edit backup | Resolves (`:2700`) |
-| `doctor.run_checks` | Runs 10 non-mutating system diagnostics | Resolves (`:2729`) |
-| `system.status` | Returns daemon version, protocol, PID, and readiness | Resolves (`:2736`) |
+| `adopt.execute` | Records ownership of an MCP server already in a host config (no host-config write; removal restores the node) | Resolves (`cmd/litespm/main.go:4549`); same path as the Bridge `adopt_capability` tool and `litespm adopt` |
+| `host.detect_config` | Probes default agent configuration file path | Resolves (`:4595`) |
+| `host.apply_setup` | Injects the Bridge MCP entry with atomic pre-edit backup | Resolves (`:4606`) |
+| `doctor.run_checks` | Runs 10 non-mutating system diagnostics | Resolves (`:4666`) |
+| `system.status` | Returns daemon version, protocol, PID, and readiness | Resolves (`:4673`) |
 
 Notes:
 

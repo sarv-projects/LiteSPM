@@ -1,7 +1,7 @@
 // Try-it prompts: what to paste into your agent once an entry is installed.
 //
 // The dataset carries no tool list for any row — `tools`, `effects` and
-// `readme` are present on 0 of 69,376 rows (measured 2026-10-15) — so an
+// `readme` are present on 0 of 68,998 rows (measured 2026-12-14) — so an
 // example cannot be derived from what the entry actually exposes. What the
 // dataset does carry is the publisher's own one-line description, and that is
 // the only thing an example may be built from here:

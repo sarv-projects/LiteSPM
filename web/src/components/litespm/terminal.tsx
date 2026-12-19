@@ -178,7 +178,7 @@ function buildScenarios(host: HeroHostSpec, preset: HeroPresetSpec): Record<
         { kind: "cmd", text: isSkill ? `litespm install context7 --agent ${host.id}` : preset.installCmd(host), delay: 220 },
         { kind: "ok", text: `✓ Verified source: ${isSkill ? "upstash/context7" : preset.repo}`, delay: 240 },
         { kind: "dim", text: `  Previewing ${host.format} diff for ${host.name}:`, delay: 180 },
-        { kind: "out", text: `  + ${host.configPath} → mcpServers.${isSkill ? "context7" : preset.key.replace(/\s+/g, "-")}`, delay: 200 },
+        { kind: "out", text: host.format === "TOML" ? `  + ${host.configPath} → [mcp_servers.${isSkill ? "context7" : preset.key.replace(/\s+/g, "-")}]` : `  + ${host.configPath} → mcpServers.${isSkill ? "context7" : preset.key.replace(/\s+/g, "-")}`, delay: 200 },
         { kind: "sha", text: `  Pre-image backup saved`, badge: host.hash, delay: 240 },
         { kind: "written", text: `  Config written for ${host.name}`, badge: "✓ Written", delay: 220 },
         { kind: "written", text: `  Tool check: ${isSkill ? "tools/list handshake OK" : preset.verifySummary}`, badge: "✓ Verified", delay: 240 },
@@ -210,27 +210,53 @@ function buildScenarios(host: HeroHostSpec, preset: HeroPresetSpec): Record<
   };
 }
 
+function renderCommandTokens(text: string) {
+  const parts = text.split(" ");
+  return parts.map((part, idx) => {
+    const isBinary = idx === 0;
+    const isSubcommand = idx === 1 || (parts[1] === "skills" && idx === 2);
+    const isFlag = part.startsWith("--");
+    const isFlagValue = idx > 0 && parts[idx - 1]?.startsWith("--");
+
+    let cls = "text-zinc-100";
+    if (isBinary) cls = "text-emerald-300 font-semibold";
+    else if (isSubcommand) cls = "text-white font-medium";
+    else if (isFlag) cls = "text-teal-300/80";
+    else if (isFlagValue) cls = "text-amber-200/90";
+
+    return (
+      <span key={`${idx}-${part}`} className={cls}>
+        {idx > 0 ? " " : ""}
+        {part}
+      </span>
+    );
+  });
+}
+
 function FormattedLine({ line }: { line: ScriptLine }) {
   if (line.kind === "cmd") {
     return (
-      <div className="font-semibold text-white">
-        <span className="mr-2 font-bold text-emerald-400">$</span>
-        <span>{line.text}</span>
+      <div className="flex items-center font-medium tracking-[-0.01em] text-white">
+        <span className="mr-2.5 select-none font-bold text-emerald-400">❯</span>
+        <span>{renderCommandTokens(line.text)}</span>
       </div>
     );
   }
   if (line.kind === "sha") {
     return (
-      <div className="flex flex-wrap items-center gap-2 text-zinc-300">
-        <span>{line.text}</span>
+      <div className="flex items-center justify-between gap-3 pl-4 text-zinc-300">
+        <span className="flex items-center gap-2">
+          <span className="text-emerald-400/80" aria-hidden="true">·</span>
+          <span>{line.text.trimStart()}</span>
+        </span>
         {line.badge && (
           <motion.span
-            initial={{ opacity: 0, x: -6 }}
+            initial={{ opacity: 0, x: 6 }}
             animate={{ opacity: 1, x: 0 }}
-            transition={{ duration: 0.22, ease: "easeOut" }}
-            className="inline-flex items-center gap-1 rounded-full border border-emerald-400/35 bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] font-semibold text-emerald-300"
+            transition={{ duration: 0.24, ease: "easeOut" }}
+            className="inline-flex shrink-0 items-center gap-1 rounded border border-white/10 bg-white/[0.04] px-1.5 py-0.5 font-mono text-[10px] text-emerald-300/90"
           >
-            <ShieldCheck className="h-3 w-3 shrink-0" aria-hidden="true" />
+            <ShieldCheck className="h-3 w-3 shrink-0 text-emerald-400" aria-hidden="true" />
             {line.badge}
           </motion.span>
         )}
@@ -239,28 +265,44 @@ function FormattedLine({ line }: { line: ScriptLine }) {
   }
   if (line.kind === "written") {
     return (
-      <div className="flex flex-wrap items-center gap-2 font-medium text-emerald-200">
-        <span>{line.text}</span>
+      <div className="flex items-center justify-between gap-3 pl-4 text-zinc-100">
+        <span className="flex items-center gap-2">
+          <span className="font-bold text-emerald-400" aria-hidden="true">✓</span>
+          <span>{line.text.trimStart()}</span>
+        </span>
         {line.badge && (
           <motion.span
-            initial={{ opacity: 0, scale: 0.9 }}
+            initial={{ opacity: 0, scale: 0.92 }}
             animate={{ opacity: 1, scale: 1 }}
-            transition={{ type: "spring", stiffness: 460, damping: 30 }}
-            className="inline-flex items-center rounded-full bg-emerald-500 px-2 py-0.5 font-mono text-[10px] font-bold text-zinc-950"
+            transition={{ type: "spring", stiffness: 420, damping: 28 }}
+            className="inline-flex shrink-0 items-center rounded border border-emerald-400/25 bg-emerald-500/10 px-1.5 py-0.5 font-mono text-[10px] font-medium text-emerald-300"
           >
-            {line.badge}
+            {line.badge.replace(/^✓\s*/, "")}
           </motion.span>
         )}
       </div>
     );
   }
   if (line.kind === "ok") {
-    return <span className="font-medium text-emerald-300">{line.text}</span>;
+    return (
+      <div className="flex items-center gap-2 pl-4 text-emerald-300/95">
+        <span className="font-bold text-emerald-400" aria-hidden="true">✓</span>
+        <span>{line.text.replace(/^✓\s*/, "")}</span>
+      </div>
+    );
   }
   if (line.kind === "dim") {
-    return <span className="text-white/50">{line.text}</span>;
+    return (
+      <div className="pl-4 text-zinc-500">
+        {line.text.trimStart()}
+      </div>
+    );
   }
-  return <span className="text-white/85">{line.text}</span>;
+  return (
+    <div className="pl-4 text-emerald-200/90">
+      {line.text.trimStart()}
+    </div>
+  );
 }
 
 export function TerminalHero({
@@ -430,51 +472,65 @@ export function TerminalHero({
     setRunKey((k) => k + 1);
   };
 
+  const isExecuting = streaming && !paused && visible < lines.length;
+
   return (
     <div
       onMouseEnter={() => { hoveredRef.current = true; }}
       onMouseLeave={() => { hoveredRef.current = false; }}
-      className={`relative overflow-hidden bg-[#0a0f0e] ${
+      className={`relative overflow-hidden bg-[#090d0c] ${
         framed
           ? "rounded-[calc(1.1rem-1px)]"
           : "rounded-2xl border border-white/10 shadow-[0_24px_70px_-20px_rgba(16,185,129,0.28)]"
       } ${className ?? ""}`}
-      aria-label="LiteSPM interactive CLI demo"
+      aria-label="LiteSPM interactive CLI preview"
     >
+      {/* Animated top execution beam while streaming */}
+      <AnimatePresence>
+        {isExecuting && (
+          <motion.div
+            aria-hidden="true"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className="pointer-events-none absolute inset-x-0 top-0 z-10 h-[2px] overflow-hidden"
+          >
+            <motion.div
+              className="h-full w-1/3 bg-gradient-to-r from-transparent via-emerald-400 to-transparent"
+              animate={{ x: ["-100%", "400%"] }}
+              transition={{ duration: 1.35, repeat: Infinity, ease: "easeInOut" }}
+            />
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       {/* Accessible static summary for screen readers (avoids announcing typed characters) */}
       <span className="sr-only">
-        Simulated CLI demo for {hostSpec.name} ({hostSpec.format} config at {hostSpec.configPath}):{" "}
+        CLI preview for {hostSpec.name} ({hostSpec.format} config at {hostSpec.configPath}):{" "}
         {lines.find((l) => l.kind === "cmd")?.text}
       </span>
 
-      {/* Titlebar with explicit DEMO badge & live JSON/TOML format pill */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] bg-white/[0.03] px-3.5 py-2.5 sm:px-4">
-        <div className="flex items-center gap-2">
-          <span className="flex items-center gap-1.5" aria-hidden="true">
-            <span className="h-2.5 w-2.5 rounded-full bg-white/20" />
-            <span className="h-2.5 w-2.5 rounded-full bg-white/20" />
-            <span className="h-2.5 w-2.5 rounded-full bg-white/20" />
+      {/* Titlebar: macOS window dots + active config path + segmented scenario tabs + controls */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.07] bg-white/[0.025] px-3.5 py-2.5 sm:px-4">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <span className="flex shrink-0 items-center gap-1.5" aria-hidden="true">
+            <span className="h-2.5 w-2.5 rounded-full bg-zinc-700 transition-colors hover:bg-rose-500/80" />
+            <span className="h-2.5 w-2.5 rounded-full bg-zinc-700 transition-colors hover:bg-amber-400/80" />
+            <span className="h-2.5 w-2.5 rounded-full bg-zinc-700 transition-colors hover:bg-emerald-500/80" />
           </span>
-          <span className="ml-1 inline-flex items-center gap-1 rounded border border-amber-400/35 bg-amber-400/15 px-1.5 py-0.5 font-mono text-[9.5px] font-bold uppercase tracking-[0.12em] text-amber-300">
-            DEMO
-          </span>
-          <span className="hidden items-center gap-1 font-mono text-[11px] text-white/55 sm:inline-flex">
-            <Terminal className="h-3 w-3 text-emerald-400" aria-hidden="true" />
-            <span
-              className={`rounded px-1.5 py-0.5 text-[10px] font-semibold transition-colors duration-150 ${
-                hostSpec.format === "TOML"
-                  ? "bg-amber-400/15 text-amber-300 border border-amber-400/30"
-                  : "bg-emerald-500/15 text-emerald-300 border border-emerald-400/30"
-              }`}
-            >
+          <span className="hidden items-center gap-1.5 truncate font-mono text-[11px] text-zinc-400 sm:inline-flex">
+            <Terminal className="h-3 w-3 shrink-0 text-emerald-400/80" aria-hidden="true" />
+            <span className="truncate text-zinc-300">{hostSpec.configPath}</span>
+            <span className="rounded border border-white/10 bg-white/[0.04] px-1 py-px text-[9.5px] font-medium uppercase tracking-wider text-zinc-400">
               {hostSpec.format}
             </span>
           </span>
         </div>
 
-        {/* 3 Clean Scenario Tabs + User-Controlled Replay/Pause/Copy */}
+        {/* 3 Segmented Scenario Tabs + Replay/Pause/Copy */}
         <div className="flex items-center gap-1">
-          <div className="flex items-center gap-1" role="tablist" aria-label="CLI demo scenarios">
+          <div className="flex items-center rounded-lg border border-white/[0.07] bg-black/30 p-0.5" role="tablist" aria-label="CLI scenarios">
             {SCENARIO_ORDER.map((id, idx) => (
               <button
                 key={id}
@@ -498,14 +554,14 @@ export function TerminalHero({
                   }
                 }}
                 className={`relative whitespace-nowrap rounded-md px-2 py-1 font-mono text-[10.5px] transition-colors sm:px-2.5 sm:text-[11px] ${
-                  scenario === id ? "font-semibold text-emerald-300" : "text-white/60 hover:text-white/90"
+                  scenario === id ? "font-medium text-white" : "text-zinc-400 hover:text-zinc-200"
                 }`}
               >
                 {scenario === id && (
                   <motion.span
                     layoutId="terminal-tab-pill"
-                    transition={{ type: "spring", stiffness: 420, damping: 34 }}
-                    className="absolute inset-0 rounded-md border border-emerald-400/35 bg-emerald-500/15"
+                    transition={{ type: "spring", stiffness: 460, damping: 34 }}
+                    className="absolute inset-0 rounded-md border border-white/10 bg-white/[0.09] shadow-xs"
                     aria-hidden="true"
                   />
                 )}
@@ -520,9 +576,9 @@ export function TerminalHero({
               setPaused((p) => !p);
               setStreaming(true);
             }}
-            aria-label={paused ? "Play demo" : "Pause demo"}
-            title={paused ? "Play demo" : "Pause demo"}
-            className="ml-1 inline-flex rounded-md p-1 text-white/60 transition-colors hover:bg-white/[0.06] hover:text-white"
+            aria-label={paused ? "Play preview" : "Pause preview"}
+            title={paused ? "Play preview" : "Pause preview"}
+            className="ml-1 inline-flex rounded-md p-1.5 text-zinc-400 transition-colors hover:bg-white/[0.06] hover:text-white"
           >
             {paused ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
           </button>
@@ -534,31 +590,49 @@ export function TerminalHero({
               setStreaming(true);
               setRunKey((k) => k + 1);
             }}
-            aria-label="Replay demo animation"
-            title="Replay demo animation"
-            className="inline-flex rounded-md p-1 text-white/60 transition-colors hover:bg-white/[0.06] hover:text-white"
+            aria-label="Replay preview"
+            title="Replay preview"
+            className="inline-flex rounded-md p-1.5 text-zinc-400 transition-colors hover:bg-white/[0.06] hover:text-white"
           >
             <RotateCcw className="h-3.5 w-3.5" />
           </button>
           <button
             type="button"
             onClick={copyCommand}
-            aria-label={copied ? `Copied for ${hostSpec.name}` : `Copy ${hostSpec.name} demo command`}
-            title={copied ? `Copied for ${hostSpec.name}` : `Copy ${hostSpec.name} demo command`}
-            className={`inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-white/60 transition-colors hover:bg-white/[0.06] hover:text-white ${
+            aria-label={copied ? `Copied for ${hostSpec.name}` : `Copy ${hostSpec.name} command`}
+            title={copied ? `Copied for ${hostSpec.name}` : `Copy ${hostSpec.name} command`}
+            className={`inline-flex items-center gap-1 rounded-md px-1.5 py-1.5 text-zinc-400 transition-colors hover:bg-white/[0.06] hover:text-white ${
               copied ? "bg-emerald-500/15 text-emerald-300" : ""
             }`}
           >
-            {copied ? (
-              <>
-                <Check className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
-                <span className="hidden font-mono text-[10px] font-semibold text-emerald-300 sm:inline">
-                  Copied for {hostSpec.name}
-                </span>
-              </>
-            ) : (
-              <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-            )}
+            <AnimatePresence mode="wait" initial={false}>
+              {copied ? (
+                <motion.span
+                  key="copied"
+                  initial={{ opacity: 0, scale: 0.8 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.8 }}
+                  transition={{ duration: 0.14 }}
+                  className="inline-flex items-center gap-1"
+                >
+                  <Check className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
+                  <span className="hidden font-mono text-[10px] font-medium text-emerald-300 sm:inline">
+                    Copied
+                  </span>
+                </motion.span>
+              ) : (
+                <motion.span
+                  key="copy"
+                  initial={{ opacity: 0, scale: 0.8 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.8 }}
+                  transition={{ duration: 0.14 }}
+                  className="inline-flex"
+                >
+                  <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                </motion.span>
+              )}
+            </AnimatePresence>
           </button>
         </div>
       </div>
@@ -567,25 +641,25 @@ export function TerminalHero({
       <div
         tabIndex={0}
         role="region"
-        aria-label="Terminal demo output"
+        aria-label="Terminal output"
         aria-live="off"
-        className="no-scrollbar flex h-[238px] flex-col justify-start overflow-x-auto overflow-y-auto px-4 py-4 font-mono text-[11px] leading-[1.85] sm:h-[260px] sm:px-5 sm:text-[12px]"
+        className="no-scrollbar relative flex h-[238px] flex-col justify-start overflow-x-auto overflow-y-auto px-4 py-4 font-mono text-[11px] leading-[1.85] sm:h-[260px] sm:px-5 sm:text-[12px]"
       >
         <AnimatePresence mode="wait">
           <motion.div
             key={`${activeHost}-${scenario}`}
-            initial={{ opacity: 0, y: 4 }}
+            initial={{ opacity: 0, y: 5 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -4 }}
+            exit={{ opacity: 0, y: -5 }}
             transition={{ duration: 0.18, ease: "easeOut" }}
             className="flex flex-col gap-1.5"
           >
             {lines.slice(0, visible).map((line, i) => (
               <motion.div
                 key={`${activeHost}-${scenario}-${i}`}
-                initial={{ opacity: 0, y: 5 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.22, ease: "easeOut" }}
+                initial={{ opacity: 0, y: 6, filter: "blur(3px)" }}
+                animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+                transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
                 className="whitespace-pre"
               >
                 <FormattedLine line={line} />
@@ -593,67 +667,79 @@ export function TerminalHero({
             ))}
 
             {currentCmdIndex !== -1 && (
-              <div className="whitespace-pre font-semibold text-white">
-                <span className="mr-2 font-bold text-emerald-400">$</span>
-                <span>{typed}</span>
-                <span className="cursor-blink ml-0.5 inline-block h-[13px] w-[7px] translate-y-[2px] bg-emerald-400" />
+              <div className="flex items-center whitespace-pre font-medium tracking-[-0.01em] text-white">
+                <span className="mr-2.5 select-none font-bold text-emerald-400">❯</span>
+                <span>{renderCommandTokens(typed)}</span>
+                <span className="cursor-blink ml-0.5 inline-block h-[14px] w-[7px] translate-y-[1px] rounded-[1px] bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.75)]" />
               </div>
             )}
           </motion.div>
         </AnimatePresence>
       </div>
 
-      {/* Subtle Progress Bar */}
-      <div className="h-px w-full bg-white/[0.06]" aria-hidden="true">
-        <div
-          className="h-px bg-gradient-to-r from-emerald-500/0 via-emerald-400 to-teal-300 transition-[width] duration-300 ease-out"
-          style={{ width: `${Math.round((Math.min(visible, lines.length) / lines.length) * 100)}%` }}
+      {/* Execution Progress Line */}
+      <div className="h-[1.5px] w-full bg-white/[0.05]" aria-hidden="true">
+        <motion.div
+          className="h-full bg-gradient-to-r from-emerald-500/40 via-emerald-400 to-teal-300"
+          initial={false}
+          animate={{ width: `${Math.round((Math.min(visible, lines.length) / lines.length) * 100)}%` }}
+          transition={{ duration: 0.28, ease: "easeOut" }}
         />
       </div>
 
-      {/* Expandable Exact Config Diff Preview */}
-      {showDiff && (
-        <div className="border-t border-white/10 bg-black/35 px-4 py-3 font-mono text-[11px] leading-relaxed text-emerald-200/90">
-          <div className="mb-1 flex items-center justify-between text-[10px] uppercase tracking-wider text-white/50">
-            <span>
-              {scenario === "skills"
-                ? `Target: ~/.agents/skills/${activePreset.kind === "SKILL" ? activePreset.key.replace(/\s+/g, "-") : "pdf"}/SKILL.md (SKILL.md)`
-                : scenario === "undo"
-                  ? `Target: ${hostSpec.configPath} (${hostSpec.format} — restore backup)`
-                  : `Target: ${hostSpec.configPath} (${hostSpec.format})`}
-            </span>
-            <span>Preview only (--dry-run)</span>
-          </div>
-          <pre className="overflow-x-auto whitespace-pre text-emerald-300/95">
-            {scenario === "skills"
-              ? activePreset.kind === "SKILL"
-                ? activePreset.configSnippet(hostSpec)
-                : `# Writes portable SKILL.md into ${hostSpec.name}\n~/.agents/skills/pdf/SKILL.md\n# Tracked in local ledger with pre-image receipt`
-              : scenario === "undo"
-                ? `# Restores ${hostSpec.configPath} byte-for-byte from backup\n# Verified pre-image SHA-256: ${hostSpec.hash}\n# Aborts if file was modified after install`
-                : activePreset.kind === "SKILL"
-                  ? HERO_PRESETS.context7.configSnippet(hostSpec)
-                  : activePreset.configSnippet(hostSpec)}
-          </pre>
-        </div>
-      )}
+      {/* Smoothly Animated Expandable Config Diff Preview */}
+      <AnimatePresence initial={false}>
+        {showDiff && (
+          <motion.div
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+            className="overflow-hidden border-t border-white/[0.08] bg-black/45"
+          >
+            <div className="px-4 py-3 font-mono text-[11px] leading-relaxed text-emerald-200/90">
+              <div className="mb-1.5 flex items-center justify-between text-[10px] uppercase tracking-wider text-zinc-500">
+                <span>
+                  {scenario === "skills"
+                    ? `Target: ~/.agents/skills/${activePreset.kind === "SKILL" ? activePreset.key.replace(/\s+/g, "-") : "pdf"}/SKILL.md`
+                    : scenario === "undo"
+                      ? `Target: ${hostSpec.configPath} (${hostSpec.format} — restore backup)`
+                      : `Target: ${hostSpec.configPath} (${hostSpec.format})`}
+                </span>
+                <span className="text-emerald-400/80">--dry-run</span>
+              </div>
+              <pre className="overflow-x-auto whitespace-pre text-emerald-300/95">
+                {scenario === "skills"
+                  ? activePreset.kind === "SKILL"
+                    ? activePreset.configSnippet(hostSpec)
+                    : `# Writes portable SKILL.md into ${hostSpec.name}\n~/.agents/skills/pdf/SKILL.md\n# Tracked in local ledger with pre-image receipt`
+                  : scenario === "undo"
+                    ? `# Restores ${hostSpec.configPath} byte-for-byte from backup\n# Verified pre-image SHA-256: ${hostSpec.hash}\n# Aborts if file was modified after install`
+                    : activePreset.kind === "SKILL"
+                      ? HERO_PRESETS.context7.configSnippet(hostSpec)
+                      : activePreset.configSnippet(hostSpec)}
+              </pre>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Footer Status Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 bg-white/[0.02] px-4 py-2 font-mono text-[10.5px] text-white/60">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 bg-white/[0.02] px-4 py-2 font-mono text-[10.5px] text-zinc-400">
         <div className="flex items-center gap-2.5">
           <span>{activeScenario.description}</span>
           <button
             type="button"
             aria-expanded={showDiff}
             onClick={() => setShowDiff((v) => !v)}
-            className="rounded border border-emerald-400/35 bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-300 transition-colors hover:bg-emerald-500/20"
+            className="rounded border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[10px] font-medium text-emerald-300 transition-colors hover:border-emerald-400/40 hover:bg-emerald-500/10"
           >
             {showDiff ? "Hide diff" : "Preview diff"}
           </button>
         </div>
         <span className="flex shrink-0 items-center gap-1.5 font-medium text-emerald-400/90">
-          <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-          {hostsLabel ?? `${hostsCount} MCP hosts (50 in v0.6.0)`}
+          <span className="inline-flex h-2 w-2 rounded-full bg-emerald-400" aria-hidden="true" />
+          {hostsLabel ?? `${hostsCount} MCP hosts`}
         </span>
       </div>
     </div>

@@ -477,7 +477,7 @@ function computeSearch(
       defaultFacets.goals.reduce((sum, g) => sum + g.count, 0) ||
       defaultFacets.kinds.reduce((sum, [, count]) => sum + count, 0) ||
       rows.length;
-    const pageSize = Math.min(60, Math.max(6, query.pageSize ?? 24));
+    const pageSize = Math.max(1, Math.min(100, query.pageSize ?? 24));
     return {
       total,
       uniqueListings: rows.length,
@@ -700,7 +700,7 @@ function computeSearch(
         hosts: NO_COUNTS,
       };
 
-  const pageSize = Math.min(60, Math.max(6, query.pageSize ?? 24));
+  const pageSize = Math.max(1, Math.min(100, query.pageSize ?? 24));
 
   // Facet-only request: the counts are the payload; skip sorting, paging and
   // hit projection entirely.

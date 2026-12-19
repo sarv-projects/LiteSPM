@@ -5,10 +5,10 @@
     "data/featured.json": "5b5e5f73af35aa1152d3ffb8ca771dd711dbb585d3cf4411788b311c0be4f499",
     "data/hosts.json": "cd64f971a217892bdbf0529d1f99bc7f7d6cc2b92f618e1e966c4e516d403e1d",
     "data/published-cli.json": "54a647431bd723179a0220de7e10102d9a75db52a0bf18418628eb71d4687a34",
-    "data/release.json": "a57bc00f1766f3ecb523ea045c4e0965e24dfcd7fb3d601d6af294ad356194a2",
-    "data/search-catalog.json.gz": "5f73333100075adc47eac915995e1e779613a67313bc7a87cb35b0117c18d7f7",
-    "data/search-index-compact.json.gz": "ca5665d983a6cd6946328c10e0a27b56f1b14b68a7e46298f990a46cc3b09854",
-    "data/search-index.json.gz": "2e36f2a495360de856a716ca4ead644e2ab9aa0d9deac0bcd42a145f473ff0ba",
+    "data/release.json": "82bd90c223f34ee4797111d1c4c50f3dd7ee2e9acdc31613a0fd7758548b6a1d",
+    "data/search-catalog.json.gz": "79ce7dfe2615a2719a32a5fddcb2daf09c01771958e9de44ca46a150e8a39d74",
+    "data/search-index-compact.json.gz": "64866d90da388948b207f39dcedea75e641ff808bbf9bb9b72de6086a80412c5",
+    "data/search-index.json.gz": "9da3109f742e7b2b705ecd71436e03b96a7f0b335eb4ec3244bc1d073b3474c3",
     "data/skill-targets.json": "b769f57355fd85b7b19aee133a78d9c3955751b18f9be6fe01e34e94d9957ac6",
     "scripts/build-search-artifacts.ts": "893a8e836fb20f9a8a3461b3e385a51da6d18b9a8d9d96e9a129d07e149a87bc",
     "scripts/build-search-index.mjs": "42418c73ddcdfc6bb7cf83e410dc57f947cbffc5ec890137c3b7b84369123e58",
@@ -16,10 +16,10 @@
     "src/server/litespm/assets.ts": "3e3a6b5e664b29f4aa526023f0b7adc45987702a7c2b008fa767bbaa181c0f8b",
     "src/server/litespm/bm25.ts": "f0822535e90c9d64463a84ef8c46cdfe01a32ae4bdc54f4e70252d50ca714c49",
     "src/server/litespm/config-snippet.ts": "5e1f6b5bf6f4296574a2095d79cbe9d7b709ae599e53bb79a833630b54b518b8",
-    "src/server/litespm/dataset.ts": "18eb6de3f690fe6a3d7bc67e313dfb700af1331370e04ab5caf619a72defcbe2",
-    "src/server/litespm/discovery.ts": "e4ca6b81b9fdf3e710c955ea7726e6705c6a0cb3dba42157e9fef721a3176dcd",
-    "src/server/litespm/ranking.ts": "0a8d6b0f1af4732b9d28246328642f795e0a2632ff9d96ed1d655a82f9b6dc16",
+    "src/server/litespm/dataset.ts": "b352bbbffed35652cb3ad0ba054b8d69e0b01f7a458820d3d8522eb8f10b64a8",
+    "src/server/litespm/discovery.ts": "d4308cbe014de1865fe746212ee6069797e66bd34715e7f4816f56f7ac8225fc",
+    "src/server/litespm/ranking.ts": "97e49867889b3f995c77d0dda07e110f0e56cb68cbd607effc8fe0b392a1a026",
     "src/server/litespm/text.ts": "de76312cd762f39bac185b4a0fd5a894f568982fbadb7123296a89e88a119051",
-    "src/server/litespm/types.ts": "015c12fbdd0926dd4fb719e40790a3fa68035a74183dfa4ef59275bb40a1f952"
+    "src/server/litespm/types.ts": "18815b634002a12d1788865e0674917f8dd57b759cf8647dd745f70468484bc9"
   }
 }

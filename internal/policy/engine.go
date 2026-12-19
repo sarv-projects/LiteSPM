@@ -530,7 +530,8 @@ func (e *Engine) checkCapabilityGrant(ctx context.Context, input PolicyInput) (P
 	SELECT grant_id, schema_fingerprint, cas_tree_digest, endpoint_origin, server_version_digest, status
 	FROM capability_grants
 	WHERE capability_id = ? AND status = 'active'
-	  AND (expires_at IS NULL OR expires_at > ?);`
+	  AND (expires_at IS NULL OR expires_at > ?)
+	ORDER BY granted_at DESC, grant_id DESC;`
 
 	rows, err := e.db.Raw().QueryContext(ctx, query, input.CapabilityID,
 		time.Now().UTC().Format(grantTimeLayout))
@@ -551,6 +552,7 @@ func (e *Engine) checkCapabilityGrant(ctx context.Context, input PolicyInput) (P
 	}
 	defer rows.Close()
 
+	var firstDeny *PolicyDecision
 	for rows.Next() {
 		var grantID, expectedFP string
 		var casDigest, endpointOrigin, serverVer sqlNullStr
@@ -575,38 +577,54 @@ func (e *Engine) checkCapabilityGrant(ctx context.Context, input PolicyInput) (P
 		if e.defaults.EnforceSignatures {
 			// Check 1: Schema Drift Invalidation
 			if expectedFP != input.SchemaFingerprint {
-				return PolicyDecision{
-					Decision:    DecisionDeny,
-					ReasonCodes: []string{"LPSM-PROVIDER-SCHEMA-DRIFT"},
-					Detail:      fmt.Sprintf("Schema drift detected for capability %s: prior grant invalidated", input.CapabilityID),
-				}, false
+				if firstDeny == nil {
+					d := PolicyDecision{
+						Decision:    DecisionDeny,
+						ReasonCodes: []string{"LPSM-PROVIDER-SCHEMA-DRIFT"},
+						Detail:      fmt.Sprintf("Schema drift detected for capability %s: prior grant invalidated", input.CapabilityID),
+					}
+					firstDeny = &d
+				}
+				continue
 			}
 
 			// Check 2: Local CAS Code Drift Invalidation (fail closed if grant pins a digest)
 			if casDigest.Valid && casDigest.String != "" && casDigest.String != input.CASTreeDigest {
-				return PolicyDecision{
-					Decision:    DecisionDeny,
-					ReasonCodes: []string{"LPSM-PROVIDER-CODE-DRIFT"},
-					Detail:      fmt.Sprintf("Underlying CAS code modified or unverified for capability %s: prior grant invalidated", input.CapabilityID),
-				}, false
+				if firstDeny == nil {
+					d := PolicyDecision{
+						Decision:    DecisionDeny,
+						ReasonCodes: []string{"LPSM-PROVIDER-CODE-DRIFT"},
+						Detail:      fmt.Sprintf("Underlying CAS code modified or unverified for capability %s: prior grant invalidated", input.CapabilityID),
+					}
+					firstDeny = &d
+				}
+				continue
 			}
 
 			// Check 3: Remote Endpoint Origin Drift Invalidation (fail closed if grant pins an origin)
 			if endpointOrigin.Valid && endpointOrigin.String != "" && endpointOrigin.String != input.EndpointOrigin {
-				return PolicyDecision{
-					Decision:    DecisionDeny,
-					ReasonCodes: []string{"LPSM-PROVIDER-ENDPOINT-DRIFT"},
-					Detail:      fmt.Sprintf("Remote endpoint origin changed or unverified (%s) for capability %s: prior grant invalidated", input.EndpointOrigin, input.CapabilityID),
-				}, false
+				if firstDeny == nil {
+					d := PolicyDecision{
+						Decision:    DecisionDeny,
+						ReasonCodes: []string{"LPSM-PROVIDER-ENDPOINT-DRIFT"},
+						Detail:      fmt.Sprintf("Remote endpoint origin changed or unverified (%s) for capability %s: prior grant invalidated", input.EndpointOrigin, input.CapabilityID),
+					}
+					firstDeny = &d
+				}
+				continue
 			}
 
 			// Check 4: Remote Server Version Drift Invalidation (fail closed if grant pins a version digest)
 			if serverVer.Valid && serverVer.String != "" && serverVer.String != input.ServerVersionDigest {
-				return PolicyDecision{
-					Decision:    DecisionDeny,
-					ReasonCodes: []string{"LPSM-PROVIDER-CODE-DRIFT"},
-					Detail:      fmt.Sprintf("Remote server version changed or unverified for capability %s: prior grant invalidated", input.CapabilityID),
-				}, false
+				if firstDeny == nil {
+					d := PolicyDecision{
+						Decision:    DecisionDeny,
+						ReasonCodes: []string{"LPSM-PROVIDER-CODE-DRIFT"},
+						Detail:      fmt.Sprintf("Remote server version changed or unverified for capability %s: prior grant invalidated", input.CapabilityID),
+					}
+					firstDeny = &d
+				}
+				continue
 			}
 		}
 
@@ -643,6 +661,10 @@ func (e *Engine) checkCapabilityGrant(ctx context.Context, input PolicyInput) (P
 			ReasonCodes: []string{"LPSM-POLICY-GRANT-UNAVAILABLE"},
 			Detail:      fmt.Sprintf("the capability grant table could not be read: %v", err),
 		}, false
+	}
+
+	if firstDeny != nil {
+		return *firstDeny, false
 	}
 
 	return PolicyDecision{}, false

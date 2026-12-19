@@ -1,18 +1,18 @@
 {
   "agentSkillsCount": 20320,
-  "createdAt": "2026-12-10T10:57:16Z",
-  "datasetDigest": "sha256:7247fb2e034671d69d97b8779d9c8164938b5259173833ead5f97952e562c5c0",
+  "createdAt": "2026-12-14T07:27:33Z",
+  "datasetDigest": "sha256:21f5f65464b12211fd40331b41edd7b9f595f622b336e570b9fdfb77bc8486f3",
   "hostCompatibility": {
     "mcp": "all-bridge-adapters",
     "plugin": "publisher-declared",
     "skill": "all-skill-targets"
   },
   "itemCount": 68998,
-  "manifestDigest": "sha256:2cb01cbaecf0832da5a4c64e89669873498dfc9e789620afd8573c6c30ca9cdf",
-  "mcpServersCount": 48418,
+  "manifestDigest": "sha256:ca4d8b279b70fde3b17f7879701c95fad788220fbebb0d9637e3bfd4bc8d06be",
+  "mcpServersCount": 48040,
   "pluginsCount": 638,
-  "releaseId": "rel-2026-12-10-01",
-  "sequence": 155,
-  "statsUpdatedAt": "2026-11-05T09:08:36Z",
+  "releaseId": "rel-2026-12-14-01",
+  "sequence": 156,
+  "statsUpdatedAt": "2026-12-14T07:26:37Z",
   "totalCapabilities": 68998
 }

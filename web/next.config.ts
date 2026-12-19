@@ -2,6 +2,7 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   output: "standalone",
+  poweredByHeader: false,
   /* config options here */
   reactStrictMode: false,
   allowedDevOrigins: ["localhost", "127.0.0.1"],
@@ -17,6 +18,7 @@ const nextConfig: NextConfig = {
       { source: "/explore", destination: "/marketplace", permanent: true },
       { source: "/agents/:id", destination: "/agent/:id", permanent: true },
       { source: "/installed", destination: "/marketplace?tab=installed", permanent: true },
+      { source: "/docs/security-model", destination: "/docs/security", permanent: true },
     ];
   },
   // Baseline security response headers, including tightened Content-Security-Policy (no unsafe-eval)
@@ -59,16 +61,28 @@ const nextConfig: NextConfig = {
         ],
       },
       {
+        source: "/(package|agent)/:path*",
+        headers: [
+          { key: "Cache-Control", value: "public, max-age=60, s-maxage=3600, stale-while-revalidate=86400" },
+        ],
+      },
+      {
+        source: "/marketplace",
+        headers: [
+          { key: "Cache-Control", value: "public, max-age=60, s-maxage=300, stale-while-revalidate=3600" },
+        ],
+      },
+      {
         // Scope wildcard CORS strictly to read-only GET catalog/info routes;
         // POST endpoints (/assistant, /feedback, /view) must not allow arbitrary cross-origin reads.
-        source: "/api/litespm/(list|stats|featured|trending|bundles|insights|agents|agent|compare|package|source)/:path*",
+        source: "/api/litespm/(list|stats|featured|trending|bundles|insights|agents|agent|compare|package|source|search-catalog|search-index)/:path*",
         headers: [
           { key: "Access-Control-Allow-Origin", value: "*" },
           { key: "Access-Control-Allow-Methods", value: "GET, OPTIONS" },
         ],
       },
       {
-        source: "/api/litespm/(list|stats|featured|trending|bundles|insights|agents|compare)",
+        source: "/api/litespm/(list|stats|featured|trending|bundles|insights|agents|compare|search-catalog|search-index)",
         headers: [
           { key: "Access-Control-Allow-Origin", value: "*" },
           { key: "Access-Control-Allow-Methods", value: "GET, OPTIONS" },

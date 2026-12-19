@@ -150,7 +150,7 @@ an adapter that would write elsewhere, naming the file it would use instead
     ```
     Only this one `litespm` entry is registered per host; the `--host <agent-id>` argument tells the daemon which host is calling, and individual capabilities are resolved by the daemon at runtime (no per-capability host snippets are written, and no version field is embedded in the entry). Hosts whose format expects a local-array shape receive `{"type": "local", "command": ["<bin>", "bridge", "stdio", "--host", "<id>"]}` instead (`internal/host/generic.go:300-316`).
 4.  **Atomic Replacement:** Writes to a temporary file on the same filesystem, validates syntax, and renames atomically.
-5.  **Detection of pre-existing tools:** After setup the wizard lists any pre-existing native tools found in the config as read-only discoveries; **`Adopt` is not implemented** (`DESIGNED` — STATUS §5).
+5.  **Detection of pre-existing tools:** After setup the wizard lists pre-existing native tools found in the config as read-only discoveries, labelled `[External / Detected] (adopt with adopt_capability)`. Adoption **is implemented**: the `adopt_capability` Bridge tool (`adopt.execute`) and `litespm adopt <name> --host <id>` take ownership without writing the host config, and removal restores rather than deletes the node (`ARCH/16` §6; STATUS §5).
 6.  **"What next" menu:** a bare `litespm` after setup — or on a machine that is already configured — offers catalog update (the explicit, confirmed `catalog sync`), find/install (the same plan → approval → policy gate as `litespm install`), remove (`removeInstalledPackage` / `executeSkillsRemove`), and the `litespm list` inventory (`cmd/litespm/wizard.go:568-620`).
 
 ---

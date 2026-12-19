@@ -16,7 +16,6 @@ import {
   Eye,
   Flame,
   History,
-  Minus,
   Copy,
   Package,
   Pause,
@@ -234,14 +233,12 @@ export function HomeView() {
   const [heroPresetKey, setHeroPresetKey] = React.useState<string>("context7");
   const [heroInterrupted, setHeroInterrupted] = React.useState(false);
   const [marqueePaused, setMarqueePaused] = React.useState(false);
-  const [stickyVisible, setStickyVisible] = React.useState(false);
-  const [stickyCopied, setStickyCopied] = React.useState(false);
   const [openAccordions, setOpenAccordions] = React.useState<Record<string, boolean>>({});
   const [exploreTab, setExploreTab] = React.useState<ExploreTab>("ranked");
   const selectedAgent = useApp((s) => s.selectedAgent);
   const setAgentPickerOpen = useApp((s) => s.setAgentPickerOpen);
   type InstallMode = "curl" | "powershell" | "npm";
-  const [installMode, setInstallMode] = React.useState<InstallMode>("curl");
+  const [installMode, setInstallMode] = React.useState<InstallMode>("npm");
   const [heroQuery, setHeroQuery] = React.useState("");
   const setPalette = useApp((s) => s.setPalette);
   const { entries: recent } = useRecentlyViewed();
@@ -265,22 +262,8 @@ export function HomeView() {
   }, []);
   React.useEffect(() => () => cancelAnimationFrame(pointerFrame.current), []);
 
-  React.useEffect(() => {
-    const el = heroRef.current;
-    if (!el || typeof IntersectionObserver === "undefined") return;
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        setStickyVisible(!entry.isIntersecting);
-      },
-      { threshold: 0.05 },
-    );
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
-
   const homeAbortRef = React.useRef<AbortController | null>(null);
   const homeTimeoutRef = React.useRef<number | null>(null);
-  const stickyCopiedTimerRef = React.useRef<number | null>(null);
 
   const loadHomeData = React.useCallback(() => {
     homeAbortRef.current?.abort();
@@ -365,10 +348,6 @@ export function HomeView() {
         window.clearTimeout(homeTimeoutRef.current);
         homeTimeoutRef.current = null;
       }
-      if (stickyCopiedTimerRef.current !== null) {
-        window.clearTimeout(stickyCopiedTimerRef.current);
-        stickyCopiedTimerRef.current = null;
-      }
     };
   }, [loadHomeData]);
 
@@ -404,66 +383,6 @@ export function HomeView() {
 
   return (
     <div className="flex flex-col">
-      {/* Sticky scroll-activated quickstart bar (slides in after hero scrolls out of view) */}
-      <AnimatePresence>
-        {stickyVisible && (
-          <motion.div
-            initial={{ y: "-100%", opacity: 0 }}
-            animate={{ y: 0, opacity: 1 }}
-            exit={{ y: "-100%", opacity: 0 }}
-            transition={{ duration: 0.22, ease: "easeOut" }}
-            aria-label="Quickstart bar"
-            className="fixed inset-x-0 top-14 z-30 border-b border-border/70 bg-background/90 backdrop-blur-md shadow-sm"
-          >
-            <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-2 sm:px-6">
-              <div className="flex min-w-0 items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setAgentPickerOpen(true)}
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-brand/35 bg-brand-soft px-2.5 py-1 text-[11.5px] font-semibold text-brand transition-colors hover:bg-brand/20"
-                >
-                  <Cable className="h-3 w-3" aria-hidden="true" />
-                  {selectedAgent ?? activeHostSpec.name}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setPalette(true)}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-border/70 bg-card px-2.5 py-1 text-[12px] text-muted-foreground transition-colors hover:border-brand/40 hover:text-foreground"
-                >
-                  <Search className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span className="hidden sm:inline">Search catalog</span>
-                  <kbd className="rounded border border-border/70 bg-muted/60 px-1 py-px font-mono text-[10px]">⌘K</kbd>
-                </button>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  navigator.clipboard?.writeText("npm install -g litespm").catch(() => {});
-                  setStickyCopied(true);
-                  if (stickyCopiedTimerRef.current !== null) {
-                    window.clearTimeout(stickyCopiedTimerRef.current);
-                  }
-                  stickyCopiedTimerRef.current = window.setTimeout(() => {
-                    stickyCopiedTimerRef.current = null;
-                    setStickyCopied(false);
-                  }, 1600);
-                }}
-                className="inline-flex items-center gap-2 rounded-lg border border-border/70 bg-[oklch(0.16_0.01_163)] px-3 py-1 font-mono text-[11.5px] text-white/90 transition-colors hover:border-brand/50"
-                aria-label="Copy npm install -g litespm"
-              >
-                <span className="text-emerald-400">$</span>
-                <span className="hidden sm:inline">npm install -g litespm</span>
-                <span className="sm:hidden">litespm</span>
-                {stickyCopied ? (
-                  <Check className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
-                ) : (
-                  <Copy className="h-3.5 w-3.5 text-white/65" aria-hidden="true" />
-                )}
-              </button>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
 
       {/* ------------------------------- hero ------------------------------- */}
       <section
@@ -477,25 +396,38 @@ export function HomeView() {
           <div className="hero-spotlight absolute inset-0" />
         </div>
 
-        <div className="relative mx-auto grid max-w-6xl items-center gap-10 px-4 py-14 sm:px-6 sm:py-16 lg:grid-cols-[1.06fr_0.94fr] lg:gap-12 lg:py-20">
+        <div className="relative mx-auto grid max-w-6xl items-center gap-10 px-4 py-10 sm:px-6 sm:py-12 lg:grid-cols-[1.06fr_0.94fr] lg:gap-12 lg:py-14">
           <div className="min-w-0">
-            <p className="inline-flex items-center gap-2 rounded-full border border-brand/30 bg-brand-soft px-3 py-1 text-[11.5px] font-semibold uppercase tracking-[0.12em] text-brand">
-              <span className="relative flex h-1.5 w-1.5" aria-hidden="true">
-                <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-brand" />
-              </span>
-              {cliVersion ? `${formatVersion(cliVersion)} on npm` : `v${facts.npmVersion.replace(/^v/, "")} on npm`} ·{" "}
-              {`${stats?.hosts ?? facts.hosts} MCP hosts (50 released)`}
-            </p>
+            <motion.p
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.36, ease: [0.22, 1, 0.36, 1] }}
+              className="inline-flex items-center gap-2 rounded-full border border-brand/30 bg-brand-soft px-3 py-1 font-mono text-[11px] font-semibold tracking-[0.06em] text-brand"
+            >
+              <span className="inline-flex h-1.5 w-1.5 rounded-full bg-brand" aria-hidden="true" />
+              {cliVersion ? formatVersion(cliVersion) : `v${facts.npmVersion.replace(/^v/, "")}`} ·{" "}
+              {stats?.hosts ?? facts.hosts} hosts · {formatFull(counts?.all ?? facts.listings)} listings
+            </motion.p>
 
-            <h1 className="mt-5 text-[clamp(2.25rem,4.9vw,3.85rem)] font-semibold leading-[1.03] tracking-[-0.04em] text-foreground">
-              Install and manage tools for{" "}
-              <span className="text-brand">your AI coding agent.</span>
-            </h1>
+            <motion.h1
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.38, delay: 0.05, ease: [0.22, 1, 0.36, 1] }}
+              className="mt-4 text-[clamp(2.2rem,4.7vw,3.65rem)] font-semibold leading-[1.03] tracking-[-0.04em] text-foreground"
+            >
+              One package manager{" "}
+              <span className="text-brand">for every AI agent.</span>
+            </motion.h1>
 
-            <p className="mt-4 max-w-[56ch] text-[15px] leading-relaxed text-muted-foreground sm:text-[16px]">
-              Search MCP servers, skills, and plugins across {stats?.hosts ?? facts.hosts} MCP hosts.{" "}
-              <strong className="font-medium text-foreground">Choose your agent to preview exact config changes, verify tools load, and restore safely.</strong>
-            </p>
+            <motion.p
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.38, delay: 0.1, ease: [0.22, 1, 0.36, 1] }}
+              className="mt-3.5 max-w-[54ch] text-[15px] leading-relaxed text-muted-foreground sm:text-[16px]"
+            >
+              Search MCP servers, skills, and plugins.{" "}
+              <strong className="font-medium text-foreground">Preview exact config diffs before writing, and undo in one command.</strong>
+            </motion.p>
 
             {/* Primary Action 1: Prominent search bar + interactive task chips wired to live preview */}
             <form
@@ -551,8 +483,8 @@ export function HomeView() {
                   Search
                 </Button>
               </div>
-              <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-                <span className="mr-0.5 text-[11.5px] font-medium text-muted-foreground">Preview task:</span>
+              <div className="mt-2.5 flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
+                <span className="mr-0.5 shrink-0 text-[11.5px] font-medium text-muted-foreground">Preview:</span>
                 {HERO_TASK_CHIPS.map((chip) => {
                   const active = heroPresetKey === chip.q;
                   return (
@@ -565,7 +497,7 @@ export function HomeView() {
                         setHeroInterrupted(true);
                       }}
                       className={cn(
-                        "inline-flex cursor-pointer items-center rounded-full border px-2.5 py-1 text-[12px] font-medium transition-colors",
+                        "inline-flex shrink-0 cursor-pointer items-center whitespace-nowrap rounded-full border px-2.5 py-1 text-[11.5px] font-medium transition-colors",
                         active
                           ? "border-brand/50 bg-brand-soft text-brand font-semibold"
                           : "border-border/70 bg-card/80 text-foreground/85 hover:border-brand/45 hover:bg-brand-soft hover:text-brand",
@@ -577,9 +509,9 @@ export function HomeView() {
                 })}
                 <NavLink
                   to={exploreHash({ installable: "1", ...(selectedAgent ? { host: selectedAgent } : {}) }, "all")}
-                  className="ml-1 inline-flex items-center text-[12px] font-medium text-brand hover:underline"
+                  className="ml-1 inline-flex shrink-0 items-center whitespace-nowrap text-[11.5px] font-medium text-brand hover:underline"
                 >
-                  Browse all →
+                  All →
                 </NavLink>
               </div>
             </form>
@@ -588,32 +520,6 @@ export function HomeView() {
             <div ref={installBarRef} className="mt-5 max-w-xl">
               <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
                 <div className="inline-flex items-center gap-1 rounded-lg border border-border/60 bg-muted/40 p-0.5 text-[11.5px] font-medium">
-                  <button
-                    type="button"
-                    aria-pressed={installMode === "curl"}
-                    onClick={() => setInstallMode("curl")}
-                    className={cn(
-                      "rounded-md px-2.5 py-0.5 transition-colors",
-                      installMode === "curl"
-                        ? "bg-brand text-brand-foreground font-semibold shadow-xs"
-                        : "text-muted-foreground hover:text-foreground",
-                    )}
-                  >
-                    macOS / Linux
-                  </button>
-                  <button
-                    type="button"
-                    aria-pressed={installMode === "powershell"}
-                    onClick={() => setInstallMode("powershell")}
-                    className={cn(
-                      "rounded-md px-2.5 py-0.5 transition-colors",
-                      installMode === "powershell"
-                        ? "bg-brand text-brand-foreground font-semibold shadow-xs"
-                        : "text-muted-foreground hover:text-foreground",
-                    )}
-                  >
-                    Windows
-                  </button>
                   <button
                     type="button"
                     aria-pressed={installMode === "npm"}
@@ -627,12 +533,46 @@ export function HomeView() {
                   >
                     npm
                   </button>
+                  <button
+                    type="button"
+                    aria-pressed={installMode === "curl"}
+                    onClick={() => setInstallMode("curl")}
+                    className={cn(
+                      "rounded-md px-2.5 py-0.5 transition-colors",
+                      installMode === "curl"
+                        ? "bg-brand text-brand-foreground font-semibold shadow-xs"
+                        : "text-muted-foreground hover:text-foreground",
+                    )}
+                  >
+                    curl
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={installMode === "powershell"}
+                    onClick={() => setInstallMode("powershell")}
+                    className={cn(
+                      "rounded-md px-2.5 py-0.5 transition-colors",
+                      installMode === "powershell"
+                        ? "bg-brand text-brand-foreground font-semibold shadow-xs"
+                        : "text-muted-foreground hover:text-foreground",
+                    )}
+                  >
+                    ps1
+                  </button>
                 </div>
                 <span className="font-mono text-[11px] text-muted-foreground">
-                  Tested: v{facts.npmVersion} · macOS, Linux, Windows
+                  Sigstore-verified · v{facts.npmVersion}
                 </span>
               </div>
 
+              {installMode === "npm" && (
+                <InstallBar
+                  command="npm i -g litespm"
+                  label="npm"
+                  copyLabel="Copy LiteSPM CLI npm install command"
+                  copiedLabel="Copied LiteSPM CLI npm install command"
+                />
+              )}
               {installMode === "curl" && (
                 <InstallBar
                   command={`curl -fsSL ${process.env.NEXT_PUBLIC_SITE_ORIGIN || "https://litespm-web.sarveshbh-2022.workers.dev"}/install.sh | sh`}
@@ -649,18 +589,11 @@ export function HomeView() {
                   copiedLabel="Copied LiteSPM CLI PowerShell install command"
                 />
               )}
-              {installMode === "npm" && (
-                <InstallBar
-                  command="npm install -g litespm"
-                  label="npm"
-                  copyLabel="Copy LiteSPM CLI npm install command"
-                  copiedLabel="Copied LiteSPM CLI npm install command"
-                />
-              )}
-              <p className="mt-2 text-[12px] text-muted-foreground">
-                {installMode === "npm"
-                  ? "Requires Node 18+ (tested on Node 22.22.2+). Or switch to macOS / Linux or Windows for a native binary — no Node required."
-                  : `Recommended standalone native binary — no Node required. Supports ${stats?.hosts ?? facts.hosts} MCP hosts.`}
+              <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-muted-foreground">
+                <span>Claude Code · Cursor · Codex · Copilot · Gemini · OpenCode</span>
+                <NavLink to="/agents" className="font-medium text-brand hover:underline">
+                  +{Math.max(0, (stats?.hosts ?? facts.hosts) - 6)} more →
+                </NavLink>
               </p>
             </div>
 
@@ -1449,113 +1382,118 @@ export function HomeView() {
         </div>
       </section>
 
-      {/* ----------------------- Band 4: Visual Comparison Matrix ----------------------- */}
+      {/* ----------------------- Band 4: Why Safe Bento Grid ----------------------- */}
       <section className="border-t border-border/60 bg-muted/15 py-16" aria-labelledby="compare-title">
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
           <div className="max-w-[60ch]">
             <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-brand">
-              / Why switch
+              / Why safe
             </p>
             <h2 id="compare-title" className="mt-1.5 text-[clamp(1.65rem,3vw,2.25rem)] font-semibold tracking-tight">
-              Everything you need. Zero config headaches.
+              Built to touch your configs without breaking them.
             </h2>
           </div>
 
-          <div className="mt-8 overflow-x-auto rounded-2xl border border-border/70 bg-card shadow-sm">
-            <table className="w-full min-w-[640px] border-collapse text-left text-[13.5px]">
-              <thead>
-                <tr className="border-b border-border/70 bg-muted/35 text-[11.5px] font-semibold uppercase tracking-wider text-muted-foreground">
-                  <th className="px-5 py-3.5">What you actually want</th>
-                  <th className="bg-brand-soft/60 px-5 py-3.5 text-center text-brand">LiteSPM</th>
-                  <th className="px-5 py-3.5 text-center">Manual copy-paste</th>
-                  <th className="px-5 py-3.5 text-center">npx skills</th>
-                  <th className="px-5 py-3.5 text-center">MCP Directories</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border/50">
-                {(
-                  [
-                    {
-                      feature: "MCP servers + Skills + Plugins in one place",
-                      litespm: "check",
-                      manual: "none",
-                      npx: "Skills only",
-                      dirs: "Discovery only",
-                    },
-                    {
-                      feature: `Works across ${facts.hosts} AI agents automatically`,
-                      litespm: "check",
-                      manual: "none",
-                      npx: "Skills only",
-                      dirs: "none",
-                    },
-                    {
-                      feature: "Preview exact changes before touching files",
-                      litespm: "check",
-                      manual: "none",
-                      npx: "none",
-                      dirs: "none",
-                    },
-                    {
-                      feature: "Automatic backup & 1-command undo",
-                      litespm: "check",
-                      manual: "none",
-                      npx: "none",
-                      dirs: "none",
-                    },
-                    {
-                      feature: "Free, open-source, runs locally (no account)",
-                      litespm: "check",
-                      manual: "check",
-                      npx: "check",
-                      dirs: "Account / SaaS",
-                    },
-                  ] as const
-                ).map((row) => {
-                  const renderCell = (val: string, highlight = false) => {
-                    if (val === "check") {
-                      return (
-                        <span
-                          className={cn(
-                            "inline-flex h-6 w-6 items-center justify-center rounded-full",
-                            highlight
-                              ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
-                              : "bg-muted text-foreground/80",
-                          )}
-                          aria-label="Yes"
-                        >
-                          <Check className="h-3.5 w-3.5 stroke-[2.5]" aria-hidden="true" />
-                        </span>
-                      );
-                    }
-                    if (val === "none") {
-                      return (
-                        <span className="inline-flex items-center justify-center text-muted-foreground/45" aria-label="No">
-                          <Minus className="h-4 w-4" aria-hidden="true" />
-                        </span>
-                      );
-                    }
-                    return (
-                      <span className="inline-flex items-center rounded-full border border-border/70 bg-muted/40 px-2.5 py-0.5 text-[11.5px] font-medium text-muted-foreground">
-                        {val}
-                      </span>
-                    );
-                  };
+          <div className="mt-8 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+            <motion.article
+              initial={{ opacity: 0, y: 14 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 0.25 }}
+              transition={{ duration: 0.36, ease: [0.22, 1, 0.36, 1] }}
+              className="flex flex-col justify-between rounded-2xl border border-border/75 bg-card p-6 transition-all duration-150 hover:-translate-y-0.5 hover:border-brand/40 lg:col-span-2"
+            >
+              <div>
+                <p className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-brand">
+                  <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" /> Surgical writes, never rewrites
+                </p>
+                <h3 className="mt-2 text-[18px] font-semibold tracking-tight text-foreground">
+                  Byte-offset merging preserves every comment and existing key.
+                </h3>
+                <p className="mt-1.5 max-w-[56ch] text-[13.5px] leading-relaxed text-muted-foreground">
+                  LiteSPM never re-serializes your JSON, JSONC, or TOML. Existing MCP servers, formatting, and comments stay untouched.
+                </p>
+              </div>
+              <pre className="mt-5 overflow-x-auto rounded-xl border border-border/70 bg-[oklch(0.16_0.01_163)] p-4 font-mono text-[11.5px] leading-relaxed text-zinc-300">
+{`  // my custom config stays untouched
+  "mcpServers": {
+    "local-db": { "command": "sqlite-mcp" },`}
+                {"\n"}
+                <span className="border-l-2 border-emerald-400 bg-emerald-500/10 pl-2 text-emerald-300 block">
+{`+   "github": { "url": "https://api.githubcopilot.com/mcp/" }`}
+                </span>
+{`  }`}
+              </pre>
+            </motion.article>
 
-                  return (
-                    <tr key={row.feature} className="transition-colors hover:bg-muted/20">
-                      <td className="px-5 py-3.5 font-medium text-foreground">{row.feature}</td>
-                      <td className="bg-brand-soft/30 px-5 py-3.5 text-center">
-                        {renderCell(row.litespm, true)}
-                      </td>
-                      <td className="px-5 py-3.5 text-center">{renderCell(row.manual)}</td>
-                      <td className="px-5 py-3.5 text-center">{renderCell(row.npx)}</td>
-                      <td className="px-5 py-3.5 text-center">{renderCell(row.dirs)}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+            <motion.article
+              initial={{ opacity: 0, y: 14 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 0.25 }}
+              transition={{ duration: 0.36, delay: 0.06, ease: [0.22, 1, 0.36, 1] }}
+              className="flex flex-col justify-between rounded-2xl border border-border/75 bg-card p-6 transition-all duration-150 hover:-translate-y-0.5 hover:border-brand/40"
+            >
+              <div>
+                <p className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-brand">
+                  <Undo2 className="h-3.5 w-3.5" aria-hidden="true" /> Pre-image backup &amp; undo
+                </p>
+                <h3 className="mt-2 text-[18px] font-semibold tracking-tight text-foreground">
+                  Verified SHA-256 restore in one command.
+                </h3>
+                <p className="mt-1.5 text-[13.5px] leading-relaxed text-muted-foreground">
+                  Every write saves a pre-image backup first. Restore checks digests and refuses to clobber later manual edits.
+                </p>
+              </div>
+              <div className="mt-5 space-y-2 rounded-xl border border-border/60 bg-muted/35 p-3 font-mono text-[11px]">
+                <div className="flex items-center justify-between text-muted-foreground">
+                  <span>backup</span>
+                  <span className="text-emerald-600 dark:text-emerald-400">sha256:9f4c2a… ✓</span>
+                </div>
+                <div className="rounded-md bg-[oklch(0.16_0.01_163)] px-2.5 py-1.5 text-emerald-300">
+                  $ litespm restore --last
+                </div>
+              </div>
+            </motion.article>
+
+            <motion.article
+              initial={{ opacity: 0, y: 14 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 0.25 }}
+              transition={{ duration: 0.36, delay: 0.1, ease: [0.22, 1, 0.36, 1] }}
+              className="flex flex-col justify-between rounded-2xl border border-border/75 bg-card p-6 transition-all duration-150 hover:-translate-y-0.5 hover:border-brand/40 lg:col-span-3"
+            >
+              <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+                <div className="max-w-[54ch]">
+                  <p className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-brand">
+                    <Cable className="h-3.5 w-3.5" aria-hidden="true" /> One command, {stats?.hosts ?? facts.hosts} hosts
+                  </p>
+                  <h3 className="mt-2 text-[18px] font-semibold tracking-tight text-foreground">
+                    JSON, JSONC, and TOML generated from one registry.
+                  </h3>
+                  <p className="mt-1.5 text-[13.5px] leading-relaxed text-muted-foreground">
+                    Zero accounts, zero telemetry, Sigstore-signed releases, local SQLite FTS5 search, Apache-2.0 open source.
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2 font-mono text-[11px]">
+                  {[
+                    { host: "Claude Code", fmt: "JSON" },
+                    { host: "Codex", fmt: "TOML" },
+                    { host: "OpenCode", fmt: "JSONC" },
+                    { host: "Cursor", fmt: "JSON" },
+                    { host: "Gemini CLI", fmt: "JSON" },
+                  ].map((item) => (
+                    <span
+                      key={item.host}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-border/70 bg-muted/40 px-2.5 py-1.5 text-foreground"
+                    >
+                      <span>{item.host}</span>
+                      <span className="rounded bg-brand-soft px-1.5 py-0.5 text-[10px] font-semibold text-brand">
+                        {item.fmt}
+                      </span>
+                    </span>
+                  ))}
+                </div>
+              </div>
+            </motion.article>
           </div>
         </div>
       </section>

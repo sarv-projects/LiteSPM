@@ -267,6 +267,24 @@ func (s *Supervisor) StartProvider(ctx context.Context, providerID string, spec 
 	}
 
 	s.providers[providerID] = handle
+	// Bound retained stopped handles so repeated one-shot dials (e.g. discover.dial)
+	// cannot grow s.providers unboundedly while still preserving recent snapshots.
+	if len(s.providers) > 64 {
+		for id, existing := range s.providers {
+			if id == providerID {
+				continue
+			}
+			existing.mu.RLock()
+			stopped := existing.Status == StatusStopped || existing.Status == StatusError
+			existing.mu.RUnlock()
+			if stopped {
+				delete(s.providers, id)
+				if len(s.providers) <= 64 {
+					break
+				}
+			}
+		}
+	}
 
 	// Monitor child process exit asynchronously
 	go s.monitorProcess(handle)
@@ -392,12 +410,13 @@ func (h *ProviderHandle) Snapshot() HandleSnapshot {
 	return snap
 }
 
-// StderrLogs returns recent stderr logs from the rotating ring buffer.
+// StderrLogs returns recent stderr logs from the rotating ring buffer,
+// with credential/token patterns redacted.
 func (h *ProviderHandle) StderrLogs() string {
 	if h.StderrBuffer == nil {
 		return ""
 	}
-	return h.StderrBuffer.String()
+	return redactStderr(h.StderrBuffer.String())
 }
 
 func (s *Supervisor) monitorProcess(h *ProviderHandle) {
@@ -407,6 +426,10 @@ func (s *Supervisor) monitorProcess(h *ProviderHandle) {
 	// Unblock any Terminate/killProcessTree waiter before taking the lock so
 	// there is no lock-ordering deadlock between the reaper and Terminate.
 	h.signalExit()
+
+	// Windows: close the per-provider job so descendants that outlived the
+	// direct child are killed instead of being orphaned. No-op elsewhere.
+	releaseProcessJob(h.PID)
 
 	// The process is reaped: release the watchdog pipe so its goroutine (if
 	// any) sees EOF, observes waitDone, and exits without killing anything.

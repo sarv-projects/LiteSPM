@@ -24,6 +24,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -71,8 +72,7 @@ func parseAuditOptions(args []string) (*auditOptions, error) {
 	for i := 0; i < len(args); i++ {
 		switch args[i] {
 		case "--help", "-h":
-			runHelp([]string{"audit"})
-			os.Exit(0)
+			return nil, errHelpRequested
 		case "--ci":
 			opts.ci = true
 		case "--json":
@@ -102,6 +102,10 @@ func runAudit(args []string) int {
 	}
 	opts, err := parseAuditOptions(args)
 	if err != nil {
+		if errors.Is(err, errHelpRequested) {
+			runHelp([]string{"audit"})
+			return 0
+		}
 		fmt.Fprintf(os.Stderr, "%v\n\n%s\n", err, auditUsage)
 		return 2
 	}

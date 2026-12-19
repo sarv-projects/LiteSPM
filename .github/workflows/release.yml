@@ -31,6 +31,17 @@ jobs:
         with:
           go-version: '1.26'
 
+      # CI and the release path must agree on the formatting gate; otherwise a
+      # tag can publish code that main rejects.
+      - name: Verify Go formatting
+        run: |
+          unformatted="$(gofmt -l .)"
+          if [ -n "${unformatted}" ]; then
+            echo "::error::Go files are not gofmt-formatted:"
+            echo "${unformatted}"
+            exit 1
+          fi
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
@@ -57,6 +68,11 @@ jobs:
       - name: Run Go Test Suite
         run: go test ./...
 
+      # Reproducibility is a publish precondition, not a post-deploy surprise:
+      # the committed dataset must rebuild the released pointer byte for byte.
+      - name: Verify catalog reproducibility
+        run: python3 scripts/test_builder_parity.py
+
       - name: Compile Release Binaries
         run: |
           chmod +x scripts/build-release.sh
@@ -66,12 +82,14 @@ jobs:
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
         with:
-          bun-version: latest
+          bun-version: "1.2.4"
 
       - name: Build Web (standalone)
         working-directory: ./web
         run: |
           bun install --frozen-lockfile
+          bun run lint
+          bun run type-check
           bun run build
 
       - name: Package Release Archives

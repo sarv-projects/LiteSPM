@@ -19,6 +19,11 @@ const eslintConfig = [{ ignores: [".open-next/**", ".next/**", ".wrangler/**"] }
     // React rules
     "react-hooks/exhaustive-deps": "off",
     "react-hooks/purity": "off",
+    // These components adopt localStorage/viewport state in one effect after
+    // mount so the server render and first client render agree. The rule flags
+    // exactly that hydration-safe adoption; refactoring it away would trade a
+    // false positive for a real hydration mismatch.
+    "react-hooks/set-state-in-effect": "off",
     "react/no-unescaped-entities": "off",
     "react/display-name": "off",
     "react/prop-types": "off",

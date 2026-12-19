@@ -162,8 +162,7 @@ func parseSkillsAddArgs(args []string) (skillsAddOptions, error) {
 		case "--json":
 			opts.jsonOut = true
 		case "--help", "-h":
-			skillsAddUsage()
-			os.Exit(0)
+			return opts, errHelpRequested
 		default:
 			if strings.HasPrefix(a, "-") {
 				return opts, fmt.Errorf("unknown flag %s", a)
@@ -196,9 +195,40 @@ func runSkillsAdd(args []string) {
 	}
 }
 
+var errHelpRequested = errors.New("help requested")
+
+func resolveSkillScanRoot(workRoot, subpath string) (string, error) {
+	if strings.TrimSpace(subpath) == "" {
+		return workRoot, nil
+	}
+	rootAbs, err := filepath.Abs(workRoot)
+	if err != nil {
+		return "", err
+	}
+	targetAbs, err := filepath.Abs(filepath.Join(rootAbs, filepath.FromSlash(subpath)))
+	if err != nil {
+		return "", err
+	}
+	if targetAbs != rootAbs && !strings.HasPrefix(targetAbs, rootAbs+string(filepath.Separator)) {
+		return "", fmt.Errorf("skill subpath %q escapes the repository root", subpath)
+	}
+	if realRoot, err := filepath.EvalSymlinks(rootAbs); err == nil {
+		if realTarget, err := filepath.EvalSymlinks(targetAbs); err == nil {
+			if realTarget != realRoot && !strings.HasPrefix(realTarget, realRoot+string(filepath.Separator)) {
+				return "", fmt.Errorf("skill subpath %q resolves outside the repository root", subpath)
+			}
+		}
+	}
+	return targetAbs, nil
+}
+
 func runSkillsAddCode(args []string) int {
 	opts, err := parseSkillsAddArgs(args)
 	if err != nil {
+		if errors.Is(err, errHelpRequested) {
+			skillsAddUsage()
+			return 0
+		}
 		fmt.Fprintf(os.Stderr, "Error: %v\n\n", err)
 		skillsAddUsage()
 		return 2
@@ -295,9 +325,10 @@ func runSkillsAddCode(args []string) int {
 		observedRef = gitHeadCommit(workRoot)
 	}
 
-	scanRoot := workRoot
-	if src.Subpath != "" {
-		scanRoot = filepath.Join(workRoot, filepath.FromSlash(src.Subpath))
+	scanRoot, err := resolveSkillScanRoot(workRoot, src.Subpath)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
+		return 1
 	}
 	// Root-inclusive in BOTH branches. The two cases the reference installer
 	// handles and we used to fail: a source directory that is itself a skill

@@ -26,7 +26,7 @@ The public catalog is deployed as static, immutable JSON files via Cloudflare Pa
 
 > *Implementation note (2026-10-05):* the live origin is a Cloudflare **Worker** static-assets
 > deployment (`wrangler.toml`, `[assets] directory = "./pages-dist"`) at
-> `https://litespm.sarveshbh-2022.workers.dev`, packaged by `scripts/deploy-pages.sh`. The
+> `https://litespm-web.sarveshbh-2022.workers.dev`, packaged by `scripts/deploy-pages.sh`. The
 > "static immutable JSON, no application server" half of the decision holds; the "Cloudflare Pages"
 > product name does not match the deployment. A prior revision of this note recorded the origin as
 > the pre-rebrand `litepsm` Worker and flagged the rename as a deliberate pending change; that
@@ -145,7 +145,7 @@ open); the rationale is preserved rather than back-ported into the earlier serie
         immutable release tree, and owns the release id, the sequence and the served pointer.
     *   **the two are proven to agree**, which is what the single-builder rule was protecting.
         `scripts/test_builder_parity.py` compiles the Go release over the committed dataset and
-        compares it with the producer row by row: on the 2026-10-17 release, **69,376 of 69,376
+        compares it with the producer row by row: on the 2026-12-14 cut, **68,998 of 68,998
         rows agree** on id, kind, name, summary, version, installability, source, publisher, url and
         transport, with **0 differing**. The harness names the four field-ownership splits the two
         answer differently BY DESIGN (publisher-url-fallback, runtime-carries-transport,

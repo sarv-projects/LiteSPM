@@ -1,7 +1,9 @@
 # Catalog Builder, Release Architecture & Search
 
-> **Snapshot basis:** reconciled against commit `386aebd` (2026-10-21). The pointer figures below
-> are the probe of 2026-10-21 (`rel-2026-10-21-01`, sequence 151).
+> **Snapshot basis:** reconciled against commit `dc02df0f` (2026-12-14). The committed pointer is
+> `rel-2026-12-14-01` (sequence 156, 68,998 items); the canonical origin serves
+> `rel-2026-12-10-01` (sequence 155) and the legacy Worker serves `rel-2026-10-21-01`
+> (sequence 151, 69,376 items).
 
 > **Honesty note (updated 2026-10-15).** Sections 1 and 2 describe a target output shape that the
 > builder only partially produces; the live origin serves the emitted tree (pointer, manifest,
@@ -35,8 +37,8 @@
 >     D4 — **amended, not reversed**, on 2026-10-19
 >     ([ARCH/07 D-022](07-DECISIONS.md#d-022-canonical-catalog-builder-is-the-go-catalogbuild-d4--contested-open)).
 > *   The committed `web/public/v1/current.json` is Go-built (`schemaVersion`, digest over
->     `manifest.json`, second-precision timestamps) and names **`rel-2026-10-21-01`**, sequence 151,
->     **69,376 items** (probe 2026-10-21). Earlier pointers this file used to name
+>     `manifest.json`, second-precision timestamps) and names **`rel-2026-12-14-01`**, sequence 156,
+>     **68,998 items** (probe 2026-12-14). Earlier pointers this file used to name
 >     (`rel-2026-10-17-01`, `rel-2026-10-07-01`, `rel-2026-10-05-01`) have since been **replaced at
 >     the origin** and now return 404, so a probe is evidence only for the release it names.
 >
@@ -124,9 +126,9 @@ leave that headroom — raising it means re-checking Cloudflare's limit first. F
 site now emits 1,021 search shards plus 318 product/category buckets, so a future change that
 adds per-row files has less room than the 2026-10-13 figure suggested.
 
-That table also rules out a tempting design: one static page per catalog entry. 69,376 pages
+That table also rules out a tempting design: one static page per catalog entry. 68,998 pages
 would fit the *paid* file count (100,000, with `PAGES_WRANGLER_MAJOR_VERSION=4`) but not the
-20-minute build timeout, so per-slug server rendering — not 69,376 prerendered files — is the
+20-minute build timeout, so per-slug server rendering — not 68,998 prerendered files — is the
 only shape that would work there.
 
 Source: <https://developers.cloudflare.com/pages/platform/limits/> (last updated 2026-09-05).
@@ -231,7 +233,7 @@ func scoreListing(l *domain.Listing, queryNorm string, queryTokens []string) (fl
 
 Summary of real weights: exact ID `+100`; exact name `+50`; name prefix `+25`; per token — name `+10`, title `+8`, summary `+4`, category `+6`, keyword `+5`. Results sort by score descending, then name ascending; the default limit is 20.
 
-*   **Popularity is Not a Signal:** No upstream source in the current matrix exposes star, download or install counts, so the catalog carries no popularity data. No popularity facet or sort mode (`sort: stars`) is exposed, and no popularity term may multiply relevance — scoring is the lexical weights above alone (ARCH/26 §12.4).
+*   **Measured stars, no usage signal:** the catalog carries a measured GitHub star count on 29,073 of 68,998 rows (hydrated by `web/scripts/hydrate-github-stars.mjs`) and no download or install counts. The web exposes `sort=stars` and its rank score includes a measured-star component; no popularity term multiplies the lexical relevance score above. A null star count never counts as zero or an estimate (ARCH/26 §12.4).
 
 > Implementation note (honesty gap): `internal/catalog/search.go` also adds a verification bonus (`security_audited` +10, `signature_verified` +5) when `score > 0`. No adapter currently emits those levels (all emit `unverified`, and the catalog carries no audit evidence), so the bonus is dormant. Do not populate those levels — or rely on the bonus — until a real signature/audit check produces evidence (ARCH/26 §12.4). Do not introduce a second scoring table for the client index.
 

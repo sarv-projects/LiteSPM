@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -143,5 +144,25 @@ func TestRecoverOpenWritesLeavesCommittedInstallAlone(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(dest, "SKILL.md")); err != nil {
 		t.Fatalf("committed skill was removed: %v", err)
+	}
+}
+
+// A skill journal row that cannot say what LiteSPM wrote cannot prove the
+// directory is unchanged, so rollback must fail closed instead of deleting a
+// tree it might not own.
+func TestRollbackSkillStepRefusesMissingPostDigest(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "skills", "pdf")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte("---\nname: pdf\n---\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	err := rollbackSkillStep(journalStep{Kind: "skill", Path: dir, PreExists: true})
+	if err == nil || !strings.Contains(err.Error(), "post-write digest") {
+		t.Fatalf("rollback without a post-write digest returned %v, want a fail-closed error", err)
+	}
+	if _, statErr := os.Stat(filepath.Join(dir, "SKILL.md")); statErr != nil {
+		t.Fatalf("refused rollback still removed the tree: %v", statErr)
 	}
 }

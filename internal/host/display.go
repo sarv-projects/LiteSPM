@@ -144,8 +144,8 @@ func detectRank(r DetectRow) int {
 
 var hostBinaryNames = map[string][]string{
 	"amp":             {"amp"},
-	"antigravity":     {"antigravity", "agy"},
-	"antigravity-cli": {"agy", "antigravity"},
+	"antigravity":     {"antigravity"},
+	"antigravity-cli": {"agy"},
 	"augment":         {"auggie"},
 	"claude-code":     {"claude"},
 	"cline":           {"cline"},
@@ -170,10 +170,48 @@ var hostBinaryNames = map[string][]string{
 	"zed":             {"zed"},
 }
 
+// isWSLWindowsMountPath reports whether a Linux path points into a Windows
+// drive mounted under WSL (e.g. /mnt/c/...). Windows binaries inherited via
+// WSL interop PATH read Windows host configs, not Linux ~/.config paths.
+func isWSLWindowsMountPath(p string) bool {
+	if runtime.GOOS != "linux" {
+		return false
+	}
+	return len(p) >= 7 && strings.HasPrefix(p, "/mnt/") && p[5] >= 'a' && p[5] <= 'z' && p[6] == '/'
+}
+
+// DetectHostBinary returns the first native executable path found on PATH for
+// hostID, ignoring cross-OS WSL /mnt/<drive>/ Windows binaries on Linux.
+func DetectHostBinary(hostID string) string {
+	return detectHostBinary(hostID)
+}
+
 func detectHostBinary(hostID string) string {
-	for _, bin := range hostBinaryNames[strings.ToLower(hostID)] {
-		if p, err := exec.LookPath(bin); err == nil {
-			return p
+	names := hostBinaryNames[strings.ToLower(hostID)]
+	if len(names) == 0 {
+		return ""
+	}
+	if runtime.GOOS != "linux" {
+		for _, bin := range names {
+			if p, err := exec.LookPath(bin); err == nil {
+				return p
+			}
+		}
+		return ""
+	}
+	// On Linux, scan PATH entries while skipping WSL Windows-mount directories
+	// (/mnt/<drive>/...) so a native Linux binary is still found if present and
+	// Windows interop binaries don't produce false-positive Linux detections.
+	pathDirs := filepath.SplitList(os.Getenv("PATH"))
+	for _, bin := range names {
+		for _, dir := range pathDirs {
+			if dir == "" || isWSLWindowsMountPath(dir) {
+				continue
+			}
+			candidate := filepath.Join(dir, bin)
+			if info, err := os.Stat(candidate); err == nil && !info.IsDir() && info.Mode()&0111 != 0 {
+				return candidate
+			}
 		}
 	}
 	return ""

@@ -176,7 +176,7 @@ var verifiedBridgeTargets = []BridgeTarget{
 		DetectPaths:    []string{".config/amp"},
 		DetectBinaries: []string{"amp"},
 		DocsURL:        "https://ampcode.com/docs/customize/mcp",
-		Note:           "The container is the literal top-level key \"amp.mcpServers\": Amp's published schema sets additionalProperties:false, so a nested \"amp\" object is both ignored and invalid. Remote definitions are server-side and not file-configurable. Remote: a bare url member with headers (a URL entry is local configuration even when the URL points elsewhere).",
+		Note:           "The container is the literal top-level key \"amp.mcpServers\": Amp's published schema sets additionalProperties:false, so a nested \"amp\" object is both ignored and invalid. Remote: a bare url member with headers (a URL entry is local configuration even when the URL points elsewhere).",
 	},
 	{
 		ID: "antigravity", Name: "Antigravity", Format: FormatJSON,
