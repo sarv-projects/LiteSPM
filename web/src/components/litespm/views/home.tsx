@@ -230,6 +230,8 @@ export function HomeView() {
   const [showcaseTab, setShowcaseTab] = React.useState<ShowcaseTab>("connect");
   const [showcaseApplied, setShowcaseApplied] = React.useState(false);
   const [heroHost, setHeroHost] = React.useState<HeroHostId>("claude-code");
+  const [bentoHost, setBentoHost] = React.useState<"claude" | "codex" | "opencode">("claude");
+  const [bentoBroken, setBentoBroken] = React.useState(false);
   const [heroPresetKey, setHeroPresetKey] = React.useState<string>("context7");
   const [heroInterrupted, setHeroInterrupted] = React.useState(false);
   const [marqueePaused, setMarqueePaused] = React.useState(false);
@@ -478,7 +480,7 @@ export function HomeView() {
                 <Button
                   type="submit"
                   size="sm"
-                  className="mr-1.5 h-9 shrink-0 rounded-lg bg-brand px-3.5 text-[13px] font-semibold text-brand-foreground hover:bg-brand/90"
+                  className="litespm-keycap mr-1.5 h-9 shrink-0 rounded-lg bg-brand px-3.5 text-[13px] font-semibold text-brand-foreground hover:bg-brand/90"
                 >
                   Search
                 </Button>
@@ -1395,42 +1397,108 @@ export function HomeView() {
           </div>
 
           <div className="mt-8 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+            {/* Card 1: Interactive Surgical Diff with layoutId tabs */}
             <motion.article
-              initial={{ opacity: 0, y: 14 }}
+              initial={{ opacity: 0, y: 18 }}
               whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, amount: 0.25 }}
-              transition={{ duration: 0.36, ease: [0.22, 1, 0.36, 1] }}
-              className="flex flex-col justify-between rounded-2xl border border-border/75 bg-card p-6 transition-all duration-150 hover:-translate-y-0.5 hover:border-brand/40 lg:col-span-2"
+              viewport={{ once: true, amount: 0.2 }}
+              transition={{ duration: 0.44, ease: [0.22, 1, 0.36, 1] }}
+              className="flex flex-col justify-between rounded-2xl border border-border/75 bg-card p-6 transition-all duration-200 hover:-translate-y-1 hover:border-brand/50 hover:shadow-[0_18px_36px_-18px_rgba(16,185,129,0.28)] lg:col-span-2"
             >
               <div>
-                <p className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-brand">
-                  <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" /> Surgical writes, never rewrites
-                </p>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-brand">
+                    <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" /> Surgical writes, never rewrites
+                  </p>
+                  <div className="inline-flex rounded-lg border border-border/70 bg-muted/40 p-0.5 font-mono text-[10.5px]">
+                    {(
+                      [
+                        { id: "claude", label: "Claude Code" },
+                        { id: "codex", label: "Codex" },
+                        { id: "opencode", label: "OpenCode" },
+                      ] as const
+                    ).map((tab) => (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        onClick={() => setBentoHost(tab.id)}
+                        className={cn(
+                          "relative rounded-md px-2.5 py-1 transition-colors",
+                          bentoHost === tab.id ? "font-semibold text-foreground" : "text-muted-foreground hover:text-foreground",
+                        )}
+                      >
+                        {bentoHost === tab.id && (
+                          <motion.span
+                            layoutId="bento-diff-tab"
+                            transition={{ type: "spring", stiffness: 460, damping: 34 }}
+                            className="absolute inset-0 rounded-md bg-card shadow-xs ring-1 ring-border/70"
+                            aria-hidden="true"
+                          />
+                        )}
+                        <span className="relative">{tab.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
                 <h3 className="mt-2 text-[18px] font-semibold tracking-tight text-foreground">
                   Byte-offset merging preserves every comment and existing key.
                 </h3>
                 <p className="mt-1.5 max-w-[56ch] text-[13.5px] leading-relaxed text-muted-foreground">
-                  LiteSPM never re-serializes your JSON, JSONC, or TOML. Existing MCP servers, formatting, and comments stay untouched.
+                  LiteSPM never re-serializes your JSON, JSONC, or TOML. Switch hosts to preview the exact surgical insertion.
                 </p>
               </div>
-              <pre className="mt-5 overflow-x-auto rounded-xl border border-border/70 bg-[oklch(0.16_0.01_163)] p-4 font-mono text-[11.5px] leading-relaxed text-zinc-300">
-{`  // my custom config stays untouched
-  "mcpServers": {
-    "local-db": { "command": "sqlite-mcp" },`}
-                {"\n"}
-                <span className="border-l-2 border-emerald-400 bg-emerald-500/10 pl-2 text-emerald-300 block">
-{`+   "github": { "url": "https://api.githubcopilot.com/mcp/" }`}
-                </span>
-{`  }`}
-              </pre>
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.pre
+                  key={bentoHost}
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -4 }}
+                  transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+                  className="mt-5 overflow-x-auto rounded-xl border border-border/70 bg-[oklch(0.16_0.01_163)] p-4 font-mono text-[11.5px] leading-relaxed text-zinc-400"
+                >
+                  {bentoHost === "claude" && (
+                    <>
+                      <span className="block text-zinc-500">{"// ~/.claude.json"}</span>
+                      <span className="block opacity-60">{"  \"mcpServers\": {"}</span>
+                      <span className="block opacity-60">{"    \"local-db\": { \"command\": \"sqlite-mcp\" },"}</span>
+                      <span className="litespm-diff-line block border-l-2 border-emerald-400 pl-2 text-emerald-300">
+                        {"+   \"github\": { \"url\": \"https://api.githubcopilot.com/mcp/\" }"}
+                      </span>
+                      <span className="block opacity-60">{"  }"}</span>
+                    </>
+                  )}
+                  {bentoHost === "codex" && (
+                    <>
+                      <span className="block text-zinc-500">{"# ~/.codex/config.toml"}</span>
+                      <span className="block opacity-60">{"[mcp_servers.local_db]"}</span>
+                      <span className="block opacity-60">{"command = \"sqlite-mcp\""}</span>
+                      <span className="litespm-diff-line mt-1 block border-l-2 border-emerald-400 pl-2 text-emerald-300">
+                        {"+ [mcp_servers.github]\n+ url = \"https://api.githubcopilot.com/mcp/\""}
+                      </span>
+                    </>
+                  )}
+                  {bentoHost === "opencode" && (
+                    <>
+                      <span className="block text-zinc-500">{"// ~/.config/opencode/opencode.jsonc"}</span>
+                      <span className="block opacity-60">{"  // comments stay intact"}</span>
+                      <span className="block opacity-60">{"  \"mcp\": { \"servers\": {"}</span>
+                      <span className="litespm-diff-line block border-l-2 border-emerald-400 pl-2 text-emerald-300">
+                        {"+   \"github\": { \"type\": \"remote\", \"url\": \"https://api.githubcopilot.com/mcp/\" }"}
+                      </span>
+                      <span className="block opacity-60">{"  } }"}</span>
+                    </>
+                  )}
+                </motion.pre>
+              </AnimatePresence>
             </motion.article>
 
+            {/* Card 2: Interactive SHA-256 Backup & Restore Replay */}
             <motion.article
-              initial={{ opacity: 0, y: 14 }}
+              initial={{ opacity: 0, y: 18 }}
               whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, amount: 0.25 }}
-              transition={{ duration: 0.36, delay: 0.06, ease: [0.22, 1, 0.36, 1] }}
-              className="flex flex-col justify-between rounded-2xl border border-border/75 bg-card p-6 transition-all duration-150 hover:-translate-y-0.5 hover:border-brand/40"
+              viewport={{ once: true, amount: 0.2 }}
+              transition={{ duration: 0.44, delay: 0.08, ease: [0.22, 1, 0.36, 1] }}
+              className="flex flex-col justify-between rounded-2xl border border-border/75 bg-card p-6 transition-all duration-200 hover:-translate-y-1 hover:border-brand/50 hover:shadow-[0_18px_36px_-18px_rgba(16,185,129,0.28)]"
             >
               <div>
                 <p className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-brand">
@@ -1443,26 +1511,51 @@ export function HomeView() {
                   Every write saves a pre-image backup first. Restore checks digests and refuses to clobber later manual edits.
                 </p>
               </div>
-              <div className="mt-5 space-y-2 rounded-xl border border-border/60 bg-muted/35 p-3 font-mono text-[11px]">
-                <div className="flex items-center justify-between text-muted-foreground">
-                  <span>backup</span>
-                  <span className="text-emerald-600 dark:text-emerald-400">sha256:9f4c2a… ✓</span>
+              <div className="mt-5 space-y-2.5 rounded-xl border border-border/60 bg-muted/35 p-3.5 font-mono text-[11px]">
+                <div className="flex items-center justify-between">
+                  <span className="text-muted-foreground">state</span>
+                  <AnimatePresence mode="wait" initial={false}>
+                    <motion.span
+                      key={bentoBroken ? "broken" : "verified"}
+                      initial={{ opacity: 0, scale: 0.9 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      exit={{ opacity: 0, scale: 0.9 }}
+                      transition={{ duration: 0.16 }}
+                      className={cn(
+                        "rounded px-1.5 py-0.5 text-[10.5px] font-semibold",
+                        bentoBroken
+                          ? "bg-amber-500/15 text-amber-600 dark:text-amber-400"
+                          : "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400",
+                      )}
+                    >
+                      {bentoBroken ? "drifted · unverified" : "sha256:9f4c2a… ✓"}
+                    </motion.span>
+                  </AnimatePresence>
                 </div>
-                <div className="rounded-md bg-[oklch(0.16_0.01_163)] px-2.5 py-1.5 text-emerald-300">
-                  $ litespm restore --last
+                <div className="rounded-md bg-[oklch(0.16_0.01_163)] px-2.5 py-2 text-emerald-300">
+                  {bentoBroken ? "$ echo 'bad edit' >> ~/.claude.json" : "$ litespm restore --last"}
                 </div>
+                <button
+                  type="button"
+                  onClick={() => setBentoBroken((v) => !v)}
+                  className="litespm-keycap inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-brand px-3 py-1.5 text-[11.5px] font-semibold text-brand-foreground hover:bg-brand/90"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                  {bentoBroken ? "Restore verified backup" : "Simulate config drift"}
+                </button>
               </div>
             </motion.article>
 
+            {/* Card 3: Koyeb-inspired 1-to-52 Host Fan-Out SVG Circuit Pulses */}
             <motion.article
-              initial={{ opacity: 0, y: 14 }}
+              initial={{ opacity: 0, y: 18 }}
               whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, amount: 0.25 }}
-              transition={{ duration: 0.36, delay: 0.1, ease: [0.22, 1, 0.36, 1] }}
-              className="flex flex-col justify-between rounded-2xl border border-border/75 bg-card p-6 transition-all duration-150 hover:-translate-y-0.5 hover:border-brand/40 lg:col-span-3"
+              viewport={{ once: true, amount: 0.2 }}
+              transition={{ duration: 0.44, delay: 0.12, ease: [0.22, 1, 0.36, 1] }}
+              className="flex flex-col justify-between overflow-hidden rounded-2xl border border-border/75 bg-card p-6 transition-all duration-200 hover:-translate-y-1 hover:border-brand/50 hover:shadow-[0_18px_36px_-18px_rgba(16,185,129,0.28)] lg:col-span-3"
             >
-              <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-                <div className="max-w-[54ch]">
+              <div className="grid items-center gap-6 lg:grid-cols-[1fr_1.15fr]">
+                <div>
                   <p className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-brand">
                     <Cable className="h-3.5 w-3.5" aria-hidden="true" /> One command, {stats?.hosts ?? facts.hosts} hosts
                   </p>
@@ -1473,24 +1566,59 @@ export function HomeView() {
                     Zero accounts, zero telemetry, Sigstore-signed releases, local SQLite FTS5 search, Apache-2.0 open source.
                   </p>
                 </div>
-                <div className="flex flex-wrap gap-2 font-mono text-[11px]">
-                  {[
-                    { host: "Claude Code", fmt: "JSON" },
-                    { host: "Codex", fmt: "TOML" },
-                    { host: "OpenCode", fmt: "JSONC" },
-                    { host: "Cursor", fmt: "JSON" },
-                    { host: "Gemini CLI", fmt: "JSON" },
-                  ].map((item) => (
-                    <span
-                      key={item.host}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-border/70 bg-muted/40 px-2.5 py-1.5 text-foreground"
+
+                <div className="relative rounded-xl border border-border/70 bg-[oklch(0.14_0.01_163)] p-4">
+                  <div className="grid grid-cols-[auto_1fr_auto] items-center gap-3">
+                    <div className="rounded-lg border border-emerald-400/40 bg-emerald-500/15 px-3 py-2 font-mono text-[11px] font-semibold text-emerald-300 shadow-[0_0_24px_-6px_rgba(16,185,129,0.5)]">
+                      litespm.lock
+                    </div>
+
+                    <svg
+                      viewBox="0 0 180 120"
+                      className="h-28 w-full"
+                      aria-hidden="true"
+                      fill="none"
                     >
-                      <span>{item.host}</span>
-                      <span className="rounded bg-brand-soft px-1.5 py-0.5 text-[10px] font-semibold text-brand">
-                        {item.fmt}
-                      </span>
-                    </span>
-                  ))}
+                      {[
+                        { d: "M0 60 C70 60, 100 12, 180 12", cls: "" },
+                        { d: "M0 60 C70 60, 100 36, 180 36", cls: "litespm-circuit-pulse-delay-1" },
+                        { d: "M0 60 L180 60", cls: "litespm-circuit-pulse-delay-2" },
+                        { d: "M0 60 C70 60, 100 84, 180 84", cls: "litespm-circuit-pulse-delay-3" },
+                        { d: "M0 60 C70 60, 100 108, 180 108", cls: "litespm-circuit-pulse-delay-4" },
+                      ].map((pathSpec, i) => (
+                        <React.Fragment key={i}>
+                          <path d={pathSpec.d} stroke="rgba(255,255,255,0.12)" strokeWidth="1.5" />
+                          <path
+                            d={pathSpec.d}
+                            stroke="#34d399"
+                            strokeWidth="2"
+                            strokeLinecap="round"
+                            className={`litespm-circuit-pulse ${pathSpec.cls}`}
+                          />
+                        </React.Fragment>
+                      ))}
+                    </svg>
+
+                    <div className="flex flex-col gap-1.5 font-mono text-[10.5px]">
+                      {[
+                        { host: "Claude Code", fmt: "JSON" },
+                        { host: "Codex", fmt: "TOML" },
+                        { host: "OpenCode", fmt: "JSONC" },
+                        { host: "Cursor", fmt: "JSON" },
+                        { host: "Gemini CLI", fmt: "JSON" },
+                      ].map((item) => (
+                        <span
+                          key={item.host}
+                          className="inline-flex items-center justify-between gap-2 rounded-md border border-white/10 bg-white/[0.04] px-2.5 py-1 text-zinc-200"
+                        >
+                          <span>{item.host}</span>
+                          <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[9.5px] font-semibold text-emerald-300">
+                            {item.fmt}
+                          </span>
+                        </span>
+                      ))}
+                    </div>
+                  </div>
                 </div>
               </div>
             </motion.article>
