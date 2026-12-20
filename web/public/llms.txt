@@ -3,8 +3,8 @@
 > LiteSPM connects once to your AI agent host (Claude Code, Cursor, Windsurf, OpenCode, Codex, Grok Build, Cline, etc.), enabling you to discover, install, update, and manage MCP servers, agent skills, and plugins across 52 agent hosts.
 
 - Website: https://litespm-web.sarveshbh-2022.workers.dev/
-- Catalog Registry: 69,000+ packages across Model Context Protocol (MCP), Agent Skills (SKILL.md), and multi-component Plugins.
-- Supported Hosts: 52 Agent hosts (Claude Code, Cursor, Windsurf, Cline, OpenCode, Grok Build, Pi Agent, Codex, etc.).
+- Catalog Registry: 68,933 unique listings (55,113 installable) across Model Context Protocol (MCP), Agent Skills (SKILL.md), and multi-component Plugins.
+- Supported Hosts: 52 Agent hosts (50 in npm v0.6.0; 52 in v0.6.3+ / main; 81 skill targets across Claude Code, Cursor, Windsurf, Cline, OpenCode, Grok Build, Pi Agent, Codex, etc.).
 
 ## Quick Start (CLI)
 

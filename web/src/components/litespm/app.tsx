@@ -290,7 +290,7 @@ export function LiteSPMApp({
         Skip to content
       </a>
       <div className="flex min-h-screen flex-col">
-        <Header />
+        <Header activeRoute={route} />
         <motion.main
           id="main-content"
           ref={mainRef}

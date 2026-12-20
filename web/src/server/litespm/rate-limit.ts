@@ -157,3 +157,79 @@ export function tooManyRequests(result: RateLimitResult): Response {
     },
   });
 }
+
+let d1RateTableReady = false;
+
+/**
+ * Distributed fixed-window limiter backed by Cloudflare D1 (`litespm_db`) when
+ * running on Workers, falling back to the per-instance in-memory limiter when
+ * D1 is unavailable (local dev, tests, or transient D1 outage).
+ */
+export async function rateLimitDistributed(
+  key: string,
+  max: number,
+  windowMs: number,
+): Promise<RateLimitResult> {
+  // Always apply local fast-path check first so a hot isolate rejects without a D1 round-trip.
+  const local = rateLimit(key, max, windowMs);
+  if (!local.allowed) return local;
+
+  try {
+    const { getD1 } = await import("./d1-catalog");
+    const db = getD1();
+    if (!db) return local;
+
+    if (!d1RateTableReady) {
+      await db
+        .prepare(
+          "CREATE TABLE IF NOT EXISTS RateLimitWindow (bucketKey TEXT PRIMARY KEY, windowStart INTEGER NOT NULL, count INTEGER NOT NULL)",
+        )
+        .run();
+      d1RateTableReady = true;
+    }
+
+    const now = Date.now();
+    const bucketStart = Math.floor(now / windowMs) * windowMs;
+    const row = await db
+      .prepare(
+        `INSERT INTO RateLimitWindow (bucketKey, windowStart, count)
+         VALUES (?1, ?2, 1)
+         ON CONFLICT(bucketKey) DO UPDATE SET
+           count = CASE WHEN windowStart = excluded.windowStart THEN count + 1 ELSE 1 END,
+           windowStart = excluded.windowStart
+         RETURNING windowStart, count`,
+      )
+      .bind(key, bucketStart)
+      .first<{ windowStart: number; count: number }>();
+
+    if (!row) return local;
+    if (row.count > max) {
+      return {
+        allowed: false,
+        retryAfterSeconds: Math.max(1, Math.ceil((row.windowStart + windowMs - now) / 1000)),
+        remaining: 0,
+      };
+    }
+    return {
+      allowed: true,
+      retryAfterSeconds: 0,
+      remaining: Math.max(0, max - row.count),
+    };
+  } catch {
+    return local;
+  }
+}
+
+/**
+ * Distributed global budget backed by Cloudflare D1 (`litespm_db`) across all
+ * Worker isolates, with graceful fallback to the per-instance sliding budget.
+ */
+export async function globalBudgetDistributed(
+  scope: string,
+  max: number,
+  windowMs: number,
+): Promise<RateLimitResult> {
+  const local = globalBudget(scope, max, windowMs);
+  if (!local.allowed) return local;
+  return rateLimitDistributed(`global:${scope}`, max, windowMs);
+}

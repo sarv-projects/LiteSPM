@@ -229,6 +229,16 @@
     "aspect": 1,
     "square": true
   },
+  "visual-studio-code": {
+    "src": "/brands/vscode.svg",
+    "aspect": 1,
+    "square": true
+  },
+  "vscode": {
+    "src": "/brands/vscode.svg",
+    "aspect": 1,
+    "square": true
+  },
   "zcode": {
     "src": "/brands/zcode.png",
     "aspect": 1,

@@ -118,13 +118,32 @@ const DOC_SECTIONS_META: Record<string, { title: string; description: string }> 
   },
 };
 
+function truncateMetaDescription(raw: string | null | undefined, fallback: string, maxLen = 155): string {
+  const cleaned = (raw ?? "")
+    .replace(/^\s*TRIGGER\s*[—:-]\s*/i, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  const base = cleaned || fallback;
+  if (base.length <= maxLen) return base;
+  const sliced = base.slice(0, maxLen - 1);
+  const lastSpace = sliced.lastIndexOf(" ");
+  return `${(lastSpace > 80 ? sliced.slice(0, lastSpace) : sliced).trimEnd()}…`;
+}
+
 function pageMeta(title: string, description: string, path: string): Metadata {
+  const safeDesc = truncateMetaDescription(description, description, 160);
   return {
     title,
-    description,
+    description: safeDesc,
     alternates: { canonical: `${ORIGIN}${path}` },
-    openGraph: { title, description, url: `${ORIGIN}${path}`, type: "website" },
-    twitter: { card: "summary_large_image", title, description },
+    openGraph: {
+      title,
+      description: safeDesc,
+      url: `${ORIGIN}${path}`,
+      type: "website",
+      images: [{ url: "/og.png", width: 1200, height: 630, alt: title }],
+    },
+    twitter: { card: "summary_large_image", title, description: safeDesc, images: ["/og.png"] },
   };
 }
 
@@ -149,9 +168,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       const resp = await packageDetail(key);
       if (resp.found && resp.detail) {
         const title = `${displayPackageName(resp.detail.name)} — LiteSPM`;
-        const description =
-          resp.detail.summary ||
-          `Install ${resp.detail.name} into supported AI agent hosts with LiteSPM.`;
+        const fallbackDesc = `Install ${resp.detail.name} into supported AI agent hosts with LiteSPM.`;
+        const description = truncateMetaDescription(resp.detail.summary, fallbackDesc, 155);
         let decodedKey = key;
         try {
           decodedKey = decodeURIComponent(key);
@@ -166,6 +184,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
             description,
             type: "article",
             url: `${ORIGIN}${canonicalPath}`,
+            images: [{ url: "/og.png", width: 1200, height: 630, alt: title }],
           },
         };
       }
@@ -360,6 +379,32 @@ export default async function CatchAllPage({ params, searchParams }: Props) {
           itemListElement: [
             { "@type": "ListItem", position: 1, name: "Home", item: `${ORIGIN}/` },
             { "@type": "ListItem", position: 2, name: labelMap[section] ?? section, item: `${ORIGIN}${path}` },
+          ],
+        },
+      ],
+    };
+  } else if (section === "docs") {
+    const docSlug = slug && slug.length > 1 ? slug[1]! : "getting-started";
+    const docMeta = DOC_SECTIONS_META[docSlug] ?? DOC_SECTIONS_META["getting-started"]!;
+    const docPath = slug && slug.length > 1 ? `/docs/${encodeURIComponent(docSlug)}` : "/docs";
+    jsonLd = {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "TechArticle",
+          headline: docMeta.title,
+          description: docMeta.description,
+          url: `${ORIGIN}${docPath}`,
+          publisher: { "@type": "Organization", name: "LiteSPM", url: `${ORIGIN}/` },
+        },
+        {
+          "@type": "BreadcrumbList",
+          itemListElement: [
+            { "@type": "ListItem", position: 1, name: "Home", item: `${ORIGIN}/` },
+            { "@type": "ListItem", position: 2, name: "Documentation", item: `${ORIGIN}/docs` },
+            ...(slug && slug.length > 1
+              ? [{ "@type": "ListItem", position: 3, name: docMeta.title.replace(/\s*·\s*LiteSPM Documentation$/, ""), item: `${ORIGIN}${docPath}` }]
+              : []),
           ],
         },
       ],

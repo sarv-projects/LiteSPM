@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -16,11 +17,18 @@ import (
 	"github.com/sarv-projects/litespm/internal/fslock"
 )
 
+// errSecretServiceAbsent marks environments where FreeDesktop Secret Service
+// is not installed or no graphical/D-Bus session is present (headless Linux,
+// WSL without keyring, CI containers). Only this sentinel permits falling back
+// to a 0600 local master key file; a reachable-but-locked keyring or transient
+// D-Bus error must still abort without minting a replacement key.
+var errSecretServiceAbsent = errors.New("secret service absent")
+
 // keyringRead and keyringWrite are the two keyring operations, swapped in
 // tests. keyringRead returning ("", nil) means the keyring answered and holds
-// no key; any non-nil error means the read failed (missing tool, locked
-// keyring, D-Bus failure) and the caller must abort rather than mint a
-// replacement — a replacement would silently make every stored secret
+// no key; any non-nil error other than errSecretServiceAbsent means the read
+// failed (locked keyring, D-Bus failure) and the caller must abort rather than
+// mint a replacement — a replacement would silently make every stored secret
 // undecryptable.
 var (
 	keyringRead  = linuxKeyringRead
@@ -37,7 +45,7 @@ var (
 // read. Exit status 1 with stderr output is the D-Bus/locked-keyring case.
 func linuxKeyringRead() (string, error) {
 	if _, err := exec.LookPath("secret-tool"); err != nil {
-		return "", fmt.Errorf("FreeDesktop Secret Service (secret-tool) not available in PATH: %w", err)
+		return "", fmt.Errorf("%w: FreeDesktop Secret Service (secret-tool) not available in PATH: %v", errSecretServiceAbsent, err)
 	}
 
 	cmd := exec.Command("secret-tool", "lookup", "service", "litespm", "account", "master-key")
@@ -49,9 +57,23 @@ func linuxKeyringRead() (string, error) {
 		if errors.As(err, &exitErr) && exitErr.ExitCode() == 1 && stderr.Len() == 0 {
 			return "", nil // no item stored: the keyring was reachable
 		}
-		return "", fmt.Errorf("secret-tool lookup failed: %w (stderr: %s)", err, strings.TrimSpace(stderr.String()))
+		stderrText := strings.TrimSpace(stderr.String())
+		if isHeadlessNoSession(stderrText) {
+			return "", fmt.Errorf("%w: headless Linux session without D-Bus Secret Service (stderr: %s)", errSecretServiceAbsent, stderrText)
+		}
+		return "", fmt.Errorf("secret-tool lookup failed: %w (stderr: %s)", err, stderrText)
 	}
 	return string(out), nil
+}
+
+func isHeadlessNoSession(stderrText string) bool {
+	if os.Getenv("DBUS_SESSION_BUS_ADDRESS") != "" || os.Getenv("DISPLAY") != "" || os.Getenv("WAYLAND_DISPLAY") != "" {
+		return false
+	}
+	lower := strings.ToLower(stderrText)
+	return strings.Contains(lower, "cannot autolaunch d-bus") ||
+		strings.Contains(lower, "failed to connect to socket") ||
+		strings.Contains(lower, "unable to autolaunch")
 }
 
 func linuxKeyringWrite(hexKey string) error {
@@ -60,8 +82,69 @@ func linuxKeyringWrite(hexKey string) error {
 	return cmd.Run()
 }
 
+// getOrGenerateHeadlessFileMasterKey provides a 0600 local master key file
+// fallback inside the 0700 LiteSPM data directory when running on headless
+// Linux without FreeDesktop Secret Service. It refuses to overwrite a corrupt
+// key file or read a key file with group/world permissions.
+func getOrGenerateHeadlessFileMasterKey(keyPath string) ([]byte, error) {
+	dir := filepath.Dir(keyPath)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return nil, domain.ErrAuthVaultUnavailable(fmt.Sprintf("failed to create headless vault key directory: %v", err))
+	}
+
+	info, err := os.Stat(keyPath)
+	if err == nil {
+		if info.Mode().Perm()&0o077 != 0 {
+			return nil, domain.ErrAuthVaultUnavailable(fmt.Sprintf("headless vault master key %s has unsafe permissions %o (want 0600)", keyPath, info.Mode().Perm()))
+		}
+		raw, readErr := os.ReadFile(keyPath)
+		if readErr != nil {
+			return nil, domain.ErrAuthVaultUnavailable(fmt.Sprintf("failed to read headless vault master key: %v", readErr))
+		}
+		key, decodeErr := hex.DecodeString(strings.TrimSpace(string(raw)))
+		if decodeErr != nil || len(key) != 32 {
+			return nil, domain.ErrAuthVaultUnavailable("headless vault master key is corrupt or not 32 bytes; refusing to replace it")
+		}
+		return key, nil
+	}
+	if !os.IsNotExist(err) {
+		return nil, domain.ErrAuthVaultUnavailable(fmt.Sprintf("failed to stat headless vault master key: %v", err))
+	}
+
+	key := make([]byte, 32)
+	if _, err := rand.Read(key); err != nil {
+		return nil, fmt.Errorf("failed to generate random headless vault key: %w", err)
+	}
+
+	tmpPath := fmt.Sprintf("%s.tmp.%d", keyPath, os.Getpid())
+	f, err := os.OpenFile(tmpPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
+	if err != nil {
+		return nil, domain.ErrAuthVaultUnavailable(fmt.Sprintf("failed to create temporary headless vault key: %v", err))
+	}
+	if _, err := f.WriteString(hex.EncodeToString(key) + "\n"); err != nil {
+		_ = f.Close()
+		_ = os.Remove(tmpPath)
+		return nil, domain.ErrAuthVaultUnavailable(fmt.Sprintf("failed to write headless vault key: %v", err))
+	}
+	if err := f.Sync(); err != nil {
+		_ = f.Close()
+		_ = os.Remove(tmpPath)
+		return nil, domain.ErrAuthVaultUnavailable(fmt.Sprintf("failed to sync headless vault key: %v", err))
+	}
+	if err := f.Close(); err != nil {
+		_ = os.Remove(tmpPath)
+		return nil, domain.ErrAuthVaultUnavailable(fmt.Sprintf("failed to close headless vault key: %v", err))
+	}
+	if err := os.Rename(tmpPath, keyPath); err != nil {
+		_ = os.Remove(tmpPath)
+		return nil, domain.ErrAuthVaultUnavailable(fmt.Sprintf("failed to persist headless vault key: %v", err))
+	}
+	return key, nil
+}
+
 func getOrGenerateLinuxMasterKey() ([]byte, error) {
-	lockPath := filepath.Join(filepath.Dir(DefaultVaultPath()), "master.key.lock")
+	vaultDir := filepath.Dir(DefaultVaultPath())
+	lockPath := filepath.Join(vaultDir, "master.key.lock")
 	lock, err := fslock.Acquire(lockPath, fslock.Options{Timeout: vaultLockTimeout})
 	if err != nil {
 		return nil, domain.ErrAuthVaultUnavailable(fmt.Sprintf("failed to lock master key initialization: %v", err))
@@ -70,6 +153,9 @@ func getOrGenerateLinuxMasterKey() ([]byte, error) {
 
 	stored, err := keyringRead()
 	if err != nil {
+		if errors.Is(err, errSecretServiceAbsent) {
+			return getOrGenerateHeadlessFileMasterKey(filepath.Join(vaultDir, "master.key"))
+		}
 		return nil, domain.ErrAuthVaultUnavailable(fmt.Sprintf("failed to read vault master key from the keyring: %v", err))
 	}
 

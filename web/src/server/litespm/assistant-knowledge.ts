@@ -177,15 +177,41 @@ export function knowledgeContext(hits: KnowledgeHit[]): string {
   ).join("\n\n---\n\n");
 }
 
+function formatCitationLabel(raw: string): string {
+  return raw
+    .replace(/^site\/faq$/i, "Site FAQ")
+    .replace(/\bOauth\b/g, "OAuth")
+    .replace(/\bIa\b/g, "IA")
+    .replace(/\bMcp\b/g, "MCP")
+    .replace(/\bCli\b/g, "CLI");
+}
+
 export function knowledgeCitations(hits: KnowledgeHit[]) {
-  return hits.map((hit, index) => ({
-    id: `S${index + 1}`,
-    title: hit.title,
-    source: hit.source,
-    section: hit.section,
-    startLine: hit.startLine,
-    endLine: hit.endLine,
-  }));
+  const seen = new Set<string>();
+  const out: Array<{
+    id: string;
+    title: string;
+    source: string;
+    section: string;
+    startLine: number;
+    endLine: number;
+  }> = [];
+  hits.forEach((hit, index) => {
+    const title = formatCitationLabel(hit.title);
+    const section = formatCitationLabel(hit.section);
+    const dedupeKey = `${title.toLowerCase()}|${section.toLowerCase()}|${hit.source.toLowerCase()}`;
+    if (seen.has(dedupeKey)) return;
+    seen.add(dedupeKey);
+    out.push({
+      id: `S${index + 1}`,
+      title,
+      source: hit.source,
+      section,
+      startLine: hit.startLine,
+      endLine: hit.endLine,
+    });
+  });
+  return out;
 }
 
 export function hasValidKnowledgeCitations(answer: string, hitCount: number): boolean {

@@ -19,6 +19,7 @@ const nextConfig: NextConfig = {
       { source: "/agents/:id", destination: "/agent/:id", permanent: true },
       { source: "/installed", destination: "/marketplace?tab=installed", permanent: true },
       { source: "/docs/security-model", destination: "/docs/security", permanent: true },
+      { source: "/glossary", destination: "/docs/glossary", permanent: true },
     ];
   },
   // Baseline security response headers, including tightened Content-Security-Policy (no unsafe-eval)

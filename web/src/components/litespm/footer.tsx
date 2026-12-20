@@ -138,7 +138,7 @@ export function Footer() {
                 {entries.length} watched
               </button>
             )}
-            <span className="inline-flex items-center gap-1">Local-first &middot; No account required &middot; Open source <Heart className="h-3 w-3 shrink-0 text-brand" aria-hidden="true" /></span>
+            <span className="inline-flex items-center gap-1">Local-first &middot; No account required <Heart className="h-3 w-3 shrink-0 text-brand" aria-hidden="true" /></span>
           </p>
         </div>
       </div>

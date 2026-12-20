@@ -4,15 +4,9 @@ import * as React from "react";
 import {
   ArrowLeft,
   ArrowRight,
-  BookOpen,
-  Cable,
-  CheckCircle2,
-  ExternalLink,
   LayoutGrid,
-  MonitorSmartphone,
   Rows3,
   Search,
-  ShieldCheck,
   Sparkles,
   X,
 } from "lucide-react";
@@ -118,6 +112,7 @@ export function AgentsView({
 
   return (
     <div className="flex flex-col">
+      <AgentCardSprite />
       {/* Hero */}
       <section className="relative overflow-hidden border-b border-border/60">
         <div
@@ -269,7 +264,7 @@ export function AgentsView({
             <strong className="font-semibold text-foreground">
               {stats ? formatFull(stats.totals) : "…"}
             </strong>{" "}
-            compatible rows counted across profiles
+            compatible package placements across agents
           </span>
         </div>
 
@@ -550,7 +545,7 @@ export function AgentCard({ agent }: { agent: AgentRow }) {
               aria-label={`${agent.name} website`}
               className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground/60 transition-colors hover:bg-muted/60 hover:text-brand focus-visible:outline-2 focus-visible:outline-brand"
             >
-              <ExternalLink className="h-3.5 w-3.5" />
+              <SpriteIcon id="ag-ext" className="h-3.5 w-3.5" />
             </a>
           )}
         </div>
@@ -558,7 +553,7 @@ export function AgentCard({ agent }: { agent: AgentRow }) {
 
       {agent.interface && (
         <p className="mt-2.5 inline-flex items-center gap-1.5 text-[11.5px] font-medium text-muted-foreground">
-          <MonitorSmartphone className="h-3.5 w-3.5 shrink-0 text-brand/80" aria-hidden="true" />
+          <SpriteIcon id="ag-device" className="h-3.5 w-3.5 shrink-0 text-brand/80" />
           <span className="truncate" title={agent.interface}>
             {shortInterface(agent.interface)}
           </span>
@@ -581,20 +576,20 @@ export function AgentCard({ agent }: { agent: AgentRow }) {
 
       <div className="mt-3 flex flex-wrap gap-1.5">
         {agent.hostId && (
-          <Tag icon={<Cable className="h-3 w-3" />} tone="brand">
+          <Tag icon={<SpriteIcon id="ag-cable" className="h-3 w-3" />} tone="brand">
             MCP setup
           </Tag>
         )}
         {agent.skill && (
-          <Tag icon={<Sparkles className="h-3 w-3" />}>Skills</Tag>
+          <Tag icon={<SpriteIcon id="ag-sparkles" className="h-3 w-3" />}>Skills</Tag>
         )}
         {agent.remoteMcp && (
-          <Tag icon={<ShieldCheck className="h-3 w-3" />} tone="brand">
+          <Tag icon={<SpriteIcon id="ag-shield" className="h-3 w-3" />} tone="brand">
             URL MCP
           </Tag>
         )}
         {agent.configFormat && (
-          <Tag icon={<BookOpen className="h-3 w-3" />}>
+          <Tag icon={<SpriteIcon id="ag-book" className="h-3 w-3" />}>
             {agent.configFormat.toUpperCase()} config
           </Tag>
         )}
@@ -643,10 +638,10 @@ export function AgentCard({ agent }: { agent: AgentRow }) {
           aria-label={`${formatFull(agent.installable)} packages installable into ${agent.name} — browse them`}
         >
           <span className="inline-flex items-center gap-1.5 text-[12px] font-medium text-brand">
-            <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+            <SpriteIcon id="ag-check" className="h-3.5 w-3.5" />
             {formatFull(agent.installable)} ready to install
           </span>
-          <ArrowRight className="h-3.5 w-3.5 text-brand/70 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+          <SpriteIcon id="ag-arrow-right" className="h-3.5 w-3.5 text-brand/70 transition-transform group-hover:translate-x-0.5" />
         </button>
       )}
 
@@ -668,10 +663,52 @@ export function AgentCard({ agent }: { agent: AgentRow }) {
           to={href}
           className="ml-2 inline-flex shrink-0 items-center gap-1 rounded-xs text-[12px] font-medium text-muted-foreground transition-colors hover:text-brand focus-visible:outline-2 focus-visible:outline-brand"
         >
-          Open setup guide <ArrowRight className="h-3 w-3" aria-hidden="true" />
+          Open setup guide <SpriteIcon id="ag-arrow-right" className="h-3 w-3" />
         </NavLink>
       </div>
     </article>
+  );
+}
+
+/** Single shared SVG symbol sheet so 85+ AgentCards reuse icons via <use> instead of inlining ~600 duplicate SVGs. */
+function AgentCardSprite() {
+  return (
+    <svg aria-hidden="true" className="hidden" width="0" height="0">
+      <defs>
+        <symbol id="ag-ext" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M15 3h6v6" /><path d="M10 14 21 3" /><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+        </symbol>
+        <symbol id="ag-device" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M18 8V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h8" /><path d="M10 19v-3.96 3.15" /><path d="M7 19h5" /><rect width="6" height="10" x="16" y="12" rx="2" />
+        </symbol>
+        <symbol id="ag-cable" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M17 21v-2a1 1 0 0 1-1-1v-1a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v1a1 1 0 0 1-1 1" /><path d="M19 15V6.5a1 1 0 0 0-7 0v11a1 1 0 0 1-7 0V9" /><path d="M21 21v-2h-4" /><path d="M3 5h4V3" /><path d="M7 5a1 1 0 0 1 1 1v1a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a1 1 0 0 1 1-1V3" />
+        </symbol>
+        <symbol id="ag-sparkles" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z" />
+        </symbol>
+        <symbol id="ag-shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" /><path d="m9 12 2 2 4-4" />
+        </symbol>
+        <symbol id="ag-book" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M12 7v14" /><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z" />
+        </symbol>
+        <symbol id="ag-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <circle cx="12" cy="12" r="10" /><path d="m9 12 2 2 4-4" />
+        </symbol>
+        <symbol id="ag-arrow-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M5 12h14" /><path d="m12 5 7 7-7 7" />
+        </symbol>
+      </defs>
+    </svg>
+  );
+}
+
+function SpriteIcon({ id, className }: { id: string; className?: string }) {
+  return (
+    <svg aria-hidden="true" className={className}>
+      <use href={`#${id}`} />
+    </svg>
   );
 }
 

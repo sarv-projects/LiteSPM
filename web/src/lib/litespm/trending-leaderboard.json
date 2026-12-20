@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-19T12:37:06.758Z",
+  "updatedAt": "2026-12-19T14:32:41.907Z",
   "skillsSource": "skills.sh leaderboard",
   "mcpSource": "GitHub stars & verified vendor authority",
   "topSkills": [
@@ -599,28 +599,28 @@
     },
     {
       "rank": 23,
-      "name": "lark-contact",
+      "name": "lark-task",
       "repo": "open.feishu.cn",
       "kind": "skill",
-      "weeklyInstalls": 20076,
+      "weeklyInstalls": 20084,
       "history": [
-        25390,
-        31711,
-        33808,
-        33761,
-        22849,
-        19391,
-        19670,
-        20076
+        25451,
+        31754,
+        33794,
+        33745,
+        22835,
+        19385,
+        19676,
+        20084
       ],
-      "growth": 406,
+      "growth": 408,
       "matched": false,
       "matchReason": "missing_identity",
       "linkKey": null,
       "installId": null,
       "installCommand": null,
       "upstreamUrl": null,
-      "summary": "Agent skill from open.feishu.cn (20,076 weekly installs on skills.sh).",
+      "summary": "Agent skill from open.feishu.cn (20,084 weekly installs on skills.sh).",
       "verified": false,
       "source": "skills.sh"
     },

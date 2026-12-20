@@ -109,3 +109,29 @@ func TestKeyringCorruptStoredValueIsNotReplaced(t *testing.T) {
 		t.Fatal("a corrupt stored key was silently replaced")
 	}
 }
+
+func TestHeadlessFileFallbackWhenSecretServiceAbsent(t *testing.T) {
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	stub := stubKeyring(t, func() (string, error) {
+		return "", errSecretServiceAbsent
+	})
+
+	key1, err := getOrGenerateLinuxMasterKey()
+	if err != nil {
+		t.Fatalf("headless fallback mint failed: %v", err)
+	}
+	if len(key1) != 32 {
+		t.Fatalf("headless key length = %d, want 32", len(key1))
+	}
+	if stub.minted {
+		t.Fatal("headless fallback unexpectedly wrote to keyring")
+	}
+
+	key2, err := getOrGenerateLinuxMasterKey()
+	if err != nil {
+		t.Fatalf("headless fallback reload failed: %v", err)
+	}
+	if !bytes.Equal(key1, key2) {
+		t.Fatal("headless fallback did not persist the same master key across calls")
+	}
+}

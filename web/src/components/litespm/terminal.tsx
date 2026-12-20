@@ -50,7 +50,7 @@ export const HERO_PRESETS: Record<string, HeroPresetSpec> = {
       host.format === "TOML"
         ? `[mcp_servers.context7]\nurl = "https://mcp.context7.com/mcp"`
         : `"mcpServers": {\n  "context7": { "url": "https://mcp.context7.com/mcp" }\n}`,
-    verifySummary: "tools/list handshake OK (2 tools loaded)",
+    verifySummary: "tools/list OK (2 tools)",
   },
   github: {
     key: "github",
@@ -181,7 +181,7 @@ function buildScenarios(host: HeroHostSpec, preset: HeroPresetSpec): Record<
         { kind: "out", text: host.format === "TOML" ? `  + ${host.configPath} → [mcp_servers.${isSkill ? "context7" : preset.key.replace(/\s+/g, "-")}]` : `  + ${host.configPath} → mcpServers.${isSkill ? "context7" : preset.key.replace(/\s+/g, "-")}`, delay: 200 },
         { kind: "sha", text: `  Pre-image backup saved`, badge: host.hash, delay: 240 },
         { kind: "written", text: `  Config written for ${host.name}`, badge: "✓ Written", delay: 220 },
-        { kind: "written", text: `  Tool check: ${isSkill ? "tools/list handshake OK" : preset.verifySummary}`, badge: "✓ Verified", delay: 240 },
+        { kind: "written", text: `  Tool check: ${isSkill ? "tools/list OK" : preset.verifySummary}`, badge: "✓ Verified", delay: 240 },
       ],
     },
     skills: {
@@ -244,10 +244,10 @@ function FormattedLine({ line }: { line: ScriptLine }) {
   }
   if (line.kind === "sha") {
     return (
-      <div className="flex items-center justify-between gap-3 pl-4 text-zinc-300">
-        <span className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 pl-4 text-zinc-300 sm:flex-nowrap">
+        <span className="flex min-w-0 items-center gap-2">
           <span className="text-emerald-400/80" aria-hidden="true">·</span>
-          <span>{line.text.trimStart()}</span>
+          <span className="min-w-0 break-words">{line.text.trimStart()}</span>
         </span>
         {line.badge && (
           <motion.span
@@ -265,10 +265,10 @@ function FormattedLine({ line }: { line: ScriptLine }) {
   }
   if (line.kind === "written") {
     return (
-      <div className="flex items-center justify-between gap-3 pl-4 text-zinc-100">
-        <span className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 pl-4 text-zinc-100 sm:flex-nowrap">
+        <span className="flex min-w-0 items-center gap-2">
           <span className="font-bold text-emerald-400" aria-hidden="true">✓</span>
-          <span>{line.text.trimStart()}</span>
+          <span className="min-w-0 break-words">{line.text.trimStart()}</span>
         </span>
         {line.badge && (
           <motion.span
@@ -287,13 +287,13 @@ function FormattedLine({ line }: { line: ScriptLine }) {
     return (
       <div className="flex items-center gap-2 pl-4 text-emerald-300/95">
         <span className="font-bold text-emerald-400" aria-hidden="true">✓</span>
-        <span>{line.text.replace(/^✓\s*/, "")}</span>
+        <span className="min-w-0 break-words">{line.text.replace(/^✓\s*/, "")}</span>
       </div>
     );
   }
   if (line.kind === "dim") {
     return (
-      <div className="pl-4 text-zinc-500">
+      <div className="pl-4 text-zinc-400">
         {line.text.trimStart()}
       </div>
     );
@@ -643,7 +643,7 @@ export function TerminalHero({
         role="region"
         aria-label="Terminal output"
         aria-live="off"
-        className="no-scrollbar relative flex h-[238px] flex-col justify-start overflow-x-auto overflow-y-auto px-4 py-4 font-mono text-[11px] leading-[1.85] sm:h-[260px] sm:px-5 sm:text-[12px]"
+        className="no-scrollbar relative flex h-[238px] flex-col justify-start overflow-x-hidden overflow-y-auto px-4 py-4 font-mono text-[11px] leading-[1.85] sm:h-[260px] sm:px-5 sm:text-[11.5px]"
       >
         <AnimatePresence mode="wait">
           <motion.div

@@ -329,6 +329,9 @@ func (w *Wizard) runSetup(ctx context.Context) (bool, error) {
 				}
 				if configured > 0 {
 					w.printSetupCard(configured, len(adapters))
+				} else if attempted > 0 {
+					uiStepHeader(w.out, 3, 3, "Done")
+					uiErr(w.out, "Could not connect any of the %d selected agents. Check directory permissions or disk space and retry.", attempted)
 				}
 				return false, nil
 			}
@@ -1347,16 +1350,29 @@ func (w *Wizard) actionRunAudit(ctx context.Context) error {
 		})
 	}
 	counts := scan.Counts(findings)
-	fmt.Fprintf(w.out, "Audited %d row(s) from %s\n", len(rows), source)
+	fmt.Fprintf(w.out, "Audited %d catalog row(s) from %s + local receipt chain\n", len(rows), source)
 	if len(findings) == 0 {
-		fmt.Fprintln(w.out, "Nothing that must not ship was found.")
+		fmt.Fprintln(w.out, "No errors or warnings found.")
 	} else {
+		const maxWizardWarnings = 10
+		shownWarnings := 0
+		hiddenWarnings := 0
 		for _, f := range findings {
+			if f.Severity != scan.SeverityError {
+				if shownWarnings >= maxWizardWarnings {
+					hiddenWarnings++
+					continue
+				}
+				shownWarnings++
+			}
 			where := f.ListingID
 			if where == "" {
 				where = "the local ledger"
 			}
 			fmt.Fprintf(w.out, "  [%s] %s: %s\n     %s\n", strings.ToUpper(string(f.Severity)), f.Rule, where, f.Message)
+		}
+		if hiddenWarnings > 0 {
+			fmt.Fprintf(w.out, "  … and %d more catalog warning(s) omitted (run `litespm audit` for the full report).\n", hiddenWarnings)
 		}
 		fmt.Fprintf(w.out, "\n%d error(s), %d warning(s), %d note(s) across %d rule(s).\n",
 			counts[scan.SeverityError], counts[scan.SeverityWarning], counts[scan.SeverityNote], len(scan.Rules))

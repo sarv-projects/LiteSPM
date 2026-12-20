@@ -72,7 +72,7 @@ export function InstallBar({
       <span
         aria-hidden="true"
         className={cn(
-          "flex items-center gap-1.5 border-r border-white/10 bg-white/[0.04] px-3 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-brand",
+          "flex items-center gap-1.5 border-r border-white/10 bg-white/[0.04] px-3 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-emerald-300",
           compact && "px-2.5",
         )}
       >

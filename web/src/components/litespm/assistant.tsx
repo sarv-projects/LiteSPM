@@ -1303,7 +1303,7 @@ export function Assistant() {
           <div>
             <p className="text-[13.5px] font-semibold leading-tight">liteAI</p>
             <p className="text-[11px] leading-tight text-muted-foreground">
-              Setup help · docs · live 69k+ catalog
+              Setup help · docs · live 68,000+ catalog
             </p>
           </div>
         </div>

@@ -82,6 +82,25 @@ function normalizeTopKey(hit: CatalogHit): string {
   return cleaned || hit.id;
 }
 
+const CURATED_TOP_MCP_EXCLUDE = /(?:^|[-_/])(labelhead|artist-momentum|rea)(?:$|[-_/])/i;
+
+function curateTopMcp(items: CatalogHit[], limit = 6): CatalogHit[] {
+  const preferred = items.filter((item) => {
+    if (CURATED_TOP_MCP_EXCLUDE.test(item.name) || CURATED_TOP_MCP_EXCLUDE.test(item.slug)) return false;
+    if (item.goal && item.goal.toLowerCase() === "other") return false;
+    return true;
+  });
+  const primary = dedupeTopHits(preferred, limit, 1);
+  if (primary.length >= limit) return primary;
+  const seen = new Set(primary.map((i) => i.id));
+  const fallback = dedupeTopHits(
+    items.filter((i) => !seen.has(i.id) && !CURATED_TOP_MCP_EXCLUDE.test(i.name) && !CURATED_TOP_MCP_EXCLUDE.test(i.slug)),
+    limit - primary.length,
+    1,
+  );
+  return [...primary, ...fallback];
+}
+
 function dedupeTopHits(items: CatalogHit[], limit = 8, maxPerPublisher = 1): CatalogHit[] {
   const seen = new Set<string>();
   const pubCount = new Map<string, number>();
@@ -239,7 +258,7 @@ export function HomeView() {
   const [exploreTab, setExploreTab] = React.useState<ExploreTab>("ranked");
   const selectedAgent = useApp((s) => s.selectedAgent);
   const setAgentPickerOpen = useApp((s) => s.setAgentPickerOpen);
-  type InstallMode = "curl" | "powershell" | "npm";
+  type InstallMode = "npx" | "curl" | "powershell" | "npm";
   const [installMode, setInstallMode] = React.useState<InstallMode>("npm");
   const [heroQuery, setHeroQuery] = React.useState("");
   const setPalette = useApp((s) => s.setPalette);
@@ -318,7 +337,7 @@ export function HomeView() {
       .catch(() => {});
 
     Promise.all([
-      fetch("/api/litespm/list?sort=stars&kind=mcp&installable=1&pageSize=32&facets=0", opts).then((r) => {
+      fetch("/api/litespm/list?sort=rank&kind=mcp&installable=1&pageSize=48&facets=0", opts).then((r) => {
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
         return r.json() as Promise<CatalogListResponse>;
       }),
@@ -328,7 +347,7 @@ export function HomeView() {
       }),
     ])
       .then(([mcpData, skillData]) => {
-        setTopMcp(dedupeTopHits(mcpData.items ?? [], 6, 1));
+        setTopMcp(curateTopMcp(mcpData.items ?? [], 6));
         setTopSkills(dedupeTopHits(skillData.items ?? [], 6, 1));
       })
       .catch((err) => {
@@ -400,36 +419,21 @@ export function HomeView() {
 
         <div className="relative mx-auto grid max-w-6xl items-center gap-10 px-4 py-10 sm:px-6 sm:py-12 lg:grid-cols-[1.06fr_0.94fr] lg:gap-12 lg:py-14">
           <div className="min-w-0">
-            <motion.p
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.36, ease: [0.22, 1, 0.36, 1] }}
-              className="inline-flex items-center gap-2 rounded-full border border-brand/30 bg-brand-soft px-3 py-1 font-mono text-[11px] font-semibold tracking-[0.06em] text-brand"
-            >
+            <p className="inline-flex items-center gap-2 rounded-full border border-brand/30 bg-brand-soft px-3 py-1 font-mono text-[11px] font-semibold tracking-[0.06em] text-brand">
               <span className="inline-flex h-1.5 w-1.5 rounded-full bg-brand" aria-hidden="true" />
               {cliVersion ? formatVersion(cliVersion) : `v${facts.npmVersion.replace(/^v/, "")}`} ·{" "}
-              {stats?.hosts ?? facts.hosts} hosts · {formatFull(counts?.all ?? facts.listings)} listings
-            </motion.p>
+              50 released hosts ({stats?.hosts ?? facts.hosts} on main) · {formatFull(counts?.all ?? facts.listings)} listings
+            </p>
 
-            <motion.h1
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.38, delay: 0.05, ease: [0.22, 1, 0.36, 1] }}
-              className="mt-4 text-[clamp(2.2rem,4.7vw,3.65rem)] font-semibold leading-[1.03] tracking-[-0.04em] text-foreground"
-            >
+            <h1 className="mt-4 text-[clamp(2.2rem,4.7vw,3.65rem)] font-semibold leading-[1.03] tracking-[-0.04em] text-foreground">
               One package manager{" "}
               <span className="text-brand">for every AI agent.</span>
-            </motion.h1>
+            </h1>
 
-            <motion.p
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.38, delay: 0.1, ease: [0.22, 1, 0.36, 1] }}
-              className="mt-3.5 max-w-[54ch] text-[15px] leading-relaxed text-muted-foreground sm:text-[16px]"
-            >
+            <p className="mt-3.5 max-w-[54ch] text-[15px] leading-relaxed text-muted-foreground sm:text-[16px]">
               Search MCP servers, skills, and plugins.{" "}
               <strong className="font-medium text-foreground">Preview exact config diffs before writing, and undo in one command.</strong>
-            </motion.p>
+            </p>
 
             {/* Primary Action 1: Prominent search bar + interactive task chips wired to live preview */}
             <form
@@ -466,7 +470,7 @@ export function HomeView() {
                   }}
                   placeholder="Search 68,000+ MCP servers, skills & plugins..."
                   aria-label="Search 68,000+ MCP servers, skills & plugins"
-                  className="h-12 w-full min-w-0 bg-transparent px-3 text-[14px] text-foreground placeholder:text-muted-foreground/80 focus:outline-none"
+                  className="h-12 w-full min-w-0 bg-transparent px-3 text-[14px] text-foreground placeholder:text-muted-foreground/80 focus:outline-none focus-visible:outline-none"
                 />
                 <button
                   type="button"
@@ -537,6 +541,19 @@ export function HomeView() {
                   </button>
                   <button
                     type="button"
+                    aria-pressed={installMode === "npx"}
+                    onClick={() => setInstallMode("npx")}
+                    className={cn(
+                      "rounded-md px-2.5 py-0.5 transition-colors",
+                      installMode === "npx"
+                        ? "bg-brand text-brand-foreground font-semibold shadow-xs"
+                        : "text-muted-foreground hover:text-foreground",
+                    )}
+                  >
+                    npx
+                  </button>
+                  <button
+                    type="button"
                     aria-pressed={installMode === "curl"}
                     onClick={() => setInstallMode("curl")}
                     className={cn(
@@ -569,10 +586,18 @@ export function HomeView() {
 
               {installMode === "npm" && (
                 <InstallBar
-                  command="npm i -g litespm"
+                  command="npm install -g litespm"
                   label="npm"
                   copyLabel="Copy LiteSPM CLI npm install command"
                   copiedLabel="Copied LiteSPM CLI npm install command"
+                />
+              )}
+              {installMode === "npx" && (
+                <InstallBar
+                  command="npx litespm"
+                  label="npx"
+                  copyLabel="Copy LiteSPM zero-install npx command"
+                  copiedLabel="Copied LiteSPM zero-install npx command"
                 />
               )}
               {installMode === "curl" && (
@@ -1088,41 +1113,7 @@ export function HomeView() {
                 )}
 
                 {showcaseTab === "undo" && (
-                  <div>
-                    <div className="flex items-center justify-between border-b border-white/10 pb-3">
-                      <span className="font-mono text-[12px] text-zinc-300">
-                        litespm restore bak_9f4c2a
-                      </span>
-                      <span className="sha-badge-pulse rounded-full border border-emerald-400/35 bg-emerald-500/15 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-emerald-300">
-                        SHA-256 matched
-                      </span>
-                    </div>
-                    <div className="mt-4 space-y-2.5">
-                      <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3.5">
-                        <div className="flex items-center justify-between">
-                          <span className="font-mono text-[12px] font-semibold text-emerald-300">
-                            bak_9f4c2a · Restored
-                          </span>
-                          <span className="font-mono text-[11px] text-emerald-300/80">Just now</span>
-                        </div>
-                        <p className="mt-1 text-[12.5px] text-zinc-300">
-                          Reverted <code className="font-mono text-white">~/.claude.json</code> and{" "}
-                          <code className="font-mono text-white">~/.codex/config.toml</code> byte-for-byte with comments intact.
-                        </p>
-                      </div>
-                      <div className="rounded-xl border border-white/[0.07] bg-white/[0.025] p-3.5">
-                        <div className="flex items-center justify-between">
-                          <span className="font-mono text-[12px] text-zinc-300">
-                            bak_8e1b04 · Before GitHub MCP
-                          </span>
-                          <span className="font-mono text-[11px] text-zinc-500">2h ago</span>
-                        </div>
-                        <p className="mt-1 text-[12px] text-zinc-400">
-                          2 files snapshotted · restore requires backup &amp; no later edits
-                        </p>
-                      </div>
-                    </div>
-                  </div>
+                  <UndoSnapshotDemo />
                 )}
               </div>
             </motion.div>
@@ -1766,6 +1757,68 @@ export function HomeView() {
         </div>
       </section>
 
+      {/* ----------------------- P2: Security Moat & FAQ ----------------------- */}
+      <section className="border-t border-border/60 py-14" aria-labelledby="security-moat-title">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6">
+          <div className="grid gap-4 md:grid-cols-2">
+            <div className="rounded-2xl border border-border/75 bg-card p-6">
+              <p className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-brand">
+                <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" /> Pre-install static risk scanner
+              </p>
+              <h3 id="security-moat-title" className="mt-2 text-[17px] font-semibold tracking-tight text-foreground">
+                Flags risky patterns before a single file is written.
+              </h3>
+              <p className="mt-1.5 text-[13px] leading-relaxed text-muted-foreground">
+                Every install runs our Go static scanner offline — checking for hidden Unicode bidi characters, credential-exfiltration commands, and unpinned <code className="font-mono text-foreground">npx</code> invocations before asking you to approve.
+              </p>
+            </div>
+            <div className="rounded-2xl border border-border/75 bg-card p-6">
+              <p className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-brand">
+                <BadgeCheck className="h-3.5 w-3.5" aria-hidden="true" /> Rug-pull tool fingerprinting
+              </p>
+              <h3 className="mt-2 text-[17px] font-semibold tracking-tight text-foreground">
+                SHA-256 fingerprints on every MCP server&apos;s <code className="font-mono text-[15px]">tools/list</code>.
+              </h3>
+              <p className="mt-1.5 text-[13px] leading-relaxed text-muted-foreground">
+                If a remote or upstream MCP server silently mutates its tool descriptions or schemas after install, LiteSPM detects the digest drift so you can audit or roll back immediately.
+              </p>
+            </div>
+          </div>
+
+          <div className="mt-10 grid gap-3 sm:grid-cols-2">
+            {[
+              {
+                q: "Does LiteSPM phone home or proxy my MCP traffic?",
+                a: "No. Searches run against a local SQLite FTS5 index, there is zero telemetry, and MCP servers connect directly from your agent host using its own native config.",
+              },
+              {
+                q: "What happens if I edit an agent config file manually later?",
+                a: "Every install saves a pre-image SHA-256 backup. If you later edit that file, remove and restore detect the change and refuse to overwrite your edits unless forced.",
+              },
+              {
+                q: "Why does the site say 50 released hosts and 52 on main?",
+                a: "npm currently ships v0.6.0 (50 MCP hosts). Two additional host adapters are already implemented on main and included in the upcoming release.",
+              },
+              {
+                q: "Do I need Node.js to run LiteSPM?",
+                a: "No. npm/npx work if you already have Node 18+, or use the curl / PowerShell tabs in the hero for a standalone native binary with Sigstore verification.",
+              },
+            ].map((item) => (
+              <details
+                key={item.q}
+                className="group rounded-xl border border-border/70 bg-card px-4 py-3 text-[13px] open:border-brand/40"
+              >
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-2 font-semibold text-foreground">
+                  <span>{item.q}</span>
+                  <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-150 group-open:rotate-180" aria-hidden="true" />
+                </summary>
+                <p className="mt-2 leading-relaxed text-muted-foreground">{item.a}</p>
+              </details>
+            ))}
+          </div>
+        </div>
+      </section>
+
       {/* ------------------------------ bottom CTA ------------------------------ */}
       <section className="border-t border-border/60 bg-muted/15">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-6 px-4 py-12 sm:px-6">
@@ -1803,6 +1856,83 @@ export function HomeView() {
       </section>
     </div>
   );
+}
+
+const UNDO_SNAPSHOTS = [
+  {
+    id: "bak_9f4c2a",
+    label: "bak_9f4c2a · Before Context7 MCP",
+    when: "Just now",
+    summary: "Reverted ~/.claude.json and ~/.codex/config.toml byte-for-byte with comments intact.",
+  },
+  {
+    id: "bak_8e1b04",
+    label: "bak_8e1b04 · Before GitHub MCP",
+    when: "2h ago",
+    summary: "Reverted ~/.claude.json and ~/.cursor/mcp.json byte-for-byte (verified no later edits).",
+  },
+] as const;
+
+function UndoSnapshotDemo() {
+  const [selectedId, setSelectedId] = React.useState<string>(UNDO_SNAPSHOTS[0].id);
+  const active = UNDO_SNAPSHOTS.find((s) => s.id === selectedId) ?? UNDO_SNAPSHOTS[0];
+
+  return (
+    <div>
+      <div className="flex items-center justify-between border-b border-white/10 pb-3">
+        <span className="font-mono text-[12px] text-zinc-200">
+          litespm restore {active.id}
+        </span>
+        <span className="sha-badge-pulse rounded-full border border-emerald-400/35 bg-emerald-500/15 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-emerald-300">
+          SHA-256 matched
+        </span>
+      </div>
+      <div className="mt-4 space-y-2.5">
+        {UNDO_SNAPSHOTS.map((snap) => {
+          const isSelected = snap.id === active.id;
+          return (
+            <button
+              key={snap.id}
+              type="button"
+              onClick={() => setSelectedId(snap.id)}
+              aria-pressed={isSelected}
+              className={cn(
+                "w-full cursor-pointer rounded-xl border p-3.5 text-left transition-colors",
+                isSelected
+                  ? "border-emerald-500/35 bg-emerald-500/10"
+                  : "border-white/[0.08] bg-white/[0.025] hover:border-white/20 hover:bg-white/[0.05]",
+              )}
+            >
+              <div className="flex items-center justify-between">
+                <span className={cn("font-mono text-[12px] font-semibold", isSelected ? "text-emerald-300" : "text-zinc-200")}>
+                  {isSelected ? `${snap.id} · Selected for restore` : snap.label}
+                </span>
+                <span className={cn("font-mono text-[11px]", isSelected ? "text-emerald-300/80" : "text-zinc-400")}>
+                  {snap.when}
+                </span>
+              </div>
+              <p className={cn("mt-1 text-[12px]", isSelected ? "text-zinc-200" : "text-zinc-400")}>
+                {snap.summary}
+              </p>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function cleanSkillSummary(summary?: string | null): string {
+  if (!summary) return "";
+  const trimmed = summary.trim();
+  if (/^you\s+must\s+use\s+this\b/i.test(trimmed)) {
+    const afterDash = trimmed.split(/\s+[—-]\s+/)[1];
+    if (afterDash && afterDash.trim().length > 12) {
+      return afterDash.trim().replace(/^./, (c) => c.toUpperCase());
+    }
+    return trimmed.replace(/^you\s+must\s+use\s+this\s+(?:before|when|for|to)\s+/i, "Use for ");
+  }
+  return trimmed;
 }
 
 /** 3-column MCP Market-style card grid sorted by real GitHub stars. */
@@ -1912,7 +2042,7 @@ function TopRail({
                 </div>
 
                 <p className="mt-2.5 line-clamp-2 text-[13px] leading-relaxed text-muted-foreground">
-                  {hit.summary || `${hit.publisher.name} · ${categoryLabel}`}
+                  {cleanSkillSummary(hit.summary) || `${hit.publisher.name} · ${categoryLabel}`}
                 </p>
               </div>
 

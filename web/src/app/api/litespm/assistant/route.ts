@@ -11,7 +11,7 @@ import { displayPackageName } from "@/lib/litespm/format";
 import { resolveHost } from "@/server/litespm/hosts";
 import { buildHostSetupAnswer, buildRemoteHostAnswer } from "@/server/litespm/assistant-host-answers";
 import { capSummary } from "@/server/litespm/cap";
-import { clientIp, globalBudget, rateLimit } from "@/server/litespm/rate-limit";
+import { clientIp, globalBudgetDistributed, rateLimitDistributed } from "@/server/litespm/rate-limit";
 import { readJsonBody, RequestBodyTooLargeError } from "@/server/litespm/request-body";
 
 export const dynamic = "force-dynamic";
@@ -204,7 +204,7 @@ function safeHistory(value: unknown): ChatMessage[] {
 
 export async function POST(request: NextRequest) {
   try {
-    const limit = rateLimit(`assistant:${clientIp(request)}`, ASSISTANT_PER_IP_MAX, ASSISTANT_WINDOW_MS);
+    const limit = await rateLimitDistributed(`assistant:${clientIp(request)}`, ASSISTANT_PER_IP_MAX, ASSISTANT_WINDOW_MS);
     if (!limit.allowed) {
       return NextResponse.json({ error: "Too many questions for now — try again in a few minutes." }, {
         status: 429, headers: { "Retry-After": String(limit.retryAfterSeconds) },
@@ -224,7 +224,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Request body must be a JSON object" }, { status: 400 });
     }
     const body = rawBody as { messages?: unknown; stream?: boolean };
-    const budget = globalBudget("assistant", ASSISTANT_GLOBAL_MAX, ASSISTANT_WINDOW_MS);
+    const budget = await globalBudgetDistributed("assistant", ASSISTANT_GLOBAL_MAX, ASSISTANT_WINDOW_MS);
     if (!budget.allowed) {
       return NextResponse.json({ error: "The assistant is at capacity right now — try again in a few minutes." }, {
         status: 429, headers: { "Retry-After": String(budget.retryAfterSeconds) },

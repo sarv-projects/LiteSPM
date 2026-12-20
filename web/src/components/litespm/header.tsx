@@ -79,8 +79,9 @@ function ThemeToggle() {
   );
 }
 
-export function Header() {
-  const route = useApp((s) => s.route);
+export function Header({ activeRoute }: { activeRoute?: Route } = {}) {
+  const storeRoute = useApp((s) => s.route);
+  const route = activeRoute ?? storeRoute;
   const setPalette = useApp((s) => s.setPalette);
   const setAssistant = useApp((s) => s.setAssistant);
   const navigate = useApp((s) => s.navigate);

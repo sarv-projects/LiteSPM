@@ -17,6 +17,7 @@ import (
 	"github.com/sarv-projects/litespm/internal/domain"
 	"github.com/sarv-projects/litespm/internal/fslock"
 	"github.com/sarv-projects/litespm/internal/policy"
+	"github.com/sarv-projects/litespm/internal/scan"
 	"github.com/sarv-projects/litespm/internal/state"
 )
 
@@ -43,6 +44,9 @@ type InstallOptions struct {
 	ArchiveSource ArchiveSourceFunc
 	TreeSource    TreeSourceFunc
 	Limits        *artifact.ExtractionLimits
+	// SkipPreInstallScan disables the default static pre-install risk gate
+	// (for explicit --allow-risky overrides).
+	SkipPreInstallScan bool
 }
 
 // planBinding is the verified outcome of loading a stored install plan.
@@ -427,7 +431,82 @@ func (e *Engine) execute(ctx context.Context, opts InstallOptions, consumed *str
 		return nil, domain.ErrInternal("extraction produced no tree metadata", nil)
 	}
 
+	if !opts.SkipPreInstallScan {
+		report, scanErr := scanStagedTree(extractedDir, opts)
+		if scanErr != nil {
+			e.step(ctx, opID, "preinstall_scan", "failed", scanErr.Error())
+			_ = e.Rollback(ctx, opID)
+			return nil, fmt.Errorf("pre-install static risk scan failed: %w", scanErr)
+		}
+		if report.Blocked {
+			first := report.Findings[0]
+			reason := fmt.Sprintf("blocked by pre-install static risk scanner (%s in %s:%d): %s", first.Rule, first.File, first.Line, first.Message)
+			e.step(ctx, opID, "preinstall_scan", "failed", reason)
+			_ = e.Rollback(ctx, opID)
+			return nil, domain.ErrUnauthorized("preinstall_scan", reason)
+		}
+		e.step(ctx, opID, "preinstall_scan", "done", fmt.Sprintf("riskScore=%d findings=%d", report.RiskScore, len(report.Findings)))
+	}
+
 	return e.promoteAndCommit(ctx, opID, stagingDir, extractedDir, treeInfo, opts)
+}
+
+const (
+	maxPreInstallScanFiles     = 256
+	maxPreInstallScanFileBytes = 256 * 1024
+)
+
+func isScannableExt(path string) bool {
+	switch strings.ToLower(filepath.Ext(path)) {
+	case ".md", ".mdx", ".txt", ".sh", ".bash", ".zsh", ".ps1", ".bat", ".cmd",
+		".py", ".js", ".ts", ".mjs", ".cjs", ".json", ".yaml", ".yml", ".toml":
+		return true
+	default:
+		return false
+	}
+}
+
+func scanStagedTree(extractedDir string, opts InstallOptions) (scan.PreInstallReport, error) {
+	files := map[string]string{}
+	count := 0
+	err := filepath.WalkDir(extractedDir, func(path string, d os.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			return walkErr
+		}
+		if d.IsDir() || d.Type()&os.ModeSymlink != 0 {
+			return nil
+		}
+		if !isScannableExt(path) || count >= maxPreInstallScanFiles {
+			return nil
+		}
+		info, err := d.Info()
+		if err != nil || info.Size() > maxPreInstallScanFileBytes {
+			return nil
+		}
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		rel, err := filepath.Rel(extractedDir, path)
+		if err != nil {
+			rel = filepath.Base(path)
+		}
+		files[filepath.ToSlash(rel)] = string(raw)
+		count++
+		return nil
+	})
+	if err != nil {
+		return scan.PreInstallReport{}, err
+	}
+	kind := string(opts.Kind)
+	if kind == "" {
+		kind = "mcp"
+	}
+	return scan.ScanPreInstall(scan.PreInstallTarget{
+		ID:    opts.ListingID,
+		Kind:  kind,
+		Files: files,
+	}), nil
 }
 
 // promoteAndCommit runs steps 5-7: CAS placement, verification, and the
