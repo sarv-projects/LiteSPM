@@ -421,7 +421,7 @@ export function SourceDocSection({
           className="min-w-0 [overflow-wrap:anywhere]"
           style={!expanded && overflowing ? { maxHeight: COLLAPSED_PX, overflow: "hidden" } : undefined}
         >
-          <ReactMarkdown components={components} urlTransform={(url) => url}>
+          <ReactMarkdown components={components}>
             {markdown}
           </ReactMarkdown>
         </div>

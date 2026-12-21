@@ -32,7 +32,9 @@ import subprocess
 import sys
 import tarfile
 import time
+import urllib.error
 import urllib.parse
+import urllib.request
 
 sys.path.insert(0, "scripts")
 
@@ -72,6 +74,20 @@ def safe_rel_path(name: str) -> str | None:
     return "/".join(parts)
 
 
+REPO_RE = re.compile(r"^https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
+REF_RE = re.compile(r"^[A-Za-z0-9._/-]+$")
+
+
+def _validate_github_repo(repo: str) -> str | None:
+    if not REPO_RE.match(repo):
+        return None
+    slug = repo[len("https://github.com/"):]
+    owner, name = slug.split("/", 1)
+    if owner in (".", "..") or name in (".", "..") or ".." in slug:
+        return None
+    return slug
+
+
 def default_ref(repo: str) -> str | None:
     """The repository's default branch, from `git ls-remote --symref`.
 
@@ -79,9 +95,11 @@ def default_ref(repo: str) -> str | None:
     with `git clone --branch <ref>`, and `HEAD` is not a branch, so a
     promoted tree must name the real default branch.
     """
+    if _validate_github_repo(repo) is None:
+        return None
     try:
         proc = subprocess.run(
-            ["git", "ls-remote", "--symref", f"{repo}.git", "HEAD"],
+            ["git", "ls-remote", "--symref", "--", f"{repo}.git", "HEAD"],
             capture_output=True, text=True, timeout=30,
         )
     except Exception:
@@ -96,25 +114,47 @@ def default_ref(repo: str) -> str | None:
 
 def download_tarball(repo: str, ref: str) -> tuple[bytes | None, str]:
     """(tarball bytes, "") or (None, reason) for one repository ref."""
-    slug = repo.replace("https://github.com/", "")
-    url = f"https://codeload.github.com/{slug}/tar.gz/{ref}"
-    try:
-        proc = subprocess.run(
-            ["curl.exe", "-sSL", "--max-time", "90", "--max-filesize",
-             str(MAX_TARBALL), "--retry", "3", "--retry-delay", "5",
-             "--retry-all-errors", url],
-            capture_output=True, timeout=180,
-        )
-    except Exception as exc:
-        return None, f"{type(exc).__name__}: {exc}"
-    if proc.returncode != 0:
-        return None, f"curl exit {proc.returncode}"
-    data = proc.stdout
-    if not data:
-        return None, "empty tarball"
-    if len(data) > MAX_TARBALL:
-        return None, "tarball exceeds limit"
-    return data, ""
+    slug = _validate_github_repo(repo)
+    if slug is None:
+        return None, "invalid github repository URL"
+    if not REF_RE.match(ref) or ref.startswith("-") or ".." in ref:
+        return None, "invalid git ref"
+    quoted_ref = urllib.parse.quote(ref, safe="/._-")
+    url = f"https://codeload.github.com/{slug}/tar.gz/{quoted_ref}"
+    parsed = urllib.parse.urlparse(url)
+    if parsed.scheme != "https" or parsed.hostname != "codeload.github.com":
+        return None, "disallowed tarball host"
+    for attempt in range(3):
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "litespm-catalog-resolver/1.0"})
+            with urllib.request.urlopen(req, timeout=90) as resp:
+                final = urllib.parse.urlparse(resp.geturl())
+                if final.scheme != "https" or final.hostname != "codeload.github.com":
+                    return None, "redirected to disallowed host"
+                chunks: list[bytes] = []
+                total = 0
+                while True:
+                    chunk = resp.read(65536)
+                    if not chunk:
+                        break
+                    total += len(chunk)
+                    if total > MAX_TARBALL:
+                        return None, "tarball exceeds limit"
+                    chunks.append(chunk)
+                data = b"".join(chunks)
+                if not data:
+                    return None, "empty tarball"
+                return data, ""
+        except urllib.error.HTTPError as exc:
+            if exc.code in (404, 410):
+                return None, f"http {exc.code}"
+            if attempt == 2:
+                return None, f"http {exc.code}"
+        except Exception as exc:
+            if attempt == 2:
+                return None, f"{type(exc).__name__}: {exc}"
+        time.sleep(5)
+    return None, "download retries exhausted"
 
 
 def scan_tarball(data: bytes) -> dict:

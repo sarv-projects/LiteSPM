@@ -29,6 +29,10 @@ try {
 
 # Default version and repository
 $Repo = if ($env:LITESPM_RELEASE_REPO) { $env:LITESPM_RELEASE_REPO } else { "sarv-projects/LiteSPM" }
+if ($Repo -notmatch '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$' -or $Repo -match '\.\.') {
+    Write-Error "Invalid LITESPM_RELEASE_REPO '$Repo'. Expected owner/repo."
+    exit 1
+}
 
 if ([string]::IsNullOrWhiteSpace($InstallDir)) {
     $InstallDir = Join-Path $HOME ".litespm\bin"

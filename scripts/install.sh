@@ -99,6 +99,18 @@ log_info "Target: ${BOLD}${TARGET_BINARY}${RESET} (${OS} / ${ARCH})"
 
 # Version and repository configuration
 REPO="${LITESPM_RELEASE_REPO:-sarv-projects/LiteSPM}"
+case "${REPO}" in
+    *[!A-Za-z0-9_./-]*|*/*/*|*..*|"")
+        log_error "Invalid LITESPM_RELEASE_REPO '${REPO}'. Expected owner/repo."
+        exit 1
+        ;;
+    */*)
+        ;;
+    *)
+        log_error "Invalid LITESPM_RELEASE_REPO '${REPO}'. Expected owner/repo."
+        exit 1
+        ;;
+esac
 INSTALL_DIR="${LITESPM_INSTALL_DIR:-$HOME/.local/bin}"
 
 # 2. Download Binary

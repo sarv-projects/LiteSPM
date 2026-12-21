@@ -31,10 +31,15 @@ TREE_HEAD = "/tree/HEAD/"
 TREE_RE = re.compile(r"/tree/HEAD/")
 
 
+REPO_RE = re.compile(r"^https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
+
+
 def default_ref(repo: str) -> str | None:
+    if not REPO_RE.match(repo) or ".." in repo[len("https://github.com/"):]:
+        return None
     try:
         proc = subprocess.run(
-            ["git", "ls-remote", "--symref", f"{repo}.git", "HEAD"],
+            ["git", "ls-remote", "--symref", "--", f"{repo}.git", "HEAD"],
             capture_output=True, text=True, timeout=30,
         )
     except Exception:

@@ -331,7 +331,11 @@ func openCLIPolicyEngine(dataRoot string) (*policy.Engine, func(), error) {
 	}
 	// The engine's defaults come from the same configuration the rest of the
 	// command reads, including the invoking project's .litespm/config.toml.
-	cfg, _ := config.LoadCurrentConfig()
+	cfg, err := config.LoadCurrentConfig()
+	if err != nil {
+		_ = db.Close()
+		return nil, func() {}, fmt.Errorf("load config: %w", err)
+	}
 	eng, err := newPolicyEngine(db, dataRoot, policyDefaultsFrom(cfg))
 	if err != nil {
 		_ = db.Close()

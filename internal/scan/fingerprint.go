@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"sort"
@@ -90,6 +91,9 @@ func FingerprintTools(serverID string, tools []ToolDescriptor) (ManifestSnapshot
 	for _, t := range sorted {
 		if t.Name == "" {
 			return ManifestSnapshot{}, fmt.Errorf("tool descriptor missing name")
+		}
+		if _, dup := fingerprints[t.Name]; dup {
+			return ManifestSnapshot{}, fmt.Errorf("duplicate tool descriptor name %q", t.Name)
 		}
 		descHash := sha256Hex([]byte(t.Description))
 
@@ -231,18 +235,45 @@ func DiffManifests(baseline, current ManifestSnapshot, currentTools ...ToolDescr
 
 // SaveSnapshot writes a pinned manifest snapshot atomically with 0600 permissions.
 func SaveSnapshot(path string, snap ManifestSnapshot) error {
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+	dir := filepath.Dir(path)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
 	}
 	raw, err := json.MarshalIndent(snap, "", "  ")
 	if err != nil {
 		return err
 	}
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, raw, 0o600); err != nil {
+	f, err := os.CreateTemp(dir, ".litespm-snapshot-*.tmp")
+	if err != nil {
 		return err
 	}
-	return os.Rename(tmp, path)
+	tmp := f.Name()
+	cleanup := true
+	defer func() {
+		if cleanup {
+			_ = os.Remove(tmp)
+		}
+	}()
+	if err := f.Chmod(0o600); err != nil {
+		_ = f.Close()
+		return err
+	}
+	if _, err := f.Write(raw); err != nil {
+		_ = f.Close()
+		return err
+	}
+	if err := f.Sync(); err != nil {
+		_ = f.Close()
+		return err
+	}
+	if err := f.Close(); err != nil {
+		return err
+	}
+	if err := os.Rename(tmp, path); err != nil {
+		return err
+	}
+	cleanup = false
+	return nil
 }
 
 // LoadSnapshot reads a previously pinned local manifest snapshot from disk.
@@ -273,6 +304,9 @@ func canonicalJSON(raw json.RawMessage) ([]byte, error) {
 	dec.UseNumber()
 	if err := dec.Decode(&v); err != nil {
 		return nil, err
+	}
+	if err := dec.Decode(&struct{}{}); err != io.EOF {
+		return nil, fmt.Errorf("unexpected trailing JSON data")
 	}
 	var buf bytes.Buffer
 	if err := writeCanonical(&buf, v); err != nil {

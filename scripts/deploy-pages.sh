@@ -3,8 +3,8 @@ set -euo pipefail
 
 # LiteSPM catalog origin packaging & security audit.
 #
-# The website is a Next.js standalone app deployed on Vercel (see web/README.md
-# and .github/workflows/release.yml). This script no longer builds or copies a
+# The website is a Next.js standalone app deployed on Cloudflare Workers via OpenNext + D1
+# (see web/README.md and web/wrangler.jsonc). This script no longer builds or copies a
 # static Next export: that path was removed when the app gained API routes,
 # Prisma and a standalone server. What remains on the Cloudflare origin is the
 # signed /v1 catalog release tree; worker/index.js serves it and redirects every

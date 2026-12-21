@@ -246,18 +246,36 @@ func (s *FileEncryptedSecretStore) persist(entries map[string]vaultDiskEntry) er
 		return err
 	}
 
-	tmpFile := s.vaultPath + ".tmp"
-	if err := os.WriteFile(tmpFile, data, 0600); err != nil {
+	tmp, err := os.CreateTemp(dir, ".vault-*.tmp")
+	if err != nil {
 		return err
 	}
-	if err := os.Chmod(tmpFile, 0600); err != nil {
-		_ = os.Remove(tmpFile)
+	tmpFile := tmp.Name()
+	cleanup := true
+	defer func() {
+		if cleanup {
+			_ = os.Remove(tmpFile)
+		}
+	}()
+	if err := tmp.Chmod(0600); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if _, err := tmp.Write(data); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if err := tmp.Sync(); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
 		return err
 	}
 	if err := os.Rename(tmpFile, s.vaultPath); err != nil {
-		_ = os.Remove(tmpFile)
 		return err
 	}
+	cleanup = false
 	return os.Chmod(s.vaultPath, 0600)
 }
 

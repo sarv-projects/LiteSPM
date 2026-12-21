@@ -6,6 +6,7 @@
  */
 
 import { displayPackageName } from "../../lib/litespm/format";
+import { shellArg } from "../../lib/litespm/shell";
 import type { CatalogHit } from "./search";
 
 type HitLike = Pick<CatalogHit, "id" | "linkKey" | "name" | "installable">;
@@ -15,7 +16,7 @@ export function installCommandFor(hit: HitLike, hostId?: string): string | null 
   if (!hit.installable) return null;
   const id = hit.id.replace(/[^\w.:@/+-]/g, "");
   if (!id) return null;
-  return `litespm install ${id}${hostId ? ` --agent ${hostId.replace(/[^\w-]/g, "")}` : ""}`;
+  return `litespm install ${shellArg(id)}${hostId ? ` --agent ${shellArg(hostId.replace(/[^\w-]/g, ""))}` : ""}`;
 }
 
 /** In-app link the chat renderer opens (the site routes packages by hash). */

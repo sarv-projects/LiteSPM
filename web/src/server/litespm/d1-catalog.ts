@@ -4,6 +4,7 @@ import type { Listing } from "./types";
 import { readLocalOrAssetJson } from "./assets";
 import { GOAL_LABELS } from "./taxonomy";
 import { resolveHostId } from "./identity";
+import { shellArg } from "../../lib/litespm/shell";
 import siteFacts from "../../lib/litespm/site-facts.json";
 
 async function getUniqueListingsCount(): Promise<number> {
@@ -459,7 +460,7 @@ async function fallbackBundleSearch(query: CatalogQuery): Promise<CatalogListRes
         rankScore: 50,
         command: null,
         args: null,
-        installHint: `litespm install ${item.id}`,
+        installHint: `litespm install ${shellArg(item.id)}`,
         repoUrl: null,
         sourceType: "website",
       });

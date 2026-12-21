@@ -160,24 +160,16 @@ export function tooManyRequests(result: RateLimitResult): Response {
 
 let d1RateTableReady = false;
 
-/**
- * Distributed fixed-window limiter backed by Cloudflare D1 (`litespm_db`) when
- * running on Workers, falling back to the per-instance in-memory limiter when
- * D1 is unavailable (local dev, tests, or transient D1 outage).
- */
-export async function rateLimitDistributed(
+async function d1FixedWindow(
   key: string,
   max: number,
   windowMs: number,
+  fallback: RateLimitResult,
 ): Promise<RateLimitResult> {
-  // Always apply local fast-path check first so a hot isolate rejects without a D1 round-trip.
-  const local = rateLimit(key, max, windowMs);
-  if (!local.allowed) return local;
-
   try {
     const { getD1 } = await import("./d1-catalog");
     const db = getD1();
-    if (!db) return local;
+    if (!db) return fallback;
 
     if (!d1RateTableReady) {
       await db
@@ -202,7 +194,7 @@ export async function rateLimitDistributed(
       .bind(key, bucketStart)
       .first<{ windowStart: number; count: number }>();
 
-    if (!row) return local;
+    if (!row) return fallback;
     if (row.count > max) {
       return {
         allowed: false,
@@ -216,8 +208,23 @@ export async function rateLimitDistributed(
       remaining: Math.max(0, max - row.count),
     };
   } catch {
-    return local;
+    return fallback;
   }
+}
+
+/**
+ * Distributed fixed-window limiter backed by Cloudflare D1 (`litespm_db`) when
+ * running on Workers, falling back to the per-instance in-memory limiter when
+ * D1 is unavailable (local dev, tests, or transient D1 outage).
+ */
+export async function rateLimitDistributed(
+  key: string,
+  max: number,
+  windowMs: number,
+): Promise<RateLimitResult> {
+  const local = rateLimit(key, max, windowMs);
+  if (!local.allowed) return local;
+  return d1FixedWindow(key, max, windowMs, local);
 }
 
 /**
@@ -231,5 +238,5 @@ export async function globalBudgetDistributed(
 ): Promise<RateLimitResult> {
   const local = globalBudget(scope, max, windowMs);
   if (!local.allowed) return local;
-  return rateLimitDistributed(`global:${scope}`, max, windowMs);
+  return d1FixedWindow(`global:${scope}`, max, windowMs, local);
 }

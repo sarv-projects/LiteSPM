@@ -4,6 +4,7 @@ package secrets
 
 import (
 	"bytes"
+	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
@@ -12,10 +13,13 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/sarv-projects/litespm/internal/domain"
 	"github.com/sarv-projects/litespm/internal/fslock"
 )
+
+const keyringCommandTimeout = 10 * time.Second
 
 // errSecretServiceAbsent marks environments where FreeDesktop Secret Service
 // is not installed or no graphical/D-Bus session is present (headless Linux,
@@ -48,7 +52,9 @@ func linuxKeyringRead() (string, error) {
 		return "", fmt.Errorf("%w: FreeDesktop Secret Service (secret-tool) not available in PATH: %v", errSecretServiceAbsent, err)
 	}
 
-	cmd := exec.Command("secret-tool", "lookup", "service", "litespm", "account", "master-key")
+	ctx, cancel := context.WithTimeout(context.Background(), keyringCommandTimeout)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "secret-tool", "lookup", "service", "litespm", "account", "master-key")
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	out, err := cmd.Output()
@@ -77,7 +83,9 @@ func isHeadlessNoSession(stderrText string) bool {
 }
 
 func linuxKeyringWrite(hexKey string) error {
-	cmd := exec.Command("secret-tool", "store", "--label=LiteSPM Vault Key", "service", "litespm", "account", "master-key")
+	ctx, cancel := context.WithTimeout(context.Background(), keyringCommandTimeout)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "secret-tool", "store", "--label=LiteSPM Vault Key", "service", "litespm", "account", "master-key")
 	cmd.Stdin = strings.NewReader(hexKey)
 	return cmd.Run()
 }
@@ -92,8 +100,11 @@ func getOrGenerateHeadlessFileMasterKey(keyPath string) ([]byte, error) {
 		return nil, domain.ErrAuthVaultUnavailable(fmt.Sprintf("failed to create headless vault key directory: %v", err))
 	}
 
-	info, err := os.Stat(keyPath)
+	info, err := os.Lstat(keyPath)
 	if err == nil {
+		if info.Mode()&os.ModeSymlink != 0 {
+			return nil, domain.ErrAuthVaultUnavailable(fmt.Sprintf("headless vault master key %s is a symlink; refusing to read it", keyPath))
+		}
 		if info.Mode().Perm()&0o077 != 0 {
 			return nil, domain.ErrAuthVaultUnavailable(fmt.Sprintf("headless vault master key %s has unsafe permissions %o (want 0600)", keyPath, info.Mode().Perm()))
 		}
@@ -116,10 +127,15 @@ func getOrGenerateHeadlessFileMasterKey(keyPath string) ([]byte, error) {
 		return nil, fmt.Errorf("failed to generate random headless vault key: %w", err)
 	}
 
-	tmpPath := fmt.Sprintf("%s.tmp.%d", keyPath, os.Getpid())
-	f, err := os.OpenFile(tmpPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
+	f, err := os.CreateTemp(dir, ".master.key.*.tmp")
 	if err != nil {
 		return nil, domain.ErrAuthVaultUnavailable(fmt.Sprintf("failed to create temporary headless vault key: %v", err))
+	}
+	tmpPath := f.Name()
+	if err := f.Chmod(0o600); err != nil {
+		_ = f.Close()
+		_ = os.Remove(tmpPath)
+		return nil, domain.ErrAuthVaultUnavailable(fmt.Sprintf("failed to set headless vault key permissions: %v", err))
 	}
 	if _, err := f.WriteString(hex.EncodeToString(key) + "\n"); err != nil {
 		_ = f.Close()
@@ -167,8 +183,13 @@ func getOrGenerateLinuxMasterKey() ([]byte, error) {
 		return key, nil
 	}
 
-	// The keyring is reachable and holds no key: this is the only path that
-	// may mint one.
+	// The keyring is reachable and holds no key: refuse to silently mint a
+	// replacement if a headless master.key file already exists on disk (that
+	// would orphan secrets encrypted under the headless key).
+	headlessPath := filepath.Join(vaultDir, "master.key")
+	if _, statErr := os.Lstat(headlessPath); statErr == nil {
+		return nil, domain.ErrAuthVaultUnavailable(fmt.Sprintf("headless vault master key exists at %s while the desktop keyring is empty; refusing to mint a second key and orphan existing secrets", headlessPath))
+	}
 	key := make([]byte, 32)
 	if _, err := rand.Read(key); err != nil {
 		return nil, fmt.Errorf("failed to generate random vault key: %w", err)

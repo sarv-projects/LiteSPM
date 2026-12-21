@@ -32,8 +32,8 @@
   },
   "dependencies": {
     "@opennextjs/cloudflare": "^1.20.19",
-    "@prisma/adapter-d1": "^7.10.1",
-    "@prisma/adapter-libsql": "^7.10.1",
+    "@prisma/adapter-d1": "^6.19.3",
+    "@prisma/adapter-libsql": "^6.19.3",
     "@prisma/client": "^6.19.2",
     "@radix-ui/react-accordion": "^1.2.11",
     "@radix-ui/react-alert-dialog": "^1.1.14",

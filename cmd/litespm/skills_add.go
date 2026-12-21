@@ -697,6 +697,16 @@ func runSkillsAddCode(args []string) int {
 		return 1
 	}
 
+	// Pre-install static security scan: fail closed before any write if any
+	// selected skill triggers a blocking finding (shell exfil, credential
+	// access, invisible unicode smuggling, hidden comments, prompt override).
+	for _, sk := range selected {
+		if _, err := scanAndGateDirectory(sk.Pkg.Name, "skill", sk.Dir); err != nil {
+			fmt.Fprintf(os.Stderr, "Error: %v\n", err)
+			return 1
+		}
+	}
+
 	// Refuse an overwrite before the summary instead of failing halfway
 	// through the copy loop. The installer can replace a destination with a
 	// byte-exact backup, but only when the person asked for it.

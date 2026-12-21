@@ -112,6 +112,7 @@ func sqliteURI(path string, readOnly bool) string {
 	if !strings.HasPrefix(p, "/") {
 		p = "/" + p // file:///C:/... on Windows
 	}
+	p = strings.NewReplacer("%", "%25", "?", "%3F", "#", "%23").Replace(p)
 	q := "?_pragma=busy_timeout(5000)"
 	if readOnly {
 		// immutable: the file never changes after the rename, so SQLite

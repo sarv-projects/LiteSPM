@@ -152,6 +152,11 @@ func RestoreBackup(configPath, backupPath string) error {
 		}
 		return fmt.Errorf("reading backup %s: %w", backupPath, err)
 	}
+	fl, err := fslock.Acquire(configPath+hostConfigWriteLockSuffix, fslock.Options{Timeout: 10 * time.Second})
+	if err != nil {
+		return fmt.Errorf("acquiring config write lock for %s: %w", configPath, err)
+	}
+	defer func() { _ = fl.Release() }()
 	if err := AtomicWriteFile(configPath, data, 0600); err != nil {
 		return fmt.Errorf("restoring %s from %s: %w", configPath, backupPath, err)
 	}

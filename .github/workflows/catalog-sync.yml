@@ -5,12 +5,6 @@ on:
     # Run daily at 03:00 UTC
     - cron: '0 3 * * *'
   workflow_dispatch:
-    inputs:
-      force_resync:
-        description: 'Force re-syncing from all upstream registries'
-        required: false
-        type: boolean
-        default: false
 
 concurrency:
   group: catalog-sync
@@ -22,7 +16,6 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
-      pull-requests: write
       id-token: write
 
     steps:
@@ -40,15 +33,11 @@ jobs:
         uses: actions/setup-go@v5
         with:
           go-version: '1.26'
-          check-latest: true
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: '22'
-
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
 
       - name: Sync upstream catalog & rank scores
         run: |
@@ -61,11 +50,13 @@ jobs:
       - name: Rebuild and sign catalog release pointer
         run: |
           go run ./cmd/litespm catalog build --out web/public
+          go run ./cmd/litespm catalog build --verify web/public
           cosign sign-blob --yes --bundle web/public/v1/current.json.sigstore.json web/public/v1/current.json
 
-      - name: Check catalog coherence
+      - name: Check catalog coherence and asset limits
         run: |
           python3 scripts/check_catalog_coherence.py
+          python3 scripts/check_pages_limits.py
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
@@ -86,7 +77,7 @@ jobs:
           if [[ -n $(git status --porcelain) ]]; then
             # build_full_catalog.py owns web/data/catalog.json and
             # web/data/release.json; the Go builder owns the public release tree.
-            git add web/data/ web/public/v1/ web/src/
+            git add web/data/ web/public/v1/
             git commit -m "chore(catalog): automated sync of skills, mcps, and rankings [skip ci]"
             git push origin main
           else

@@ -318,6 +318,9 @@ func (w *Wizard) runSetup(ctx context.Context) (bool, error) {
 				uiHint(w.out, "  … and %d more agents (each receives a surgical pre-write backup)", len(batch)-maxPreviewLines)
 			}
 			confirmBatch, berr := w.askYesNo(fmt.Sprintf("Connect all %d agents with surgical backups?", len(batch)), true)
+			if errors.Is(berr, errInputEnded) {
+				return false, berr
+			}
 			if berr == nil && confirmBatch {
 				for _, b := range batch {
 					attempted++

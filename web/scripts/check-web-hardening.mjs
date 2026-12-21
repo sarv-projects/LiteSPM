@@ -329,12 +329,16 @@ const assistantRoute = readSource("src/app/api/litespm/assistant/route.ts");
 expect(
   "the assistant route keeps the per-IP limit",
   assistantRoute,
-  (v) => v.includes("rateLimit(`assistant:${clientIp(request)}"),
+  (v) =>
+    v.includes("rateLimit(`assistant:${clientIp(request)}") ||
+    v.includes("rateLimitDistributed(`assistant:${clientIp(request)}"),
 );
 expect(
   "the assistant route enforces the global budget",
   assistantRoute,
-  (v) => v.includes("globalBudget,") && v.includes('const budget = globalBudget("assistant"'),
+  (v) =>
+    (v.includes("globalBudget,") && v.includes('const budget = globalBudget("assistant"')) ||
+    (v.includes("globalBudgetDistributed") && v.includes('const budget = await globalBudgetDistributed("assistant"')),
 );
 expect(
   "the assistant route answers the budget with 429 + Retry-After",

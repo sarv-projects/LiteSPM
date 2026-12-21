@@ -69,13 +69,11 @@ func installSkillFromListing(
 		return nil, fmt.Errorf("installSkillFromListing: %s is kind %q, not skill", listing.ID, listing.Kind)
 	}
 	// Installability gate (Phase 0.1/T3): discovery-only rows are searchable
-	// metadata with no verified source. Refuse rather than fetching an
-	// unproven URL, unless a direct skill repository source is present.
+	// metadata with no verified source. Refuse unconditionally rather than
+	// fetching an unproven URL.
 	if !listing.IsInstallable() {
-		if strings.TrimSpace(listing.Source.URL) == "" {
-			return nil, domain.ErrNotInstallable(listing.ID,
-				"this listing is discovery-only metadata with no verified source; no installable artifact was proven")
-		}
+		return nil, domain.ErrNotInstallable(listing.ID,
+			"this listing is discovery-only metadata with no verified source; no installable artifact was proven")
 	}
 	// Authorization gate: a skill install writes into agent trees, so it runs
 	// only under a consumed approval for a recorded plan (see
@@ -132,6 +130,9 @@ func installSkillFromListing(
 
 	selected, err := selectSkillForListing(found, listing)
 	if err != nil {
+		return nil, err
+	}
+	if _, err := scanAndGateDirectory(listing.ID, "skill", selected.Dir); err != nil {
 		return nil, err
 	}
 
@@ -334,7 +335,10 @@ func installSkillFromListing(
 // plugin path, so the two cannot disagree about what authorization a copy
 // needs.
 func skillInstallChecker(db *state.DB, dataRoot string, auth installAuthorization) (skills.PolicyChecker, error) {
-	cfg, _ := config.LoadCurrentConfig()
+	cfg, err := config.LoadCurrentConfig()
+	if err != nil {
+		return nil, fmt.Errorf("load config: %w", err)
+	}
 	engine, err := newPolicyEngine(db, dataRoot, policyDefaultsFrom(cfg))
 	if err != nil {
 		return nil, fmt.Errorf("load policy: %w", err)

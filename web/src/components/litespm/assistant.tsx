@@ -30,6 +30,7 @@ import { cn } from "@/lib/utils";
 import { useApp, exploreHash } from "@/lib/litespm/router";
 import { useWatchlist } from "@/lib/litespm/hooks";
 import { displayPackageName, formatFull } from "@/lib/litespm/format";
+import { shellArg } from "@/lib/litespm/shell";
 import facts from "@/lib/litespm/site-facts.json";
 import type { AssistantCitation, AssistantMeta, CompareColumn, PackageDetailData } from "@/lib/litespm/types";
 import { AvailabilityBadge, KindBadge } from "./primitives";
@@ -125,8 +126,9 @@ function CodeBlockSnippet({ code, lang }: { code: string; lang?: string }) {
         <button
           type="button"
           onClick={copy}
-          className="rounded-md border border-border/60 bg-background/90 p-1 text-muted-foreground hover:text-foreground transition-colors"
-          title="Copy code"
+          aria-label={copied ? "Copied code" : "Copy code"}
+          className="inline-flex min-h-7 min-w-7 items-center justify-center rounded-md border border-border/60 bg-background/90 p-1.5 text-muted-foreground hover:text-foreground transition-colors"
+          title={copied ? "Copied code" : "Copy code"}
         >
           {copied ? <Check className="h-3 w-3 text-emerald-500" /> : <Copy className="h-3 w-3" />}
         </button>
@@ -178,7 +180,7 @@ function InteractivePackageItem({ linkKey, onOpenLink }: { linkKey: string; onOp
   if (!data) return null;
 
   const installCommand =
-    (data.id ? `litespm install ${data.id}` : `litespm install ${data.slug || data.linkKey}`);
+    (data.id ? `litespm install ${shellArg(data.id)}` : `litespm install ${shellArg(data.slug || data.linkKey)}`);
 
   return (
     <div className="group relative my-2 overflow-hidden rounded-xl border border-border/75 bg-card/90 p-3.5 shadow-xs transition-all hover:border-brand/40 hover:shadow-sm">

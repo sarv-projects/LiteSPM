@@ -758,6 +758,18 @@ func executeUpdateGroup(ctx context.Context, g *skillUpdateGroup, installer *ski
 			continue
 		}
 
+		// Pre-install static security scan on the incoming version before swap.
+		if _, err := scanAndGateDirectory(e.SkillName, "skill", dir); err != nil {
+			results = append(results, skillUpdateResult{
+				Name:   e.SkillName,
+				Host:   e.HostLabel,
+				Dir:    e.DestDir,
+				Status: "error",
+				Reason: err.Error(),
+			})
+			continue
+		}
+
 		outcome, err := installer.Update(ctx, skills.UpdateRequest{
 			Entry:     e,
 			NewDir:    dir,

@@ -99,6 +99,7 @@ import (
 	"github.com/sarv-projects/litespm/internal/interop"
 	"github.com/sarv-projects/litespm/internal/lifecycle"
 	"github.com/sarv-projects/litespm/internal/policy"
+	"github.com/sarv-projects/litespm/internal/scan"
 	"github.com/sarv-projects/litespm/internal/skills"
 	"github.com/sarv-projects/litespm/internal/state"
 )
@@ -674,6 +675,23 @@ func installPluginFromListing(
 	entries, err := pluginServerEntries(listing, manifest, binding.EnvNames)
 	if err != nil {
 		return nil, err
+	}
+
+	// Pre-install static security scan on the fetched plugin tree and every
+	// declared MCP server launch line/endpoint before touching any host config.
+	if _, err := scanAndGateDirectory(listing.ID, "plugin", treeDir); err != nil {
+		return nil, err
+	}
+	for _, entry := range entries {
+		if _, err := scanAndGatePreInstall(scan.PreInstallTarget{
+			ID:      fmt.Sprintf("%s:%s", listing.ID, entry.Name),
+			Kind:    "mcp",
+			Command: entry.Command,
+			Args:    entry.Args,
+			URL:     entry.Endpoint,
+		}); err != nil {
+			return nil, err
+		}
 	}
 
 	// The host pre-flight: every target host is checked BEFORE any config is

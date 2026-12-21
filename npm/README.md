@@ -145,7 +145,7 @@ Fetching the Sigstore trust root needs network access to
 
 Runtime variables (`LITESPM_NO_AUTO_SYNC`, `LITESPM_DATA_ROOT`,
 `LITESPM_REQUIRE_CATALOG_SIGNATURE`, and others) are listed in the
-[main README](https://github.com/sarv-projects/LiteSPM#configuration).
+[system specification](https://github.com/sarv-projects/LiteSPM/blob/main/ARCH/39-SYSTEM-SPECIFICATION.md).
 
 ### Behind a proxy
 

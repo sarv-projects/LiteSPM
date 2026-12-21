@@ -40,7 +40,8 @@ func (db *DB) SavePlan(ctx context.Context, plan *domain.InstallPlan) error {
 		listing_id = excluded.listing_id,
 		requested_version = excluded.requested_version,
 		plan_json = excluded.plan_json,
-		expires_at = excluded.expires_at;`
+		expires_at = excluded.expires_at
+	WHERE plans.status = 'pending';`
 
 	_, err = db.raw.ExecContext(ctx, query,
 		plan.PlanID,

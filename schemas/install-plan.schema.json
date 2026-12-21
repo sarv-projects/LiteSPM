@@ -60,7 +60,8 @@
         },
         "targetHost": { "type": "string" },
         "workspaceId": { "type": "string" },
-        "projectRoot": { "type": "string" }
+        "projectRoot": { "type": "string" },
+        "allowPartial": { "type": "boolean" }
       },
       "additionalProperties": false
     },

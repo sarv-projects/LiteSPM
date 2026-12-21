@@ -576,7 +576,8 @@ func (s entrySpec) tomlEntryBlock(name string, e ServerEntry) (string, error) {
 			return "", fmt.Errorf("server %q endpoint: %w", name, uerr)
 		}
 		var b strings.Builder
-		fmt.Fprintf(&b, "[%s]\n%s = %s\n", header, s.Remote.URLKey, url)
+		urlKey := remoteURLKey(s.Remote, e.Transport)
+		fmt.Fprintf(&b, "[%s]\n%s = %s\n", header, urlKey, url)
 		if s.Remote.TypeKey != "" {
 			tv, terr := tomlQuoteString(typeValue)
 			if terr != nil {

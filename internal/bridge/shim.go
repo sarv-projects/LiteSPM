@@ -110,19 +110,26 @@ const pendingClientWait = 90 * time.Second
 
 func (s *Shim) awaitClient(ctx context.Context) {
 	s.pendingMu.Lock()
-	defer s.pendingMu.Unlock()
 	if s.client != nil || s.pending == nil || s.pendingDone {
+		s.pendingMu.Unlock()
 		return
 	}
+	ch := s.pending
+	s.pendingMu.Unlock()
+
 	timer := time.NewTimer(pendingClientWait)
 	defer timer.Stop()
 	select {
-	case c, ok := <-s.pending:
-		s.pendingDone = true
-		if ok && c != nil {
-			c.SetIdentity("bridge", s.hostID)
-			s.client = c
+	case c, ok := <-ch:
+		s.pendingMu.Lock()
+		if !s.pendingDone {
+			s.pendingDone = true
+			if ok && c != nil {
+				c.SetIdentity("bridge", s.hostID)
+				s.client = c
+			}
 		}
+		s.pendingMu.Unlock()
 	case <-timer.C:
 	case <-ctx.Done():
 	}

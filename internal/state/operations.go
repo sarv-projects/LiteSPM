@@ -298,7 +298,14 @@ func (db *DB) RecoverIncompleteOperations(ctx context.Context, stagingRoot strin
 
 // recoverOperation resolves a single interrupted operation to a terminal state.
 func (db *DB) recoverOperation(ctx context.Context, op *OperationRecord, stagingRoot string, treePath func(string) string) (string, error) {
+	if op.OperationID == "" || op.OperationID == "." || op.OperationID == ".." || strings.ContainsAny(op.OperationID, `/\`) {
+		return "", fmt.Errorf("unsafe operation id %q in recovery record; refusing to touch staging root", op.OperationID)
+	}
 	stagingPath := filepath.Join(stagingRoot, op.OperationID)
+	rel, relErr := filepath.Rel(stagingRoot, stagingPath)
+	if relErr != nil || rel == "." || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) || filepath.IsAbs(rel) {
+		return "", fmt.Errorf("staging path %q escapes staging root %q; refusing to remove", stagingPath, stagingRoot)
+	}
 
 	switch op.State {
 	case "created", "resolving", "awaiting_approval", "approved", "fetching", "staging":

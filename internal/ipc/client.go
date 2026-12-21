@@ -29,6 +29,7 @@ type Client struct {
 	connMu      sync.Mutex
 	writeMu     sync.Mutex
 	reconnectMu sync.Mutex
+	closed      bool
 	endpoint    string
 	redial      func() (net.Conn, error)
 
@@ -147,6 +148,10 @@ func (c *Client) reconnect(failedConn net.Conn) error {
 	c.reconnectMu.Lock()
 	defer c.reconnectMu.Unlock()
 	c.connMu.Lock()
+	if c.closed {
+		c.connMu.Unlock()
+		return net.ErrClosed
+	}
 	redial := c.redial
 	old := c.conn
 	c.connMu.Unlock()
@@ -164,6 +169,11 @@ func (c *Client) reconnect(failedConn net.Conn) error {
 	}
 	codec := NewLineDelimitedCodec(conn)
 	c.connMu.Lock()
+	if c.closed {
+		c.connMu.Unlock()
+		_ = conn.Close()
+		return net.ErrClosed
+	}
 	c.conn = conn
 	c.codec = codec
 	c.connMu.Unlock()
@@ -357,7 +367,9 @@ func (c *Client) Notify(method string, params any) error {
 // Close closes the client connection.
 func (c *Client) Close() error {
 	c.connMu.Lock()
+	c.closed = true
 	conn := c.conn
+	c.conn = nil
 	c.connMu.Unlock()
 	if conn == nil {
 		return nil

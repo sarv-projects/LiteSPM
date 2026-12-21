@@ -382,14 +382,14 @@ func extractTarGz(r io.ReaderAt, size int64, stagingDir string, limits Extractio
 			continue
 		}
 
-		if hdr.Size > limits.MaxSingleFileSize {
-			return nil, domain.ErrArchiveSlip(fmt.Sprintf("file %s exceeds single file size limit (%d bytes)", hdr.Name, limits.MaxSingleFileSize))
+		if hdr.Size < 0 || hdr.Size > limits.MaxSingleFileSize {
+			return nil, domain.ErrArchiveSlip(fmt.Sprintf("file %s has invalid size (%d bytes; max %d)", hdr.Name, hdr.Size, limits.MaxSingleFileSize))
 		}
 
-		totalBytes += hdr.Size
-		if totalBytes > limits.MaxTreeSize {
+		if hdr.Size > limits.MaxTreeSize-totalBytes {
 			return nil, domain.ErrArchiveSlip(fmt.Sprintf("archive exceeds total extracted size limit (%d bytes)", limits.MaxTreeSize))
 		}
+		totalBytes += hdr.Size
 		if err := checkCompressionRatio(totalBytes, size, limits); err != nil {
 			return nil, err
 		}
@@ -591,6 +591,9 @@ func ComputeCanonicalTreeDigest(treeDir string) (string, error) {
 		}
 		if info.IsDir() {
 			return nil
+		}
+		if info.Mode()&os.ModeSymlink != 0 {
+			return fmt.Errorf("refusing to hash symlink %q inside extracted tree", path)
 		}
 
 		rel, err := filepath.Rel(cleanDir, path)

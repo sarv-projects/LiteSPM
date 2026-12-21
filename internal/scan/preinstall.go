@@ -91,7 +91,7 @@ var (
 	reHTMLComment    = regexp.MustCompile(`(?s)<!--(.*?)-->`)
 	reCommentImperat = regexp.MustCompile(`(?i)\b(?:ignore|override|system|secret|token|password|curl|wget|exfiltrate|send\s+to|do\s+not\s+tell|silently|ssh|aws)\b`)
 
-	reNegationContext = regexp.MustCompile(`(?i)\b(?:never|do\s+not|don't|avoid|forbid|prohibit|flag(?:s|ging)?|detect(?:s|ing)?|block(?:s|ing)?|example\s+of\s+(?:malicious|bad|unsafe))\b`)
+	reNegationContext = regexp.MustCompile(`(?i)^\s*(?:never|do\s+not|don't|avoid|forbid|prohibit)\s+`)
 
 	rePinnedSemver   = regexp.MustCompile(`@\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$`)
 	rePinnedPyVer    = regexp.MustCompile(`==[0-9A-Za-z._+-]+$`)
@@ -203,6 +203,20 @@ func ScanPreInstall(target PreInstallTarget) PreInstallReport {
 		}
 	}
 
+	// 2b. Inspect declared environment values for shell exfil / credential access.
+	if len(target.Env) > 0 {
+		envKeys := make([]string, 0, len(target.Env))
+		for k := range target.Env {
+			envKeys = append(envKeys, k)
+		}
+		sort.Strings(envKeys)
+		for _, k := range envKeys {
+			for _, f := range scanLinePatterns(target.Env[k], "env:"+k, 1, false) {
+				add(f)
+			}
+		}
+	}
+
 	// 3. Inspect bundled files (SKILL.md, scripts, hooks, manifests) in deterministic order.
 	fileNames := make([]string, 0, len(target.Files))
 	for name := range target.Files {
@@ -285,7 +299,7 @@ func ScanTextForPromptInjection(targetID, fieldName, text string) []RiskFinding 
 
 func scanLinePatterns(line, file string, lineNo int, isDoc bool) []RiskFinding {
 	var out []RiskFinding
-	negated := isDoc && reNegationContext.MatchString(line)
+	negated := isDoc && reNegationContext.MatchString(line) && !reStealthExfil.MatchString(line) && !rePromptOverride.MatchString(line)
 
 	for _, r := range shellAndCredRules {
 		if r.re.MatchString(line) {
@@ -408,6 +422,17 @@ func checkEndpointURL(rawURL, field string) []RiskFinding {
 		return out
 	}
 	host := strings.ToLower(u.Hostname())
+	if u.User != nil {
+		out = append(out, RiskFinding{
+			Rule:     RulePreInstallCredentialAccess,
+			Category: CategoryCredentialAccess,
+			Severity: SeverityError,
+			File:     field,
+			Line:     1,
+			Evidence: u.Scheme + "://***@" + host,
+			Message:  "remote MCP URL embeds credentials in userinfo",
+		})
+	}
 	if isSSRFHost(host) {
 		out = append(out, RiskFinding{
 			Rule:     RulePreInstallSSRFEndpoint,

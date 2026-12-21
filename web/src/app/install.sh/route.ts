@@ -27,7 +27,11 @@ export async function GET() {
   return new NextResponse(content, {
     status: 200,
     headers: {
-      "Content-Type": "text/x-shellscript; charset=utf-8",
+      "Content-Type": "text/plain; charset=utf-8",
+      "Content-Security-Policy": "default-src 'none'",
+      "Strict-Transport-Security": "max-age=63072000; includeSubDomains; preload",
+      "X-Frame-Options": "SAMEORIGIN",
+      "Referrer-Policy": "strict-origin-when-cross-origin",
       "Cache-Control": "public, max-age=300, stale-while-revalidate=86400",
       "Access-Control-Allow-Origin": "*",
       "X-Content-Type-Options": "nosniff",

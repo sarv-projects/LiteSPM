@@ -548,8 +548,12 @@ func gitCloneEnv(locator, emptyConfig string) map[string]string {
 func isBlockedAmbientGitEnv(key string) bool {
 	upper := strings.ToUpper(key)
 	switch upper {
-	case "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY",
-		"GIT_CONFIG_PARAMETERS", "GIT_CONFIG_COUNT":
+	case "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY",
+		"GIT_CONFIG_PARAMETERS", "GIT_CONFIG_COUNT",
+		"GIT_SSL_NO_VERIFY", "GIT_DIR", "GIT_WORK_TREE",
+		"GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY",
+		"GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_EXEC_PATH",
+		"GIT_TEMPLATE_DIR", "GIT_SSH_COMMAND", "GIT_SSH":
 		return true
 	}
 	return strings.HasPrefix(upper, "GIT_CONFIG_KEY_") ||

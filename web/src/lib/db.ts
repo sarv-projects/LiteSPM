@@ -1,5 +1,5 @@
 import { PrismaClient } from "@prisma/client";
-import { PrismaLibSql } from "@prisma/adapter-libsql";
+import { PrismaLibSQL } from "@prisma/adapter-libsql";
 import { PrismaD1 } from "@prisma/adapter-d1";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 
@@ -33,7 +33,7 @@ function createPrismaClient(): PrismaClient {
   if (url) {
     const authToken = process.env.TURSO_AUTH_TOKEN?.trim() || undefined;
     // Do not silently substitute an unwritable SQLite file for a failed remote adapter.
-    const adapter = new PrismaLibSql({ url, authToken });
+    const adapter = new PrismaLibSQL({ url, authToken });
     return new PrismaClient({ adapter, log: ["warn", "error"] });
   }
 

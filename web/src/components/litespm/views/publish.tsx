@@ -240,6 +240,7 @@ export function PublishView() {
                   id="feedback-listing"
                   value={listing}
                   onChange={(e) => setListing(e.target.value)}
+                  aria-invalid={Boolean(errors.listing)}
                   placeholder="Package name, e.g. neon-mcp, or a GitHub repo URL"
                   className="mt-1.5 h-10 rounded-lg font-mono text-[12px]"
                 />

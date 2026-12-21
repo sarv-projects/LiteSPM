@@ -23,6 +23,7 @@ import (
 	"github.com/sarv-projects/litespm/internal/host"
 	"github.com/sarv-projects/litespm/internal/lifecycle"
 	"github.com/sarv-projects/litespm/internal/policy"
+	"github.com/sarv-projects/litespm/internal/scan"
 	"github.com/sarv-projects/litespm/internal/state"
 )
 
@@ -484,6 +485,15 @@ func installMCPFromListing(
 			}
 		}
 	}
+	if _, err := scanAndGatePreInstall(scan.PreInstallTarget{
+		ID:      listing.ID,
+		Kind:    "mcp",
+		Command: command,
+		Args:    runtime.Args,
+		URL:     endpoint,
+	}); err != nil {
+		return nil, err
+	}
 	if err := authorizeMCPInstallPolicy(ctx, db, dataRoot, listing, name, scope, hosts); err != nil {
 		return nil, err
 	}
@@ -719,7 +729,10 @@ func authorizeMCPInstallPolicy(ctx context.Context, db *state.DB, dataRoot strin
 	if !authorized {
 		return domain.ErrUnauthorized("package.install", "no recorded plan and approval authorize this install")
 	}
-	cfg, _ := config.LoadCurrentConfig()
+	cfg, err := config.LoadCurrentConfig()
+	if err != nil {
+		return fmt.Errorf("load config: %w", err)
+	}
 	engine, err := newPolicyEngine(db, dataRoot, policyDefaultsFrom(cfg))
 	if err != nil {
 		return fmt.Errorf("load policy: %w", err)

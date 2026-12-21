@@ -175,10 +175,24 @@ async function fetchLimited(
   const timer = setTimeout(() => ctrl.abort(), FETCH_TIMEOUT_MS);
   try {
     let currentUrl = url;
+    const initialHost = new URL(url).hostname.toLowerCase();
     let res: Response | null = null;
     for (let hops = 0; hops <= MAX_FETCH_REDIRECTS; hops += 1) {
       if (!isAllowedHttpsUrl(currentUrl)) return null;
-      res = await fetch(currentUrl, { ...init, signal: ctrl.signal, redirect: "manual" });
+      const currentHost = new URL(currentUrl).hostname.toLowerCase();
+      let requestHeaders = init.headers;
+      if (currentHost !== initialHost && requestHeaders) {
+        const sanitized = new Headers(requestHeaders);
+        sanitized.delete("authorization");
+        sanitized.delete("x-github-api-version");
+        requestHeaders = sanitized;
+      }
+      res = await fetch(currentUrl, {
+        ...init,
+        headers: requestHeaders,
+        signal: ctrl.signal,
+        redirect: "manual",
+      });
       if (res.status >= 300 && res.status < 400) {
         const location = res.headers.get("location");
         if (!location || hops === MAX_FETCH_REDIRECTS) return null;
