@@ -1614,13 +1614,12 @@ func (w *Wizard) pickCatalogResult(results []*catalog.SearchResult, query string
 			if l.PublisherClaim.Name != "" {
 				detail += "\nPublisher: " + l.PublisherClaim.Name
 			}
-			detail += "\nProvenance: " + string(l.Installability.Effective())
 			detail += "\nID: " + l.ID
 			if l.Summary != "" {
 				detail += "\n" + l.Summary
 			}
 			if !isInst(l) {
-				detail += "\nCatalog metadata only: no verified source or launch line."
+				detail += "\nListing only — cannot be installed."
 			}
 			hint := l.PublisherClaim.Name
 			if hint == "" {
@@ -1713,13 +1712,12 @@ func (w *Wizard) printListingDetail(l *domain.Listing, catClient *catalog.Client
 		if l.PublisherClaim.Name != "" {
 			lines = append(lines, uiKV("publisher", l.PublisherClaim.Name))
 		}
-		lines = append(lines, uiKV("provenance", string(l.Installability.Effective())))
 		if l.Summary != "" {
 			lines = append(lines, uiKV("summary", truncate(l.Summary, 90)))
 		}
 		tone, footer := "", ""
 		if !isInst(l) {
-			tone, footer = "warn", "Catalog metadata only: no verified source or launch line, so it cannot be installed."
+			tone, footer = "warn", "Listing only — cannot be installed."
 		}
 		fmt.Fprintf(w.out, "\n%s\n", uiCard(w.out, tone, l.Name+"  ·  "+kindLabel(l.Kind), lines, footer))
 		return
@@ -1729,12 +1727,11 @@ func (w *Wizard) printListingDetail(l *domain.Listing, catClient *catalog.Client
 	if l.PublisherClaim.Name != "" {
 		fmt.Fprintf(w.out, "  publisher:  %s\n", l.PublisherClaim.Name)
 	}
-	fmt.Fprintf(w.out, "  provenance: %s\n", string(l.Installability.Effective()))
 	if l.Summary != "" {
 		fmt.Fprintf(w.out, "  summary:    %s\n", l.Summary)
 	}
 	if !isInst(l) {
-		fmt.Fprintln(w.out, "  note:       catalog metadata only — this row has no verified source or launch line.")
+		fmt.Fprintln(w.out, "  note:       listing only — cannot be installed.")
 	}
 }
 
