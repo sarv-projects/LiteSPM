@@ -388,6 +388,10 @@ details[open] .faq-answer { grid-template-rows: 1fr; opacity: 1; }
     opacity: 1;
     animation: none;
   }
+  .marquee {
+    mask-image: none;
+    -webkit-mask-image: none;
+  }
   .marquee-track,
   .marquee-track-reverse {
     animation: none;

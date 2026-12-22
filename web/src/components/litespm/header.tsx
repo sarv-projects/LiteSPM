@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useTheme } from "next-themes";
-import { Github, Menu, Moon, Search, Sparkles, Sun, X } from "lucide-react";
+import { Github, Menu, MessageSquare, Moon, Search, Sun, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -205,7 +205,7 @@ export function Header({ activeRoute }: { activeRoute?: Route } = {}) {
           })}
         </nav>
 
-        <div className="ml-auto flex shrink-0 items-center gap-2">
+        <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
           {(route.view !== "home" || scrolled) && (
             <button
               type="button"
@@ -230,7 +230,7 @@ export function Header({ activeRoute }: { activeRoute?: Route } = {}) {
               setPalette(true);
             }}
             aria-label="Search catalog"
-            className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-border/70 bg-card text-muted-foreground transition-colors hover:border-brand/40 hover:text-brand lg:hidden"
+            className="inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-border/70 bg-card text-muted-foreground transition-colors hover:border-brand/40 hover:text-brand sm:h-9 sm:w-9 lg:hidden"
           >
             <Search className="h-4 w-4" />
           </button>
@@ -241,9 +241,9 @@ export function Header({ activeRoute }: { activeRoute?: Route } = {}) {
             onClick={() => setAssistant(true)}
             aria-label="Open Ask AI assistant"
             title="Ask AI about packages and hosts"
-            className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-transparent px-2.5 text-[12.5px] font-medium text-muted-foreground transition-colors hover:border-border/70 hover:bg-muted/60 hover:text-foreground"
+            className="inline-flex h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-transparent px-2 text-[12.5px] font-medium text-muted-foreground transition-colors hover:border-border/70 hover:bg-muted/60 hover:text-foreground sm:h-9 sm:px-2.5"
           >
-            <Sparkles className="h-3.5 w-3.5 shrink-0 text-brand" />
+            <MessageSquare className="h-3.5 w-3.5 shrink-0 text-brand" />
             <span className="hidden sm:inline">Ask AI</span>
           </button>
 
@@ -263,7 +263,7 @@ export function Header({ activeRoute }: { activeRoute?: Route } = {}) {
 
           <Button
             size="sm"
-            className="h-9 shrink-0 rounded-lg bg-brand px-3.5 text-[12.5px] font-semibold text-brand-foreground hover:bg-brand/90"
+            className="h-10 shrink-0 rounded-lg bg-brand px-2.5 text-[12.5px] font-semibold text-brand-foreground hover:bg-brand/90 sm:h-9 sm:px-3.5"
             onClick={() => navigate("/docs/getting-started")}
           >
             Get started
@@ -275,7 +275,7 @@ export function Header({ activeRoute }: { activeRoute?: Route } = {}) {
             aria-label={mobileOpen ? "Close menu" : "Open menu"}
             aria-expanded={mobileOpen}
             onClick={() => setMobileOpen((v) => !v)}
-            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border/70 bg-card text-muted-foreground lg:hidden"
+            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-border/70 bg-card text-muted-foreground sm:h-9 sm:w-9 lg:hidden"
           >
             {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
           </button>
@@ -291,18 +291,10 @@ export function Header({ activeRoute }: { activeRoute?: Route } = {}) {
           className="border-t border-border/60 bg-background lg:hidden"
         >
           <div className="mx-auto grid max-w-6xl gap-1 px-4 py-3">
-            <div className="flex items-center justify-between pb-1">
+            <div className="pb-1">
               <span className="px-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
                 Menu
               </span>
-              <button
-                type="button"
-                aria-label="Close navigation menu"
-                onClick={() => setMobileOpen(false)}
-                className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border/70 bg-card text-muted-foreground hover:text-foreground"
-              >
-                <X className="h-4 w-4" />
-              </button>
             </div>
             {NAV.map((item) => (
               <NavLink
@@ -327,7 +319,7 @@ export function Header({ activeRoute }: { activeRoute?: Route } = {}) {
               }}
               className="flex items-center gap-2 rounded-lg px-3 py-2 text-left text-[14px] font-medium text-brand hover:bg-brand-soft"
             >
-              <Sparkles className="h-4 w-4" />
+              <MessageSquare className="h-4 w-4" />
               Ask AI
             </button>
             <a

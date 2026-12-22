@@ -422,7 +422,7 @@ export function HomeView() {
             <p className="inline-flex items-center gap-2 rounded-full border border-brand/30 bg-brand-soft px-3 py-1 font-mono text-[11px] font-semibold tracking-[0.06em] text-brand">
               <span className="inline-flex h-1.5 w-1.5 rounded-full bg-brand" aria-hidden="true" />
               {cliVersion ? formatVersion(cliVersion) : `v${facts.npmVersion.replace(/^v/, "")}`} ·{" "}
-              50 released hosts ({stats?.hosts ?? facts.hosts} on main) · {formatFull(counts?.all ?? facts.listings)} listings
+              50+ AI apps · {formatFull(counts?.all ?? facts.listings)} tools &amp; skills
             </p>
 
             <h1 className="mt-4 text-[clamp(2.2rem,4.7vw,3.65rem)] font-semibold leading-[1.03] tracking-[-0.04em] text-foreground">
@@ -432,7 +432,7 @@ export function HomeView() {
 
             <p className="mt-3.5 max-w-[54ch] text-[15px] leading-relaxed text-muted-foreground sm:text-[16px]">
               Search MCP servers, skills, and plugins.{" "}
-              <strong className="font-medium text-foreground">Preview exact config diffs before writing, and undo in one command.</strong>
+              <strong className="font-medium text-foreground">Pick your AI app, preview what changes, and undo anytime.</strong>
             </p>
 
             {/* Primary Action 1: Prominent search bar + interactive task chips wired to live preview */}
@@ -468,8 +468,8 @@ export function HomeView() {
                     else if (lower.includes("ui") || lower.includes("front") || lower.includes("design")) setHeroPresetKey("frontend design");
                     else if (lower.includes("doc") || lower.includes("context")) setHeroPresetKey("context7");
                   }}
-                  placeholder="Search 68,000+ MCP servers, skills & plugins..."
-                  aria-label="Search 68,000+ MCP servers, skills & plugins"
+                  placeholder="Search MCPs, skills & plugins..."
+                  aria-label="Search MCPs, skills & plugins"
                   className="h-12 w-full min-w-0 bg-transparent px-3 text-[14px] text-foreground placeholder:text-muted-foreground/80 focus:outline-none focus-visible:outline-none"
                 />
                 <button
@@ -489,7 +489,7 @@ export function HomeView() {
                   Search
                 </Button>
               </div>
-              <div className="mt-2.5 flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
+              <div className="mt-2.5 flex flex-wrap items-center gap-1.5 pb-0.5 sm:flex-nowrap sm:overflow-x-auto sm:no-scrollbar">
                 <span className="mr-0.5 shrink-0 text-[11.5px] font-medium text-muted-foreground">Preview:</span>
                 {HERO_TASK_CHIPS.map((chip) => {
                   const active = heroPresetKey === chip.q;
@@ -503,7 +503,7 @@ export function HomeView() {
                         setHeroInterrupted(true);
                       }}
                       className={cn(
-                        "inline-flex shrink-0 cursor-pointer items-center whitespace-nowrap rounded-full border px-2.5 py-1 text-[11.5px] font-medium transition-colors",
+                        "inline-flex min-h-9 shrink-0 cursor-pointer items-center whitespace-nowrap rounded-full border px-3 py-1 text-[11.5px] font-medium transition-colors sm:min-h-0 sm:px-2.5",
                         active
                           ? "border-brand/50 bg-brand-soft text-brand font-semibold"
                           : "border-border/70 bg-card/80 text-foreground/85 hover:border-brand/45 hover:bg-brand-soft hover:text-brand",
@@ -633,9 +633,9 @@ export function HomeView() {
                   <NavLink to={exploreHash({})} className="after:absolute after:inset-0">
                     Listings
                   </NavLink>
-                  <span className="block text-[10px] text-muted-foreground/85">MCP, skills & plugins</span>
+                  <span className="block text-[11px] text-muted-foreground/85">MCP, skills &amp; plugins</span>
                 </dt>
-                <dd className="order-1 font-mono text-[clamp(1.5rem,3vw,2rem)] font-semibold tracking-tight text-foreground">
+                <dd className="order-1 font-sans text-[clamp(1.5rem,3vw,2rem)] font-semibold tabular-nums tracking-tight text-foreground">
                   {counts ? <CountUp value={counts.all} format={(n) => formatFull(n)} /> : formatFull(facts.listings)}
                 </dd>
               </div>
@@ -647,9 +647,9 @@ export function HomeView() {
                   <NavLink to="/agents" className="after:absolute after:inset-0">
                     MCP hosts
                   </NavLink>
-                  <span className="block text-[10px] text-muted-foreground/85">{facts.skillTargets} skill targets</span>
+                  <span className="block text-[11px] text-muted-foreground/85">{facts.skillTargets} skill targets</span>
                 </dt>
-                <dd className="order-1 font-mono text-[clamp(1.5rem,3vw,2rem)] font-semibold tracking-tight text-foreground">
+                <dd className="order-1 font-sans text-[clamp(1.5rem,3vw,2rem)] font-semibold tabular-nums tracking-tight text-foreground">
                   {stats?.hosts ?? facts.hosts}
                 </dd>
               </div>
@@ -661,9 +661,9 @@ export function HomeView() {
                   <NavLink to={exploreHash({ installable: "1" })} className="after:absolute after:inset-0">
                     Installable →
                   </NavLink>
-                  <span className="block text-[10px] text-muted-foreground/85">Compatible metadata</span>
+                  <span className="block text-[11px] text-muted-foreground/85">Ready to install</span>
                 </dt>
-                <dd className="order-1 font-mono text-[clamp(1.5rem,3vw,2rem)] font-semibold tracking-tight text-foreground">
+                <dd className="order-1 font-sans text-[clamp(1.5rem,3vw,2rem)] font-semibold tabular-nums tracking-tight text-foreground">
                   {stats ? (
                     <CountUp value={stats.installable} format={(n) => formatFull(n)} />
                   ) : statsError ? (
@@ -675,7 +675,7 @@ export function HomeView() {
               </div>
             </dl>
             <p className="mt-2 font-mono text-[11px] text-muted-foreground/85">
-              Catalog snapshot: {snapshotDate} · 50 released hosts in v{facts.npmVersion} ({facts.hosts} on main, {facts.remoteHosts} remote-capable)
+              Catalog snapshot: {snapshotDate} · 50+ supported AI apps ({facts.remoteHosts} remote-capable)
             </p>
             {statsError && (
               <p className="mt-2 flex items-center gap-2 text-[11.5px] text-muted-foreground">
@@ -1394,7 +1394,7 @@ export function HomeView() {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, amount: 0.2 }}
               transition={{ duration: 0.44, ease: [0.22, 1, 0.36, 1] }}
-              className="flex flex-col justify-between rounded-2xl border border-border/75 bg-card p-6 transition-all duration-200 hover:-translate-y-1 hover:border-brand/50 hover:shadow-[0_18px_36px_-18px_rgba(16,185,129,0.28)] lg:col-span-2"
+              className="flex min-w-0 flex-col justify-between rounded-2xl border border-border/75 bg-card p-5 transition-all duration-200 hover:-translate-y-1 hover:border-brand/50 hover:shadow-[0_18px_36px_-18px_rgba(16,185,129,0.28)] sm:p-6 lg:col-span-2"
             >
               <div>
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1432,10 +1432,10 @@ export function HomeView() {
                   </div>
                 </div>
                 <h3 className="mt-2 text-[18px] font-semibold tracking-tight text-foreground">
-                  Byte-offset merging preserves every comment and existing key.
+                  Updates your AI app safely without messing up your existing setup.
                 </h3>
                 <p className="mt-1.5 max-w-[56ch] text-[13.5px] leading-relaxed text-muted-foreground">
-                  LiteSPM never re-serializes your JSON, JSONC, or TOML. Switch hosts to preview the exact surgical insertion.
+                  Your comments and custom settings stay untouched. Switch apps to preview the exact lines LiteSPM adds.
                 </p>
               </div>
               <AnimatePresence mode="wait" initial={false}>
@@ -1445,7 +1445,7 @@ export function HomeView() {
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -4 }}
                   transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-                  className="mt-5 overflow-x-auto rounded-xl border border-border/70 bg-[oklch(0.16_0.01_163)] p-4 font-mono text-[11.5px] leading-relaxed text-zinc-400"
+                  className="mt-5 max-w-full overflow-x-auto rounded-xl border border-border/70 bg-[oklch(0.16_0.01_163)] p-4 font-mono text-[11.5px] leading-relaxed text-zinc-400"
                 >
                   {bentoHost === "claude" && (
                     <>
@@ -1489,17 +1489,17 @@ export function HomeView() {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, amount: 0.2 }}
               transition={{ duration: 0.44, delay: 0.08, ease: [0.22, 1, 0.36, 1] }}
-              className="flex flex-col justify-between rounded-2xl border border-border/75 bg-card p-6 transition-all duration-200 hover:-translate-y-1 hover:border-brand/50 hover:shadow-[0_18px_36px_-18px_rgba(16,185,129,0.28)]"
+              className="flex min-w-0 flex-col justify-between rounded-2xl border border-border/75 bg-card p-5 transition-all duration-200 hover:-translate-y-1 hover:border-brand/50 hover:shadow-[0_18px_36px_-18px_rgba(16,185,129,0.28)] sm:p-6"
             >
               <div>
                 <p className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-brand">
                   <Undo2 className="h-3.5 w-3.5" aria-hidden="true" /> Pre-image backup &amp; undo
                 </p>
                 <h3 className="mt-2 text-[18px] font-semibold tracking-tight text-foreground">
-                  Verified SHA-256 restore in one command.
+                  Undo any change in one click or command.
                 </h3>
                 <p className="mt-1.5 text-[13.5px] leading-relaxed text-muted-foreground">
-                  Every write saves a pre-image backup first. Restore checks digests and refuses to clobber later manual edits.
+                  Every change saves a backup first. If you edit the file yourself later, restore won&apos;t overwrite your work.
                 </p>
               </div>
               <div className="mt-5 space-y-2.5 rounded-xl border border-border/60 bg-muted/35 p-3.5 font-mono text-[11px]">
@@ -1551,10 +1551,10 @@ export function HomeView() {
                     <Cable className="h-3.5 w-3.5" aria-hidden="true" /> One command, {stats?.hosts ?? facts.hosts} hosts
                   </p>
                   <h3 className="mt-2 text-[18px] font-semibold tracking-tight text-foreground">
-                    JSON, JSONC, and TOML generated from one registry.
+                    Works with Claude, Cursor, Codex, and 50+ AI apps automatically.
                   </h3>
                   <p className="mt-1.5 text-[13.5px] leading-relaxed text-muted-foreground">
-                    Zero accounts, zero telemetry, Sigstore-signed releases, local SQLite FTS5 search, Apache-2.0 open source.
+                    No accounts, no tracking, free and open source. Everything runs locally on your machine.
                   </p>
                 </div>
 
@@ -1766,10 +1766,10 @@ export function HomeView() {
                 <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" /> Pre-install static risk scanner
               </p>
               <h3 id="security-moat-title" className="mt-2 text-[17px] font-semibold tracking-tight text-foreground">
-                Flags risky patterns before a single file is written.
+                Checks every tool for risky behavior before installing.
               </h3>
               <p className="mt-1.5 text-[13px] leading-relaxed text-muted-foreground">
-                Every install runs our Go static scanner offline — checking for hidden Unicode bidi characters, credential-exfiltration commands, and unpinned <code className="font-mono text-foreground">npx</code> invocations before asking you to approve.
+                Before any tool is added, LiteSPM scans it offline for suspicious commands, hidden characters, or unpinned packages and warns you first.
               </p>
             </div>
             <div className="rounded-2xl border border-border/75 bg-card p-6">
@@ -1777,15 +1777,15 @@ export function HomeView() {
                 <BadgeCheck className="h-3.5 w-3.5" aria-hidden="true" /> Rug-pull tool fingerprinting
               </p>
               <h3 className="mt-2 text-[17px] font-semibold tracking-tight text-foreground">
-                SHA-256 fingerprints on every MCP server&apos;s <code className="font-mono text-[15px]">tools/list</code>.
+                Warns you if a tool changes unexpectedly after you install it.
               </h3>
               <p className="mt-1.5 text-[13px] leading-relaxed text-muted-foreground">
-                If a remote or upstream MCP server silently mutates its tool descriptions or schemas after install, LiteSPM detects the digest drift so you can audit or roll back immediately.
+                If a remote tool quietly changes what it does or what it asks for after install, LiteSPM flags the change so you can review or undo it.
               </p>
             </div>
           </div>
 
-          <div className="mt-10 grid gap-3 sm:grid-cols-2">
+          <div className="mt-10 grid items-start gap-3 sm:grid-cols-2">
             {[
               {
                 q: "Does LiteSPM phone home or proxy my MCP traffic?",
@@ -1796,8 +1796,8 @@ export function HomeView() {
                 a: "Every install saves a pre-image SHA-256 backup. If you later edit that file, remove and restore detect the change and refuse to overwrite your edits unless forced.",
               },
               {
-                q: "Why does the site say 50 released hosts and 52 on main?",
-                a: "npm currently ships v0.6.0 (50 MCP hosts). Two additional host adapters are already implemented on main and included in the upcoming release.",
+                q: "Which AI apps are supported?",
+                a: "Over 50 AI coding apps including Claude Code, Cursor, Codex, Gemini CLI, OpenCode, Cline, Zed, and GitHub Copilot. See the full list and release notes on the Agents page.",
               },
               {
                 q: "Do I need Node.js to run LiteSPM?",
@@ -1827,7 +1827,7 @@ export function HomeView() {
               / Ready in 10 seconds
             </p>
             <h2 className="mt-1.5 text-[24px] font-semibold tracking-tight sm:text-[27px]">
-              Give every AI agent superpowers.
+              Find it, add it, use it in any AI app.
             </h2>
             <p className="mt-1.5 max-w-[56ch] text-[13.5px] text-muted-foreground">
               Install the CLI once, pick from {counts ? formatFull(counts.all) : formatFull(facts.listings)} indexed listings ({stats ? formatFull(stats.installable) : "55,113"} installable) across {stats?.hosts ?? facts.hosts} MCP hosts, and restore from a saved backup unless later edits block it.

@@ -481,7 +481,7 @@ export function TerminalHero({
       className={`relative overflow-hidden bg-[#090d0c] ${
         framed
           ? "rounded-[calc(1.1rem-1px)]"
-          : "rounded-2xl border border-white/10 shadow-[0_24px_70px_-20px_rgba(16,185,129,0.28)]"
+          : "rounded-2xl border border-black/10 shadow-xl shadow-black/10 dark:border-white/10 dark:shadow-[0_24px_70px_-20px_rgba(16,185,129,0.28)]"
       } ${className ?? ""}`}
       aria-label="LiteSPM interactive CLI preview"
     >
@@ -529,7 +529,7 @@ export function TerminalHero({
         </div>
 
         {/* 3 Segmented Scenario Tabs + Replay/Pause/Copy */}
-        <div className="flex items-center gap-1">
+        <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1">
           <div className="flex items-center rounded-lg border border-white/[0.07] bg-black/30 p-0.5" role="tablist" aria-label="CLI scenarios">
             {SCENARIO_ORDER.map((id, idx) => (
               <button
@@ -578,7 +578,7 @@ export function TerminalHero({
             }}
             aria-label={paused ? "Play preview" : "Pause preview"}
             title={paused ? "Play preview" : "Pause preview"}
-            className="ml-1 inline-flex rounded-md p-1.5 text-zinc-400 transition-colors hover:bg-white/[0.06] hover:text-white"
+            className="ml-0.5 inline-flex min-h-8 min-w-8 shrink-0 items-center justify-center rounded-md p-1.5 text-zinc-400 transition-colors hover:bg-white/[0.06] hover:text-white sm:ml-1 sm:min-h-0 sm:min-w-0"
           >
             {paused ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
           </button>
@@ -592,7 +592,7 @@ export function TerminalHero({
             }}
             aria-label="Replay preview"
             title="Replay preview"
-            className="inline-flex rounded-md p-1.5 text-zinc-400 transition-colors hover:bg-white/[0.06] hover:text-white"
+            className="inline-flex min-h-8 min-w-8 shrink-0 items-center justify-center rounded-md p-1.5 text-zinc-400 transition-colors hover:bg-white/[0.06] hover:text-white sm:min-h-0 sm:min-w-0"
           >
             <RotateCcw className="h-3.5 w-3.5" />
           </button>
@@ -601,7 +601,7 @@ export function TerminalHero({
             onClick={copyCommand}
             aria-label={copied ? `Copied for ${hostSpec.name}` : `Copy ${hostSpec.name} command`}
             title={copied ? `Copied for ${hostSpec.name}` : `Copy ${hostSpec.name} command`}
-            className={`inline-flex items-center gap-1 rounded-md px-1.5 py-1.5 text-zinc-400 transition-colors hover:bg-white/[0.06] hover:text-white ${
+            className={`inline-flex min-h-8 min-w-8 shrink-0 items-center justify-center gap-1 rounded-md px-1.5 py-1.5 text-zinc-400 transition-colors hover:bg-white/[0.06] hover:text-white sm:min-h-0 sm:min-w-0 ${
               copied ? "bg-emerald-500/15 text-emerald-300" : ""
             }`}
           >
