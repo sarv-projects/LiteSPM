@@ -81,7 +81,7 @@ export function InstallBar({
       </span>
       <code
         className={cn(
-          "min-w-0 flex-1 whitespace-pre-wrap break-words [overflow-wrap:anywhere] px-3.5 py-2.5 font-mono text-[11.5px] leading-relaxed sm:text-[12.5px] text-[oklch(0.93_0.01_163)]",
+          "min-w-0 flex-1 overflow-x-auto whitespace-nowrap px-3.5 py-2.5 font-mono text-[11.5px] leading-relaxed no-scrollbar sm:text-[12.5px] text-[oklch(0.93_0.01_163)]",
           compact && "px-3 py-2 text-[11.5px]",
         )}
         title={command}

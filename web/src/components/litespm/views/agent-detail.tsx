@@ -156,23 +156,23 @@ export function AgentDetailView({ id, initial }: { id: string; initial?: AgentDe
       <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Stat
           value={formatFull(row.total)}
-          label="Compatible rows"
-          hint="Catalog rows LiteSPM can configure for this host"
+          label="Compatible tools"
+          hint="Tools LiteSPM can configure for this app"
         />
         <Stat
           value={formatFull(detail.installable)}
           label="Installable"
-          hint="Rows litespm install can complete"
+          hint="Ready to install in one command"
         />
         <Stat
           value={formatFull(detail.kinds.mcp)}
           label="MCP servers"
-          hint="MCP rows that work with this host"
+          hint="MCP servers supported by this app"
         />
         <Stat
           value={formatFull(detail.kinds.skill)}
           label="Skills"
-          hint="Skill rows this host can receive"
+          hint="Skills supported by this app"
         />
       </div>
 
@@ -285,7 +285,7 @@ export function AgentDetailView({ id, initial }: { id: string; initial?: AgentDe
                   Port configs from or to {row.name}
                 </p>
                 <p className="mt-1 text-[12px] leading-relaxed text-muted-foreground">
-                  Migrate existing MCP servers between hosts in one command. Literal API keys are refused by default (<code className="font-mono text-foreground">LPSM-COPY-005</code>) so secrets never leak across configs.
+                  Migrate existing MCP servers between apps in one command. Plaintext API keys are skipped by default so secrets never leak across configs.
                 </p>
                 <div className="mt-2.5">
                   <InstallBar
@@ -307,7 +307,7 @@ export function AgentDetailView({ id, initial }: { id: string; initial?: AgentDe
                 What {row.name} users install
               </h2>
               <p className="mt-1 text-[12.5px] text-muted-foreground">
-                The source categories of this host&apos;s compatible rows, largest first.
+                Most popular categories for this app.
               </p>
               <div className="mt-3 flex flex-wrap gap-2">
                 {detail.topCategories.map((category) => (

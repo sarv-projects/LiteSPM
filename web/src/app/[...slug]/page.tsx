@@ -42,9 +42,11 @@ const KNOWN_SECTIONS = new Set([
   "compare",
 ]);
 
+/** Valid second-segment tab slugs under /marketplace/<tab>. */
+const MARKETPLACE_SUBTABS = new Set(["trending", "mcp", "skills", "plugins", "installed"]);
+
 /** Single-segment sections that must not accept extra trailing path segments. */
 const SINGLE_SEGMENT_SECTIONS = new Set([
-  "marketplace",
   "explore",
   "installed",
   "agents",
@@ -156,6 +158,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const section = slug[0];
 
   if (SINGLE_SEGMENT_SECTIONS.has(section) && slug.length > 1) {
+    return { title: "Page not found · LiteSPM", robots: { index: false } };
+  }
+  if (section === "marketplace" && (slug.length > 2 || (slug.length === 2 && !MARKETPLACE_SUBTABS.has(slug[1]!)))) {
     return { title: "Page not found · LiteSPM", robots: { index: false } };
   }
   if ((section === "agent" || section === "docs") && slug.length > 2) {
@@ -277,6 +282,7 @@ export default async function CatchAllPage({ params, searchParams }: Props) {
   // Unknown paths are a real 404 (status + not-found.tsx), not a 200 home page.
   if (section && !KNOWN_SECTIONS.has(section)) notFound();
   if (section && SINGLE_SEGMENT_SECTIONS.has(section) && (slug?.length ?? 0) > 1) notFound();
+  if (section === "marketplace" && ((slug?.length ?? 0) > 2 || (slug?.length === 2 && !MARKETPLACE_SUBTABS.has(slug[1]!)))) notFound();
   if ((section === "agent" || section === "docs") && (slug?.length ?? 0) > 2) notFound();
   if ((section === "package" || section === "agent") && (slug?.length ?? 0) < 2) notFound();
 

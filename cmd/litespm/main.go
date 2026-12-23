@@ -2139,10 +2139,12 @@ type installFlags struct {
 	// Only a plugin can be partial, so the flag is refused for other kinds
 	// rather than silently doing nothing.
 	allowPartial bool
+	// only filters bundle items by capability kind (all, mcp, skills, plugins).
+	only string
 }
 
 const installUsage = "Usage: litespm install <listing-id|bundle:<id>> [--version <ver>] [--scope user|project]\n" +
-	"                     [--workspace <dir>] [--agent <id>]... [--all-detected]\n" +
+	"                     [--workspace <dir>] [--agent <id>]... [--all-detected] [--only all|mcp|skills]\n" +
 	"                     [--host <host-id>]... [--env <VAR>]... [--force] [--frozen] [--dry-run] [--yes]\n" +
 	"                     [--allow-partial]\n\n" +
 	"  --scope  user installs for this machine; project installs for one project\n" +
@@ -2261,7 +2263,25 @@ func parseInstallFlags(args []string) (installFlags, error) {
 			flags.dryRun = true
 		case "--allow-partial":
 			flags.allowPartial = true
+		case "--only":
+			if i+1 >= len(args) {
+				return flags, fmt.Errorf("flag %s requires a value (all, mcp, or skills)", arg)
+			}
+			i++
+			norm, nerr := bundle.NormalizeOnly(args[i])
+			if nerr != nil {
+				return flags, nerr
+			}
+			flags.only = norm
 		default:
+			if strings.HasPrefix(arg, "--only=") {
+				norm, nerr := bundle.NormalizeOnly(strings.TrimPrefix(arg, "--only="))
+				if nerr != nil {
+					return flags, nerr
+				}
+				flags.only = norm
+				continue
+			}
 			if strings.HasPrefix(arg, "-") {
 				return flags, fmt.Errorf("unknown flag %q", arg)
 			}
@@ -2416,8 +2436,20 @@ func runInstall(args []string) {
 			fmt.Fprintln(os.Stderr, "Install error: --version and --frozen apply to one listing, not to a bundle")
 			os.Exit(2)
 		}
+		if flags.only != "" {
+			filtered, ferr := bundle.FilterByKind(items, flags.only)
+			if ferr != nil {
+				fmt.Fprintf(os.Stderr, "Install error: %v\n", ferr)
+				os.Exit(2)
+			}
+			items = filtered
+		}
 		if len(items) == 0 {
-			fmt.Fprintln(os.Stderr, "Install error: bundle has no items")
+			if flags.only != "" {
+				fmt.Fprintf(os.Stderr, "Install error: bundle %s has no %s items\n", bundleID, flags.only)
+			} else {
+				fmt.Fprintln(os.Stderr, "Install error: bundle has no items")
+			}
 			os.Exit(1)
 		}
 		// Preflight the whole bundle before running any child install. A bundle
@@ -2451,7 +2483,11 @@ func runInstall(args []string) {
 				}
 			}
 		}
-		fmt.Printf("Bundle %s: %d capabilities\n", bundleID, len(items))
+		if flags.only != "" {
+			fmt.Printf("Bundle %s (--only %s): %d capabilities\n", bundleID, flags.only, len(items))
+		} else {
+			fmt.Printf("Bundle %s: %d capabilities\n", bundleID, len(items))
+		}
 		for _, id := range items {
 			fmt.Printf("  • %s\n", id)
 		}
@@ -2470,7 +2506,15 @@ func runInstall(args []string) {
 		// Each child gets its own plan and approval; --yes answers the wrapper's
 		// already-given confirmation and never skips the installer's own gate.
 		pass := []string{"install"}
-		for _, a := range args {
+		for i := 0; i < len(args); i++ {
+			a := args[i]
+			if a == "--only" {
+				i++ // skip value
+				continue
+			}
+			if strings.HasPrefix(a, "--only=") {
+				continue
+			}
 			if a != flags.listingID && a != bundleID {
 				pass = append(pass, a)
 			}

@@ -37,12 +37,7 @@ export function Logo({ className }: { className?: string }) {
       <span className="text-brand">
         <LogoMark />
       </span>
-      <span className="text-[15.5px] font-semibold tracking-tight">
-        LiteSPM
-        <span className="ml-1.5 hidden font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-muted-foreground sm:inline">
-          package manager
-        </span>
-      </span>
+      <span className="text-[15.5px] font-semibold tracking-tight">LiteSPM</span>
     </span>
   );
 }

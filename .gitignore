@@ -125,3 +125,9 @@ docs/DOCS-REVIEW-*.md
 docs/WEBSITE-AUDIT-*.md
 docs/PRODUCTION-INFRA-REMEDIATION-*.md
 web/AUDIT-WEBSITE-*.md
+
+# Accidental local Windows / browser audit / agent scratch artifacts
+Microsoft/
+web/Microsoft/
+web/.audit-local/
+web/AGENTS.md

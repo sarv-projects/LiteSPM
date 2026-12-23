@@ -36,14 +36,6 @@ import type { CatalogFacets, CatalogListResponse } from "@/lib/litespm/types";
 import { NavLink } from "../nav-link";
 import { PackageCard } from "../package-card";
 import { FilterPill } from "../primitives";
-import { RankExplainer } from "../rank-badge";
-
-const INSTALLABILITY_FACETS: Array<{ id: string; label: string }> = [
-  { id: "metadata_verified", label: "Metadata verified" },
-  { id: "runtime_verified", label: "Runtime verified" },
-  { id: "litespm_tested", label: "LiteSPM tested" },
-  { id: "discovery_only", label: "Discovery only" },
-];
 
 const GOAL_LABELS: Record<string, string> = {
   coding: "Coding & Development",
@@ -285,11 +277,7 @@ export function CatalogBrowser({ query, tab }: { query: ExploreQuery; tab: Marke
         ? `Searching for “${pendingQuery}”…`
         : "Searching the catalog…"
       : loaded
-        ? `${formatFull(loaded.response.total)} distinct tool${loaded.response.total === 1 ? "" : "s"}${
-            isUnfiltered && tab === "all"
-              ? ` (from ${formatFull(loaded.response.uniqueListings ?? facts.listings)} unique catalog listings)`
-              : ""
-          }${loaded.queryText ? ` for “${loaded.queryText}”` : ""} · page ${formatFull(page)} of ${formatFull(pageCount)}`
+        ? `${formatFull(loaded.response.total)} result${loaded.response.total === 1 ? "" : "s"}${loaded.queryText ? ` for “${loaded.queryText}”` : ""} · Page ${formatFull(page)} of ${formatFull(pageCount)}`
         : "";
 
   return (
@@ -325,15 +313,15 @@ export function CatalogBrowser({ query, tab }: { query: ExploreQuery; tab: Marke
         <Button
           variant="outline"
           size="sm"
-          className="h-11 rounded-xl lg:hidden"
+          className="h-11 rounded-xl"
           onClick={() => setFiltersOpen((v) => !v)}
           aria-expanded={filtersOpen}
         >
           <Filter className="h-3.5 w-3.5" />
-          Filters
-          {activeCount > 0 && (
+          AI App
+          {(query.host || query.transport) && (
             <span className="ml-1 rounded-full bg-brand px-1.5 text-[10px] font-semibold text-brand-foreground">
-              {activeCount}
+              {(query.host ? 1 : 0) + (query.transport ? 1 : 0)}
             </span>
           )}
         </Button>
@@ -342,7 +330,7 @@ export function CatalogBrowser({ query, tab }: { query: ExploreQuery; tab: Marke
             value={query.sort ?? (query.q ? "relevance" : "rank")}
             onValueChange={(v) => setParam("sort", v === "rank" && !query.q ? undefined : (v as SortKey))}
           >
-            <SelectTrigger className="h-11 w-[168px] rounded-xl text-[12.5px]" aria-label="Sort">
+            <SelectTrigger className="h-11 w-[160px] rounded-xl text-[12.5px]" aria-label="Sort">
               <SlidersHorizontal className="h-3.5 w-3.5 text-muted-foreground" />
               <SelectValue />
             </SelectTrigger>
@@ -351,24 +339,122 @@ export function CatalogBrowser({ query, tab }: { query: ExploreQuery; tab: Marke
               <SelectItem value="relevance">Relevance</SelectItem>
               <SelectItem value="stars">Most starred</SelectItem>
               <SelectItem value="name">Name A→Z</SelectItem>
-              <SelectItem value="kind">Kind</SelectItem>
-              <SelectItem value="publisher">Publisher</SelectItem>
             </SelectContent>
           </Select>
-          <RankExplainer />
         </div>
       </div>
 
+      {/* Horizontal category pills (MCP Market style) */}
+      {(facets?.goals?.length ?? 0) > 0 && (
+        <div
+          className="mt-3 flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar"
+          role="group"
+          aria-label="Filter by category"
+        >
+          <button
+            type="button"
+            aria-pressed={!query.goal}
+            onClick={() => setParam("goal", undefined)}
+            className={cn(
+              "inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1 text-[12px] font-medium transition-colors",
+              !query.goal
+                ? "border-brand/60 bg-brand-soft text-brand font-semibold"
+                : "border-border/75 bg-card text-muted-foreground hover:border-brand/40 hover:text-foreground",
+            )}
+          >
+            All categories
+          </button>
+          {[...(facets?.goals ?? [])]
+            .filter((g) => g.id !== "other")
+            .sort((a, b) => {
+              const order = [
+                "coding",
+                "web",
+                "automation",
+                "infrastructure",
+                "data",
+                "security",
+                "productivity",
+                "research",
+                "business",
+                "communication",
+                "media",
+              ];
+              const ia = order.indexOf(a.id);
+              const ib = order.indexOf(b.id);
+              if (ia !== -1 || ib !== -1) {
+                return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+              }
+              return b.count - a.count;
+            })
+            .slice(0, 10)
+            .map((goal) => {
+              const active = query.goal === goal.id;
+              return (
+                <button
+                  key={goal.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => toggleParam("goal", goal.id)}
+                  className={cn(
+                    "inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1 text-[12px] font-medium transition-colors",
+                    active
+                      ? "border-brand/60 bg-brand-soft text-brand font-semibold"
+                      : "border-border/75 bg-card text-muted-foreground hover:border-brand/40 hover:text-foreground",
+                  )}
+                >
+                  <span>{GOAL_LABELS[goal.id] ?? goal.label}</span>
+                  <span className="font-mono text-[10.5px] opacity-70">{formatFull(goal.count)}</span>
+                </button>
+              );
+            })}
+        </div>
+      )}
+
+      {/* Collapsible AI App / Remote filter drawer */}
+      {filtersOpen && (
+        <div className="mt-3 rounded-2xl border border-border/75 bg-card p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-[12px] font-semibold text-foreground">Filter by AI app</p>
+            <button
+              type="button"
+              aria-pressed={query.transport === "remote"}
+              onClick={() => setParam("transport", query.transport === "remote" ? undefined : "remote")}
+              className={cn(
+                "inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[12px] font-medium transition-colors",
+                query.transport === "remote"
+                  ? "border-brand/60 bg-brand-soft text-brand font-semibold"
+                  : "border-border/80 bg-background text-muted-foreground hover:border-brand/40 hover:text-foreground",
+              )}
+            >
+              Remote servers only
+            </button>
+          </div>
+          <div className="mt-2.5 flex flex-wrap gap-1.5">
+            {(facets?.hosts ?? []).slice(0, 12).map(([name, count]) => (
+              <FilterPill
+                key={name}
+                active={query.host === name}
+                onClick={() => toggleParam("host", name)}
+                count={count}
+              >
+                {name}
+              </FilterPill>
+            ))}
+          </div>
+        </div>
+      )}
+
       <div className="mt-3 flex w-full min-w-0 flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-2">
           <label
             className={cn(
-              "inline-flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-1.5 text-[13px] font-semibold transition-colors",
+              "inline-flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-1 text-[12.5px] font-medium transition-colors",
               query.installable !== "0"
-                ? "border-brand/60 bg-brand-soft text-brand"
+                ? "border-brand/50 bg-brand-soft text-brand"
                 : "border-border/80 bg-card text-foreground hover:border-brand/40",
             )}
-            title="Only listings that litespm install can complete. Discovery-only listings are hidden."
+            title="Show only listings ready to install with one command."
           >
             <Switch
               checked={query.installable !== "0"}
@@ -377,19 +463,6 @@ export function CatalogBrowser({ query, tab }: { query: ExploreQuery; tab: Marke
             />
             Installable only
           </label>
-          <button
-            type="button"
-            aria-pressed={query.transport === "remote"}
-            onClick={() => setParam("transport", query.transport === "remote" ? undefined : "remote")}
-            className={cn(
-              "inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-1.5 text-[12.5px] font-medium transition-colors",
-              query.transport === "remote"
-                ? "border-brand/60 bg-brand-soft text-brand font-semibold"
-                : "border-border/80 bg-card text-muted-foreground hover:border-brand/40 hover:text-foreground",
-            )}
-          >
-            Remote only
-          </button>
           {activeCount > 0 && (
             <button
               type="button"
@@ -405,106 +478,12 @@ export function CatalogBrowser({ query, tab }: { query: ExploreQuery; tab: Marke
           className="w-full text-left sm:w-auto sm:text-right text-[12px] text-muted-foreground"
           role="status"
           aria-live="polite"
-          title="Listings with the same name from different publishers (or as both an MCP server and a skill) are merged into one result, so this is lower than the number of listings in the catalog."
         >
           {status}
-          {data && !failed && (
-            <>
-              {" · "}
-              <NavLink to="/docs/methodology" className="underline underline-offset-2 hover:text-foreground">
-                Why?
-              </NavLink>
-            </>
-          )}
         </p>
       </div>
 
-      <div className="mt-5 grid w-full min-w-0 max-w-full gap-6 lg:grid-cols-[260px_1fr]">
-        {/* Facet sidebar */}
-        <aside
-          className={cn("space-y-6 lg:block", filtersOpen ? "block" : "hidden")}
-          aria-label="Filters"
-        >
-          <FacetGroup title="Goal" hint="LiteSPM's editorial grouping by task">
-            {(facets?.goals ?? []).slice(0, 12).map((goal) => (
-              <FilterPill
-                key={goal.id}
-                active={query.goal === goal.id}
-                onClick={() => toggleParam("goal", goal.id)}
-                count={goal.count}
-                title={goal.label}
-              >
-                {GOAL_LABELS[goal.id] ?? goal.label}
-              </FilterPill>
-            ))}
-          </FacetGroup>
-
-          <FacetGroup title="Host" hint="Only hosts this entry can be configured for">
-            {(facets?.hosts ?? []).slice(0, 14).map(([name, count]) => (
-              <FilterPill
-                key={name}
-                active={query.host === name}
-                onClick={() => toggleParam("host", name)}
-                count={count}
-              >
-                {name}
-              </FilterPill>
-            ))}
-          </FacetGroup>
-
-          <FacetGroup title="Category" hint="Publisher-assigned category">
-            {(facets?.categories ?? []).slice(0, 12).map(([name, count]) => (
-              <FilterPill
-                key={name}
-                active={query.category === name}
-                onClick={() => toggleParam("category", name)}
-                count={count}
-              >
-                {name}
-              </FilterPill>
-            ))}
-          </FacetGroup>
-
-          <FacetGroup title="Installability" hint="Readiness for single-command setup">
-            {(facets?.installability ?? []).map(([name, count]) => (
-              <FilterPill
-                key={name}
-                active={query.installability === name}
-                onClick={() => toggleParam("installability", name)}
-                count={count}
-              >
-                {INSTALLABILITY_FACETS.find((f) => f.id === name)?.label ?? name}
-              </FilterPill>
-            ))}
-          </FacetGroup>
-
-          <FacetGroup title="Transport" hint="How the MCP server is reached">
-            {(facets?.transports ?? []).slice(0, 8).map(([name, count]) => (
-              <FilterPill
-                key={name}
-                active={query.transport === name}
-                onClick={() => toggleParam("transport", name)}
-                count={count}
-              >
-                {name}
-              </FilterPill>
-            ))}
-          </FacetGroup>
-
-          <FacetGroup title="Publisher" hint="Largest first">
-            {(facets?.publishers ?? []).slice(0, 12).map(([name, count]) => (
-              <FilterPill
-                key={name}
-                active={query.publisher === name}
-                onClick={() => toggleParam("publisher", name)}
-                count={count}
-              >
-                {name}
-              </FilterPill>
-            ))}
-          </FacetGroup>
-        </aside>
-
+      <div className="mt-5 w-full min-w-0 max-w-full">
         {/* Results */}
         <div aria-busy={loading} className="min-w-0 max-w-full">
           {failed && !data ? (

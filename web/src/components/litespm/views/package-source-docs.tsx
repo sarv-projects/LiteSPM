@@ -284,7 +284,9 @@ function cleanMarkdownChunk(chunk: string): string {
     .replace(/<br\s*\/?>/gi, "\n")
     .replace(/<hr\s*\/?>/gi, "\n---\n")
     // Strip unparsed container tags (div, p, center, etc.) while preserving contents
-    .replace(/<\/?(?:div|p|span|header|footer|center|section|article|h[1-6])\b[^>]*>/gi, "\n");
+    .replace(/<\/?(?:div|p|span|header|footer|center|section|article|h[1-6])\b[^>]*>/gi, "\n")
+    // Strip agent prompt XML directive tags like <SUBAGENT-STOP>, <EXTREMELY-IMPORTANT>, <HARD-GATE>
+    .replace(/<\/?[A-Z][A-Z0-9_-]{2,}\b[^>]*>/g, "");
 }
 
 function cleanRawMarkdown(raw: string): string {
@@ -299,7 +301,7 @@ function cleanRawMarkdown(raw: string): string {
     .trim();
 }
 
-const COLLAPSED_PX = 520;
+const COLLAPSED_PX = 280;
 
 export function SourceDocSection({
   state,
@@ -310,8 +312,8 @@ export function SourceDocSection({
   kind: "skill" | "mcp" | "plugin";
   fallbackSourceUrl?: string | null;
 }) {
-  const title = kind === "skill" ? "SKILL.md" : "README";
-  const [expanded, setExpanded] = React.useState(true);
+  const title = kind === "skill" ? "Skill Instructions" : "README";
+  const [expanded, setExpanded] = React.useState(false);
   const [overflowing, setOverflowing] = React.useState(false);
   const bodyRef = React.useRef<HTMLDivElement>(null);
 
@@ -397,23 +399,19 @@ export function SourceDocSection({
         <h2 id="srcdoc-title" className="flex items-center gap-2 text-[15px] font-semibold">
           <FileText className="h-4 w-4 text-brand" /> {title}
         </h2>
-        <span className="text-[11px] text-muted-foreground">Fetched live from GitHub</span>
-      </div>
-      {d.source && d.sourceUrl && (
-        <p className="mt-1.5 flex min-w-0 items-center gap-1.5 text-[11.5px] text-muted-foreground">
-          <Github className="h-3 w-3 shrink-0" />
-          <span className="shrink-0">Source:</span>
+        {d.sourceUrl && (
           <a
             href={d.sourceUrl}
             target="_blank"
             rel="noopener noreferrer nofollow"
-            className="inline-flex min-w-0 items-center gap-1 font-mono text-[11px] text-brand hover:underline"
+            className="inline-flex items-center gap-1 text-[12px] font-medium text-muted-foreground hover:text-brand"
           >
-            <span className="truncate">{sourceLabel(d.source)}</span>
-            <ExternalLink className="h-3 w-3 shrink-0" />
+            <Github className="h-3.5 w-3.5 shrink-0" />
+            <span>View on GitHub</span>
+            <ExternalLink className="h-3 w-3 shrink-0 opacity-70" />
           </a>
-        </p>
-      )}
+        )}
+      </div>
 
       <div className="relative mt-4">
         <div

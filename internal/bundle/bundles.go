@@ -1,5 +1,10 @@
 package bundle
 
+import (
+	"fmt"
+	"strings"
+)
+
 // Generated from web/data/bundles.json. Keep in sync with that source.
 var items = map[string][]string{
 	"agent-engineering-superpowers": {
@@ -205,4 +210,41 @@ func IDs() []string {
 		out = append(out, id)
 	}
 	return out
+}
+
+// NormalizeOnly validates a --only bundle type filter value and returns its
+// canonical form ("", "mcp", "skill", or "plugin").
+func NormalizeOnly(raw string) (string, error) {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "", "all":
+		return "", nil
+	case "mcp", "mcps":
+		return "mcp", nil
+	case "skill", "skills":
+		return "skill", nil
+	case "plugin", "plugins":
+		return "plugin", nil
+	default:
+		return "", fmt.Errorf("invalid --only %q: must be all, mcp, skills, or plugins", raw)
+	}
+}
+
+// FilterByKind filters a slice of catalog listing IDs by a normalized --only
+// kind ("", "mcp", "skill", or "plugin").
+func FilterByKind(ids []string, only string) ([]string, error) {
+	kind, err := NormalizeOnly(only)
+	if err != nil {
+		return nil, err
+	}
+	if kind == "" {
+		return append([]string(nil), ids...), nil
+	}
+	prefix := kind + ":"
+	out := make([]string, 0, len(ids))
+	for _, id := range ids {
+		if strings.HasPrefix(id, prefix) {
+			out = append(out, id)
+		}
+	}
+	return out, nil
 }

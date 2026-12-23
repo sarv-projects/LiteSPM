@@ -81,7 +81,7 @@ const INITIAL_SANDBOX_RECORDS: InstalledRecord[] = [
     installId: "inst_gh_984a12",
     configPath: "~/.claude.json",
     locator: "github/github-mcp-server@v0.4.1",
-    detail: "CAS digest sha256:4f8a92... | Surgical AST merge verified",
+    detail: "Backed up and managed by LiteSPM",
   },
   {
     kind: "skill",
@@ -95,7 +95,7 @@ const INITIAL_SANDBOX_RECORDS: InstalledRecord[] = [
     installId: "inst_dr_66b301",
     configPath: ".cursor/rules/deep-research.mdc",
     locator: "agentskills/deep-research@v1.2.0",
-    detail: "CAS digest sha256:9b1c77... | 3 skill assets tracked in ledger",
+    detail: "3 skill files managed",
   },
   {
     kind: "mcp",
@@ -109,7 +109,7 @@ const INITIAL_SANDBOX_RECORDS: InstalledRecord[] = [
     installId: "inst_pg_11a84f",
     configPath: "~/.cline/data/settings/cline_mcp_settings.json",
     locator: "postgres/mcp@v2.0.0",
-    detail: "CAS digest sha256:1a7d55... | Preserves custom comments",
+    detail: "Backed up · preserves custom settings",
   },
 ];
 
@@ -149,40 +149,38 @@ function InstalledTab() {
     window.setTimeout(() => {
       setSandboxRecords((prev) => prev.filter((r) => r.installId !== rec.installId));
       setRollingBackId(null);
-      setRolledBackNotice(`Surgically rolled back ${rec.name}: byte-exact pre-image restored, 0 orphan files left.`);
+      setRolledBackNotice(`Removed ${rec.name} and restored your previous settings.`);
     }, 700);
   };
 
   if (state.status === "loading" && !sandboxMode) {
     return (
       <div className="flex items-center justify-center gap-2 py-16 text-[13px] text-muted-foreground">
-        <Loader2 className="h-4 w-4 animate-spin" /> Reading the local ledger…
+        <Loader2 className="h-4 w-4 animate-spin" /> Loading installed tools…
       </div>
     );
   }
   if (state.status === "unavailable" && !sandboxMode) {
     return (
       <div className="rounded-xl border border-border/70 bg-card p-5">
-        <h3 className="text-[14px] font-semibold">Installed capabilities live on your machine</h3>
+        <h3 className="text-[14px] font-semibold">Installed tools live on your machine</h3>
         <p className="mt-1.5 text-[12.5px] leading-relaxed text-muted-foreground">
-          This hosted site cannot read your local LiteSPM ledger. Run{" "}
-          <code className="font-mono text-foreground">litespm list --json</code> in your terminal
-          to inspect installed capabilities on v{facts.npmVersion}, or use the local{" "}
-          <code className="font-mono text-foreground">litespm marketplace</code> viewer (CLI main / next release)
-          to browse your ledger in the browser.
+          This website cannot read your local setup. Run{" "}
+          <code className="font-mono text-foreground">litespm list</code> in your terminal
+          to see what you have installed across your AI apps.
         </p>
-        <InstallCommand command={state.command || "litespm list --json"} />
+        <InstallCommand command={state.command || "litespm list"} />
         <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-border/60 pt-4">
           <div>
-            <p className="text-[12.5px] font-medium text-foreground">Want to preview how LiteSPM manages installed capabilities?</p>
-            <p className="text-[11.5px] text-muted-foreground">Test AST pruning and surgical byte-exact rollback in simulated sandbox mode.</p>
+            <p className="text-[12.5px] font-medium text-foreground">Want to see how install management works?</p>
+            <p className="text-[11.5px] text-muted-foreground">Try removing a tool and restoring its backup in a safe demo.</p>
           </div>
           <button
             type="button"
             onClick={() => setSandboxMode(true)}
             className="inline-flex items-center gap-1.5 rounded-lg border border-brand/40 bg-brand-soft px-3 py-1.5 text-[12px] font-semibold text-brand transition-colors hover:bg-brand/20"
           >
-            <Sparkles className="h-3.5 w-3.5" /> Launch Sandbox Demo
+            <Sparkles className="h-3.5 w-3.5" /> Try Demo
           </button>
         </div>
       </div>
@@ -232,8 +230,8 @@ function InstalledTab() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">
               <span className="flex h-2 w-2 rounded-full bg-brand animate-pulse" />
-              <span className="text-[11px] font-semibold uppercase tracking-wide text-brand">Interactive Sandbox Demo</span>
-              <span className="text-muted-foreground">· Simulated Ledger & AST Config</span>
+              <span className="text-[11px] font-semibold uppercase tracking-wide text-brand">Interactive Demo</span>
+              <span className="text-muted-foreground">· Simulated local setup</span>
             </div>
             <div className="flex items-center gap-2">
               <button
@@ -270,8 +268,7 @@ function InstalledTab() {
             {capturedAt ? ` · read ${capturedAt}` : ""}
           </p>
           <p className="mt-1 text-[11px] text-muted-foreground/80">
-            Read-only inventory. LiteSPM does not health-check these entries, so no row claims
-            “Ready”. Observed rows are adopted, never silently rewritten.
+            Read-only view of tools installed on this machine.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -312,7 +309,7 @@ function InstalledTab() {
       {filtered.length === 0 ? (
         <p className="rounded-xl border border-border/70 bg-card p-6 text-center text-[13px] text-muted-foreground">
           {records.length === 0
-            ? "LiteSPM’s ledger is empty on this machine. Install something from the other tabs to see it here."
+            ? "No tools installed yet. Install something from the catalog to see it here."
             : "Nothing installed matches this filter."}
         </p>
       ) : (
@@ -420,113 +417,20 @@ export function MarketplaceView({
 
   return (
     <div className="mx-auto w-full max-w-7xl min-w-0 max-w-full overflow-x-clip px-4 py-8 sm:px-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-brand">
-            LiteSPM Marketplace
-          </p>
-          <h1 className="mt-1 text-[clamp(1.6rem,3vw,2.2rem)] font-semibold tracking-tight">
-            Find it once. Install it everywhere.
-          </h1>
-          <p className="mt-1 max-w-2xl text-[13px] leading-relaxed text-muted-foreground">
-            Search 55,113 installable MCP servers, skills, and plugins ({formatFull(facts.listings)} indexed) across {facts.hosts} MCP hosts (50 in v{facts.npmVersion}, {facts.remoteHosts} remote-capable, {facts.skillTargets} skill targets), then copy the exact{" "}
-            <code className="font-mono">litespm install</code> command.{" "}
-            <NavLink to="/docs/methodology" className="whitespace-nowrap font-medium text-brand hover:underline">
-              How we rank
-            </NavLink>
-            : installable listings come first, ranked by verification and metadata quality — never pay-to-play.
-          </p>
-        </div>
-
-        {/* Dual-Audience Mode Switcher */}
-        <div className="shrink-0 flex items-center gap-1 rounded-xl border border-border/70 bg-card p-1 text-[11px] font-medium shadow-xs">
-          <button
-            type="button"
-            aria-pressed={!agentMode}
-            onClick={() => setAgentMode(false)}
-            className={cn(
-              "rounded-lg px-2.5 py-1 transition-colors",
-              !agentMode ? "bg-muted text-foreground font-semibold" : "text-muted-foreground hover:text-foreground"
-            )}
-          >
-            👤 Developer GUI
-          </button>
-          <button
-            type="button"
-            aria-pressed={agentMode}
-            onClick={() => setAgentMode(true)}
-            className={cn(
-              "rounded-lg px-2.5 py-1 transition-colors",
-              agentMode ? "bg-brand text-brand-foreground font-semibold" : "text-muted-foreground hover:text-foreground"
-            )}
-          >
-            🤖 AI Agent API
-          </button>
-        </div>
-      </div>
-
-      {/* Machine-Readable Agent Discovery Box when in Agent Mode */}
-      {agentMode && (
-        <div className="mt-4 rounded-xl border border-brand/35 bg-brand-soft/40 p-4 font-mono text-[12px] text-foreground">
-          <div className="flex items-center justify-between gap-2 border-b border-brand/20 pb-2">
-            <div className="flex items-center gap-2">
-              <span className="h-2 w-2 rounded-full bg-brand" />
-              <span className="font-semibold text-brand">Agent API / LLM Discovery Endpoint</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setAgentMode(false)}
-              className="font-sans text-[11px] text-muted-foreground hover:text-foreground cursor-pointer"
-            >
-              Close ✕
-            </button>
-          </div>
-          <p className="mt-2 text-[11.5px] font-sans text-muted-foreground">
-            Autonomous coding agents (Claude Code, Cursor, Pi, Grok, Codex) can search and install directly through the LiteSPM stdio MCP bridge or via HTTP:
-          </p>
-          <div className="mt-2 flex items-center justify-between rounded-lg border border-border/60 bg-muted/60 p-2.5 text-[11px]">
-            <code className="truncate text-brand">GET /api/litespm/list?{query.q ? `q=${encodeURIComponent(query.q)}&` : ""}pageSize=24</code>
-            <CopyButton
-              value={`curl -s "${process.env.NEXT_PUBLIC_SITE_ORIGIN || "https://litespm-web.sarveshbh-2022.workers.dev"}/api/litespm/list?${query.q ? `q=${encodeURIComponent(query.q)}&` : ""}pageSize=24"`}
-              label="Copy cURL"
-            />
-          </div>
-          <p className="mt-2 text-[10.5px] font-sans text-muted-foreground">
-            In-agent MCP Bridge tool: <code className="text-foreground">search_catalog(query: string)</code> and <code className="text-foreground">request_install(id: string)</code>.
-          </p>
-        </div>
-      )}
-
-      {/* Quick Trending / Curated Pills */}
-      <div className="mt-4 flex flex-wrap items-center gap-1.5 text-[11px]">
-        <span className="text-[11px] font-medium text-muted-foreground mr-1">Trending:</span>
-        {[
-          { label: "⚡ Playwright", q: "playwright" },
-          { label: "📄 PDF & Documents", q: "pdf" },
-          { label: "🛡️ Skill Vetter", q: "vetter" },
-          { label: "🌐 Browserbase", q: "browserbase" },
-          { label: "🧠 Context7", q: "context7" },
-          { label: "🗄️ PostgreSQL", q: "postgres" },
-          { label: "🤖 Agentic Skills", q: "agent" },
-        ].map((item) => {
-          const targetTab: MarketplaceTab =
-            tab === "trending" || tab === "installed" ? "all" : tab;
-          return (
-            <NavLink
-              key={item.q}
-              to={exploreHash({ q: item.q, kind: kindForTab(targetTab) }, targetTab)}
-              className="rounded-full border border-border/70 bg-card px-2.5 py-0.5 text-muted-foreground transition-colors hover:border-brand/40 hover:text-foreground"
-            >
-              {item.label}
-            </NavLink>
-          );
-        })}
+      <div>
+        <h1 className="text-[clamp(1.6rem,3vw,2.2rem)] font-semibold tracking-tight">
+          Marketplace
+        </h1>
+        <p className="mt-1 max-w-2xl text-[13.5px] leading-relaxed text-muted-foreground">
+          Browse MCP servers, skills, and plugins for 50+ AI apps. Copy a single{" "}
+          <code className="font-mono text-foreground/90">litespm install</code> command to add any tool.
+        </p>
       </div>
 
       <nav
         role="tablist"
         aria-label="Marketplace sections"
-        className="mt-6 flex flex-wrap items-center gap-1.5 border-b border-border/60 pb-3"
+        className="mt-5 flex flex-wrap items-center gap-1.5 border-b border-border/60 pb-3"
       >
         {TAB_META.map((t) => {
           const active = tab === t.id;

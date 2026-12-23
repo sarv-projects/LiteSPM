@@ -35,7 +35,7 @@ This architecture defines the complete specification for **LiteSPM**, comprising
 
 ## 2. Document Registry
 
-The registry below covers **40 architecture documents — `ARCH/00` through `ARCH/39`** — plus the
+The registry below covers **41 architecture documents — `ARCH/00` through `ARCH/40`** — plus the
 companion operational guides, [STATUS.md](../STATUS.md) and [CHANGELOG.md](../CHANGELOG.md), which
 sit at the repository root. Status columns state the highest honest evidence state per
 [STATUS.md](../STATUS.md); `STATUS.md` wins wherever a row here and that file disagree.
@@ -72,7 +72,7 @@ sit at the repository root. Status columns state the highest honest evidence sta
 | [21 — Testing & Conformance](21-TESTING-CONFORMANCE.md) | Test pyramid, property testing, archive fuzzing, crash injection, fake MCP conformance | Normative |
 | [22 — Platform, Release & Migrations](22-PLATFORM-RELEASE-MIGRATIONS.md) | Multi-platform build matrix, transactional DB migrations, downgrade prevention, self-update | Normative |
 | [23 — Schemas & Examples](23-SCHEMAS-EXAMPLES.md) | JSON Schema (Draft 2020-12) specifications that mirror the emitted artifacts, golden test fixtures, and the dependency-free `internal/schemacheck` validator that fails on drift | Normative |
-| [24 — Function Inventory](24-FUNCTION-INVENTORY.md) | Aspirational map of Go package entry points across 21 of the tree's 44 `internal/` packages — §1 symbol names read from `go doc` at `ff0a1db`, §21 (`internal/agent`) the only verified signature section | Informative / `DESIGNED` — the source tree is the API, not this document |
+| [24 — Function Inventory](24-FUNCTION-INVENTORY.md) | Aspirational map of Go package entry points across 21 of the tree's 41 active `internal/` packages — §1 symbol names read from `go doc` at `ff0a1db`, §21 (`internal/agent`) the only verified signature section | Informative / `DESIGNED` — the source tree is the API, not this document |
 | [25 — Web Frontend UI](25-WEB-FRONTEND-UI.md) | Web marketplace UI inspired by mcpmarket.com, component hierarchy, detail drawer | Normative |
 | [26 — Ecosystem IA & Package Model](26-ECOSYSTEM-IA-PACKAGE-MODEL.md) | Neutral `Package`/`Capability` model, 8-type v1 taxonomy, website IA, honesty rule, phased roadmap | Normative for IA/vocabulary/matrix; informative for roadmap |
 | [27 — Capability & Source Support Matrix](27-CAPABILITY-SOURCE-SUPPORT-MATRIX.md) | Research-backed status snapshot per capability type and source, with code evidence | Informative status snapshot (not a new contract) |
@@ -88,6 +88,7 @@ sit at the repository root. Status columns state the highest honest evidence sta
 | [37 — TUI & Completion](37-TUI-AND-COMPLETION.md) | First-class TUI with zero business logic, tab inventory, staged-plan tray, local dashboard boundary, dynamic shell completion, `why` | **DESIGNED** |
 | [38 — CLI Product Surface: Port, Orient & Help](38-CLI-PRODUCT-SURFACE.md) | `litespm copy` cross-agent porting (canonical IR, plan/approve/verify), `list`/`inventory`, the `help` system, orient commands, profile wiring, plan/apply spine | **DESIGNED** |
 | [39 — System Specification & Operations Guide](39-SYSTEM-SPECIFICATION.md) | System topology, storage layout, end-to-end workflows, host ecosystem, repository structure, CLI surface, environment variables and release order — the internal specification moved out of the root README on 2026-10-17 | Informative; [STATUS.md](../STATUS.md) wins on every status claim |
+| [40 — Ask AI Assistant](40-ASK-AI-ASSISTANT.md) | Grounded in-product assistant RAG architecture, LLM gateway routing, and safety/privacy boundaries | Normative for assistant product surface |
 
 ### Companion Operational Guides
 

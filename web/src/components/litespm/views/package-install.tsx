@@ -84,7 +84,7 @@ export function InstallSection({
           <p className="text-[13px] leading-relaxed text-muted-foreground">
             {data.availability.plain}
             {data.kind === "plugin" && data.pluginSpec?.pinningStatus === "unpinned"
-              ? " LiteSPM refuses an unpinned branch ref or local directory rather than installing content that can change under the approval."
+              ? " This plugin does not publish a fixed release version yet, so LiteSPM pauses install to keep your setup safe."
               : ""}
           </p>
 
@@ -230,38 +230,6 @@ export function InstallSection({
         </TabsList>
 
         <TabsContent value="cli">
-          {/* Quick Target Agent Selector Pills */}
-          <div className="mb-3 flex flex-wrap items-center gap-1.5 text-[11px]">
-            <span className="text-muted-foreground mr-1 text-[10.5px]">Quick target:</span>
-            {[
-              { id: "claude-code", label: "Claude Code" },
-              { id: "cursor", label: "Cursor" },
-              { id: "codex", label: "Codex" },
-              { id: "opencode", label: "OpenCode" },
-              { id: "pi-agent", label: "Pi Agent" },
-              { id: "cline", label: "Cline" },
-            ]
-              .filter((item) => data.installTargets.some((t) => t.id === item.id))
-              .map((item) => {
-                const isActive = host === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => setHost(item.id)}
-                    className={cn(
-                      "rounded-lg border px-2 py-0.5 font-medium transition-colors cursor-pointer",
-                      isActive
-                        ? "border-brand/40 bg-brand-soft text-brand shadow-xs"
-                        : "border-border/60 bg-muted/30 text-muted-foreground hover:border-brand/30 hover:text-foreground"
-                    )}
-                  >
-                    {item.label}
-                  </button>
-                );
-              })}
-          </div>
-
           <div className="space-y-2.5">
             <InstallBar
               command={installCommand!}
@@ -280,7 +248,7 @@ export function InstallSection({
                   className={cn("h-3.5 w-3.5 transition-transform duration-150", showSteps && "rotate-180")}
                   aria-hidden="true"
                 />
-                <span>{showSteps ? "Hide dry-run & verify steps" : "Preview diff (--dry-run) & verify steps"}</span>
+                <span>{showSteps ? "Hide preview & verify steps" : "Preview changes first"}</span>
               </button>
               {showSteps && (
                 <div className="mt-2.5 space-y-2.5 border-l-2 border-border/70 pl-3">
@@ -311,10 +279,7 @@ export function InstallSection({
             </div>
           </div>
           <p className="mt-2.5 text-[12px] leading-relaxed text-muted-foreground">
-            Writes <span className="font-mono text-[11px]">{host}</span>&apos;s own config —
-            previewed, backed up, and recorded in the ledger. Works with {data.installTargets.length}{" "}
-            {data.installTargets.length === 1 ? targetKindLabel.replace(/s$/, "") : targetKindLabel}
-            {isRemote ? ` (remote entries are accepted by ${data.installTargets.length} ${data.installTargets.length === 1 ? "host" : "hosts"})` : ""}.
+            Updates {hostName} with an automatic backup. Run <code className="font-mono text-foreground">litespm undo</code> anytime to revert.
           </p>
           {data.kind === "mcp" && data.availability.id === "local" && data.command && (
             <p className="mt-2 rounded-lg border border-border/60 bg-muted/30 px-3 py-2 font-mono text-[11.5px] text-muted-foreground">

@@ -20,6 +20,7 @@ import { resolveOriginalSource } from "./source-resolver";
 import { candidateRowIds, expandGroups, getSearchIndex, queryGroups, scoreDoc } from "./bm25";
 import { tokenize } from "./text";
 import { isCloudflareWorkersRuntime, readPrecomputedJson, searchCatalogD1 } from "./d1-catalog";
+import { displayPackageName } from "../../lib/litespm/format";
 import DEFAULT_FACETS from "../../lib/litespm/default-facets.json";
 import type { Listing } from "./types";
 
@@ -717,7 +718,7 @@ function computeSearch(
     };
   }
 
-  const sort = query.sort ?? (groups.length > 0 ? "relevance" : "stars");
+  const sort = query.sort ?? (groups.length > 0 ? "relevance" : "rank");
   const byStars = (a: Scored, b: Scored): number =>
     (b.row.stars ?? 0) - (a.row.stars ?? 0) ||
     (b.row.rankScore ?? 0) - (a.row.rankScore ?? 0) ||
@@ -771,12 +772,53 @@ function computeSearch(
   const end = page * pageSize;
   const pageRows: Listing[] = [];
   const seen = new Set<string>();
+  const diversifyPage1 =
+    page === 1 &&
+    sort === "rank" &&
+    groups.length === 0 &&
+    !publisherFilter;
+  const pubCount = new Map<string, number>();
+  const seenNames = new Set<string>();
+  const deferred: Listing[] = [];
+  const noiseExclude = /(?:^|[-_/])(labelhead|artist-momentum|rea)(?:$|[-_/])/i;
+
   for (const { row } of sorted) {
     const key = metaFor(row).dk;
     if (seen.has(key)) continue;
     seen.add(key);
-    if (seen.size > start) pageRows.push(row);
-    if (seen.size >= end) break;
+    if (diversifyPage1) {
+      const pub = (row.publisher?.name ?? "").trim().toLowerCase();
+      const normName = displayPackageName(row.name)
+        .toLowerCase()
+        .replace(/\b(mcp\s+server|mcp|server|skill|plugin|cli)\b/g, "")
+        .replace(/[^a-z0-9]+/g, " ")
+        .trim();
+      if (noiseExclude.test(row.name) || noiseExclude.test(row.slug)) {
+        deferred.push(row);
+        continue;
+      }
+      if (normName && seenNames.has(normName)) {
+        deferred.push(row);
+        continue;
+      }
+      if (pub && (pubCount.get(pub) ?? 0) >= 2) {
+        deferred.push(row);
+        continue;
+      }
+      if (normName) seenNames.add(normName);
+      if (pub) pubCount.set(pub, (pubCount.get(pub) ?? 0) + 1);
+      pageRows.push(row);
+      if (pageRows.length >= pageSize) break;
+    } else {
+      if (seen.size > start) pageRows.push(row);
+      if (seen.size >= end) break;
+    }
+  }
+  if (diversifyPage1 && pageRows.length < pageSize) {
+    for (const row of deferred) {
+      pageRows.push(row);
+      if (pageRows.length >= pageSize) break;
+    }
   }
 
   function toHit(row: Listing): CatalogHit {

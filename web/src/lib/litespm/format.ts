@@ -36,15 +36,15 @@ export function formatDate(iso: string): string {
 export function installabilityLabel(value: string | undefined): string {
   switch (value) {
     case "metadata_verified":
-      return "Metadata verified";
+      return "Ready to install";
     case "runtime_verified":
-      return "Runtime verified";
+      return "Verified";
     case "litespm_tested":
-      return "LiteSPM tested";
+      return "Tested";
     case "discovery_only":
-      return "Discovery only";
+      return "Reference only";
     default:
-      return "Unverified";
+      return "Reference only";
   }
 }
 
@@ -80,11 +80,52 @@ function brandOf(namespace: string): string {
   return word.charAt(0).toUpperCase() + word.slice(1);
 }
 
+/** Known brand casings that simple title-casing mangles. */
+const BRAND_NAMES: Record<string, string> = {
+  posthog: "PostHog",
+  github: "GitHub",
+  gitlab: "GitLab",
+  openai: "OpenAI",
+  postgresql: "PostgreSQL",
+  postgres: "PostgreSQL",
+  sqlite: "SQLite",
+  mysql: "MySQL",
+  mongodb: "MongoDB",
+  graphql: "GraphQL",
+  oauth: "OAuth",
+  devops: "DevOps",
+  playwright: "Playwright",
+  firecrawl: "Firecrawl",
+  browserbase: "Browserbase",
+  context7: "Context7",
+  grafana: "Grafana",
+  supabase: "Supabase",
+  cloudflare: "Cloudflare",
+  vercel: "Vercel",
+  nextjs: "Next.js",
+  nodejs: "Node.js",
+  typescript: "TypeScript",
+  javascript: "JavaScript",
+  figma: "Figma",
+  notion: "Notion",
+  linear: "Linear",
+  sentry: "Sentry",
+  datadog: "Datadog",
+  exa: "Exa",
+  tavily: "Tavily",
+  elevenlabs: "ElevenLabs",
+  stripe: "Stripe",
+  shopify: "Shopify",
+  slack: "Slack",
+  jira: "Jira",
+  confluence: "Confluence",
+  vscode: "VS Code",
+};
+
 /**
  * Strip the reverse-DNS namespace the MCP registry puts in names
- * ("io.github.account/x", "com.vercel/vercel-mcp") and fix acronym casing.
- * When what remains is generic ("com.notion/mcp"), the brand is kept:
- * "Notion MCP", not "mcp".
+ * ("io.github.account/x", "com.vercel/vercel-mcp"), clean raw slug prefixes
+ * ("mcp-server-browserbase", "mcp-grafana", "posthog"), and fix brand/acronym casing.
  */
 export function displayPackageName(name: string): string {
   let out = name.replace(/^io\.github\.[^/]+\//i, "");
@@ -94,7 +135,28 @@ export function displayPackageName(name: string): string {
     const pretty = rest.toLowerCase().replace(/[-_]+/g, " ").replace(/\bmcp\b/g, "MCP").replace(/\b[a-z]/g, (c) => c.toUpperCase());
     out = GENERIC_NAME.test(rest) ? `${brandOf(ns[1])} ${pretty}` : rest;
   }
-  return out.replace(/\b[A-Z][a-z]+\b/g, (w) => ACRONYMS[w] ?? w);
+  // Humanize raw lowercase/kebab/snake slugs like "posthog", "mcp-grafana", "mcp-server-browserbase", "brave-search-mcp-server".
+  if (/^[a-z0-9][a-z0-9._-]*$/.test(out)) {
+    const stripped = out
+      .replace(/^mcp[-_]server[-_]/i, "")
+      .replace(/^mcp[-_]/i, "")
+      .replace(/[-_]mcp[-_]server$/i, "")
+      .replace(/[-_]mcp$/i, "")
+      .replace(/[-_]server$/i, "");
+    const base = stripped || out;
+    out = base
+      .split(/[-_]+/)
+      .filter(Boolean)
+      .map((token) => {
+        const lower = token.toLowerCase();
+        if (BRAND_NAMES[lower]) return BRAND_NAMES[lower];
+        const titled = lower.charAt(0).toUpperCase() + lower.slice(1);
+        return ACRONYMS[titled] ?? titled;
+      })
+      .join(" ");
+  }
+  return out
+    .replace(/\b[A-Za-z0-9]+\b/g, (w) => BRAND_NAMES[w.toLowerCase()] ?? ACRONYMS[w] ?? w);
 }
 
 export type RankTier = "top" | "strong" | "solid";

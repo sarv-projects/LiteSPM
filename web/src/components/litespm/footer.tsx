@@ -16,29 +16,28 @@ const COLUMNS: Array<{
     links: [
       { label: "Marketplace", hash: "/marketplace" },
       { label: "Bundles", hash: "/bundles" },
-      { label: "Local CLI inventory", hash: "/marketplace?tab=installed" },
-      { label: "Supported agents", hash: "/agents" },
-      { label: "Compare packages", hash: "/compare" },
-      { label: "Publish a listing", hash: "/publish" },
+      { label: "Installed tools", hash: "/marketplace?tab=installed" },
+      { label: "Supported apps", hash: "/agents" },
+      { label: "Compare", hash: "/compare" },
+      { label: "Submit a tool", hash: "/publish" },
     ],
   },
   {
     title: "Docs",
     links: [
       { label: "Getting started", hash: "/docs/getting-started" },
-      { label: "Command reference", hash: "/docs/commands" },
-      { label: "How an install works", hash: "/docs/install-flow" },
-      { label: "Agent compatibility", hash: "/docs/agent-compatibility" },
+      { label: "Commands", hash: "/docs/commands" },
+      { label: "How it works", hash: "/docs/install-flow" },
+      { label: "App compatibility", hash: "/docs/agent-compatibility" },
     ],
   },
   {
     title: "Resources",
     links: [
-      { label: "How we rank and label", hash: "/docs/methodology" },
-      { label: "Security model", hash: "/docs/security" },
-      { label: "Troubleshooting & FAQ", hash: "/docs/troubleshooting" },
-      { label: "Insights dashboard", hash: "/insights" },
-      { label: "Architecture notes", href: "https://github.com/sarv-projects/LiteSPM/tree/main/ARCH" },
+      { label: "Security & backups", hash: "/docs/security" },
+      { label: "Ranking & verification", hash: "/docs/methodology" },
+      { label: "FAQ", hash: "/docs/troubleshooting" },
+      { label: "Ecosystem stats", hash: "/insights" },
       { label: "Changelog", href: "https://github.com/sarv-projects/LiteSPM/blob/main/CHANGELOG.md" },
     ],
   },
@@ -68,8 +67,8 @@ export function Footer() {
               <span className="text-[15px] font-semibold tracking-tight">LiteSPM</span>
             </div>
             <p className="mt-3 max-w-[40ch] text-[12.5px] leading-relaxed text-muted-foreground">
-              The package manager for AI agents. Find MCP servers, skills and plugins once, and
-              install them into every coding agent you use — with preview, backup and undo.
+              The local-first package manager for AI coding agents. Install MCP servers, skills, and
+              plugins across 50+ apps — with automatic backup and undo.
             </p>
             <div className="mt-4 flex items-center gap-3">
               <a

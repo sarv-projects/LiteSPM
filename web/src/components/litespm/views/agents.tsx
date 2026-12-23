@@ -15,7 +15,6 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useApp, exploreHash } from "@/lib/litespm/router";
 import { formatFull } from "@/lib/litespm/format";
-import facts from "@/lib/litespm/site-facts.json";
 import type { AgentRow, AgentStats } from "@/lib/litespm/types";
 import { BrandMark } from "../brand-mark";
 import { NavLink } from "../nav-link";
@@ -113,84 +112,39 @@ export function AgentsView({
   return (
     <div className="flex flex-col">
       <AgentCardSprite />
-      {/* Hero */}
-      <section className="relative overflow-hidden border-b border-border/60">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -top-24 left-1/3 h-[380px] w-[720px] rounded-full bg-brand/[0.05] blur-3xl"
-        />
-        <div className="relative mx-auto grid max-w-6xl items-center gap-10 px-4 py-14 sm:px-6 sm:py-16 lg:grid-cols-[1.1fr_0.9fr]">
-          <div>
-            <p className="inline-flex items-center gap-2 text-[11.5px] font-semibold uppercase tracking-[0.14em] text-brand">
-              <Sparkles className="h-3.5 w-3.5" /> The agent toolbox
-            </p>
-            <h1 className="mt-4 text-[clamp(2.4rem,5.5vw,4.2rem)] font-semibold leading-[1.02] tracking-[-0.045em]">
-              Choose your <span className="text-brand">agent.</span>
-            </h1>
-            <p className="mt-5 max-w-[56ch] text-[15px] leading-relaxed text-muted-foreground sm:text-[16px]">
-              LiteSPM writes each agent&apos;s own config — {facts.hosts} MCP hosts
-              ({facts.remoteHosts} remote-capable), {stats ? formatFull(stats.withSkills) : formatFull(facts.skillTargets)} active skill targets (with ≥1 listed skill) across {facts.skillTargets} defined skill profiles. Choose the agent you use,
-              then browse packages with clear setup details. Each profile includes sourced product
-              facts and the exact config file it touches.
-            </p>
-            <div className="mt-7 flex flex-wrap gap-3">
-              <Button
-                size="lg"
-                className="h-11 rounded-xl bg-brand px-5 text-[14.5px] font-semibold text-brand-foreground hover:bg-brand/90"
-                onClick={() => navigate(exploreHash({}))}
-              >
-                Explore the catalog <ArrowRight className="h-4 w-4" />
-              </Button>
-              <Button
-                size="lg"
-                variant="outline"
-                className="h-11 rounded-xl px-5 text-[14.5px]"
-                onClick={() => navigate("#/docs/getting-started")}
-              >
-                Get LiteSPM
-              </Button>
-            </div>
-          </div>
-          <AgentHeroPanel />
-        </div>
-      </section>
-
       {/* Directory */}
-      <section className="mx-auto w-full max-w-6xl px-4 py-12 sm:px-6" aria-labelledby="agent-directory-title">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <p className="text-[11.5px] font-semibold uppercase tracking-[0.14em] text-brand">
-              Start with your agent
-            </p>
-            <h2 id="agent-directory-title" className="mt-1.5 text-[26px] font-semibold tracking-tight sm:text-[30px]">
-              Find your workspace
-            </h2>
-          </div>
-          <p className="max-w-[44ch] text-[13px] leading-relaxed text-muted-foreground">
-            Scroll or search {stats ? formatFull(stats.profiles) : "…"} agent profiles. Open a
-            profile for setup details and the packages listed for your agent.
+      <section className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6" aria-labelledby="agent-directory-title">
+        <div className="max-w-2xl">
+          <p className="text-[11.5px] font-semibold uppercase tracking-[0.14em] text-brand">
+            Supported AI apps
+          </p>
+          <h1 id="agent-directory-title" className="mt-2 text-[clamp(1.85rem,3.6vw,2.6rem)] font-semibold leading-[1.06] tracking-[-0.035em]">
+            Works with 50+ AI apps.
+          </h1>
+          <p className="mt-2.5 text-[14.5px] leading-relaxed text-muted-foreground">
+            Pick the coding app you use to see setup instructions and compatible tools.
           </p>
         </div>
 
         {/* Search + filters */}
-        <div className="mt-6 flex flex-col gap-3 lg:flex-row lg:items-center">
-          <label className="relative flex h-10 flex-1 items-center gap-2 rounded-lg border border-border/80 bg-card px-3">
+        <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center">
+          <label className="relative flex h-10 flex-1 items-center gap-2 rounded-xl border border-border/80 bg-card px-3">
             <Search className="h-4 w-4 shrink-0 text-muted-foreground" />
-            <span className="sr-only">Search agent profiles</span>
+            <span className="sr-only">Search AI apps</span>
             <input
               type="search"
               id="agents-search-input"
-              aria-label="Search agent profiles"
+              aria-label="Search AI apps"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search agents…"
+              placeholder="Search AI apps…"
               autoComplete="off"
               className="h-full min-w-0 flex-1 bg-transparent text-[13.5px] outline-none placeholder:text-muted-foreground/70 [&::-webkit-search-cancel-button]:appearance-none [&::-webkit-search-decoration]:appearance-none"
             />
             {query && (
               <button
                 type="button"
-                aria-label="Clear agent search"
+                aria-label="Clear search"
                 onClick={() => setQuery("")}
                 className="rounded p-0.5 text-muted-foreground/60 hover:text-foreground"
               >
@@ -198,7 +152,7 @@ export function AgentsView({
               </button>
             )}
           </label>
-          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar" role="group" aria-label="Filter agents">
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar" role="group" aria-label="Filter apps">
             {FILTERS.map((item) => (
               <button
                 key={item.id}
@@ -215,68 +169,18 @@ export function AgentsView({
                 {item.label}
               </button>
             ))}
-            <button
-              type="button"
-              aria-pressed={gridView}
-              onClick={toggleView}
-              className="ml-1 inline-flex shrink-0 items-center gap-1.5 rounded-full border border-border/70 bg-card px-3 py-1.5 text-[12.5px] font-medium text-muted-foreground transition-colors hover:text-foreground"
-              title={gridView ? "Switch to carousel" : "Switch to grid"}
-            >
-              {gridView ? <Rows3 className="h-3.5 w-3.5" /> : <LayoutGrid className="h-3.5 w-3.5" />}
-              {gridView ? "Carousel" : "Grid"}
-            </button>
           </div>
         </div>
 
-        {/* Stat strip */}
-        <div
-          className="mt-4 flex flex-wrap gap-x-5 gap-y-1 rounded-xl border border-border/70 bg-muted/30 px-4 py-3 text-[12.5px] text-muted-foreground"
-          aria-label="Agent profile coverage"
-        >
-          <span>
-            <strong className="font-semibold text-foreground">
-              {stats ? formatFull(stats.configured) : "…"}
-            </strong>{" "}
-            agents with MCP setup
-          </span>
-          <span aria-hidden="true" className="hidden text-border sm:inline">
-            ·
-          </span>
-          <span>
-            <strong className="font-semibold text-foreground">
-              {stats ? formatFull(stats.withSkills) : "…"}
-            </strong>{" "}
-            agents with skills
-          </span>
-          <span aria-hidden="true" className="hidden text-border sm:inline">
-            ·
-          </span>
-          <span>
-            <strong className="font-semibold text-foreground">
-              {stats ? formatFull(stats.profiles) : "…"}
-            </strong>{" "}
-            profiles
-          </span>
-          <span aria-hidden="true" className="hidden text-border sm:inline">
-            ·
-          </span>
-          <span>
-            <strong className="font-semibold text-foreground">
-              {stats ? formatFull(stats.totals) : "…"}
-            </strong>{" "}
-            compatible package placements across agents
-          </span>
-        </div>
-
-        {/* Rail / grid */}
+        {/* Compact logo + name grid */}
         {loading ? (
-          <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3" aria-busy="true">
-            {Array.from({ length: 6 }).map((_, i) => (
-              <div key={i} className="h-[300px] animate-pulse rounded-xl border border-border/50 bg-muted/30" />
+          <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4" aria-busy="true">
+            {Array.from({ length: 12 }).map((_, i) => (
+              <div key={i} className="h-[84px] animate-pulse rounded-xl border border-border/50 bg-muted/30" />
             ))}
           </div>
         ) : gridView ? (
-          <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
             {visible.map((agent) => (
               <AgentCard key={agent.slug} agent={agent} />
             ))}
@@ -500,173 +404,24 @@ function websiteDomain(url: string): string {
 }
 
 export function AgentCard({ agent }: { agent: AgentRow }) {
-  const { navigate } = useApp();
   const href = `/agent/${agent.pageId ?? agent.slug}`;
-  const domain = agent.website ? websiteDomain(agent.website) : null;
-  const hasAnyCount = Boolean(agent.hostId || agent.skill || agent.plugin);
+  const capabilities = [agent.hostId ? "MCP" : null, agent.skill ? "Skills" : null].filter(Boolean).join(" · ");
 
   return (
-    <article
-      className="group flex h-full min-w-0 flex-col rounded-xl border border-border/70 bg-card p-4 transition-all hover:border-brand/40 hover:shadow-[0_2px_16px_-6px_rgba(0,0,0,0.12)]"
-      aria-labelledby={`agent-name-${agent.slug}`}
+    <NavLink
+      to={href}
+      className="group flex min-w-0 items-center gap-3 rounded-xl border border-border/70 bg-card p-3.5 transition-all hover:border-brand/45 hover:shadow-[0_2px_12px_-6px_rgba(0,0,0,0.12)]"
     >
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-3">
-          <BrandMark id={agent.hostId ?? agent.slug} name={agent.name} />
-          <div className="min-w-0">
-            <h3 id={`agent-name-${agent.slug}`} className="truncate text-[15.5px] font-semibold tracking-tight">
-              <NavLink
-                to={href}
-                className="block max-w-full truncate text-left transition-colors hover:text-brand focus-visible:outline-2 focus-visible:outline-brand rounded-xs"
-              >
-                {agent.name}
-              </NavLink>
-            </h3>
-            <p className="mt-0.5 truncate text-[11.5px] text-muted-foreground">
-              {agent.profileType ?? "Agent profile"}
-            </p>
-          </div>
-        </div>
-        <div className="flex shrink-0 items-center gap-1">
-          {domain && (
-            <span
-              className="hidden max-w-[110px] truncate font-mono text-[10px] text-muted-foreground/70 sm:inline"
-              title={agent.website}
-            >
-              {domain}
-            </span>
-          )}
-          {agent.website && (
-            <a
-              href={agent.website}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={(e) => e.stopPropagation()}
-              aria-label={`${agent.name} website`}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground/60 transition-colors hover:bg-muted/60 hover:text-brand focus-visible:outline-2 focus-visible:outline-brand"
-            >
-              <SpriteIcon id="ag-ext" className="h-3.5 w-3.5" />
-            </a>
-          )}
-        </div>
-      </div>
-
-      {agent.interface && (
-        <p className="mt-2.5 inline-flex items-center gap-1.5 text-[11.5px] font-medium text-muted-foreground">
-          <SpriteIcon id="ag-device" className="h-3.5 w-3.5 shrink-0 text-brand/80" />
-          <span className="truncate" title={agent.interface}>
-            {shortInterface(agent.interface)}
-          </span>
+      <BrandMark id={agent.hostId ?? agent.slug} name={agent.name} size="sm" />
+      <div className="min-w-0 flex-1">
+        <h3 id={`agent-name-${agent.slug}`} className="truncate text-[14px] font-semibold tracking-tight group-hover:text-brand">
+          {agent.name}
+        </h3>
+        <p className="mt-0.5 truncate text-[11.5px] text-muted-foreground">
+          {[agent.interface ? shortInterface(agent.interface) : null, capabilities].filter(Boolean).join(" · ") || "AI coding app"}
         </p>
-      )}
-
-      <p className="mt-2 line-clamp-3 min-h-[3.9rem] text-[12.5px] leading-relaxed text-muted-foreground">
-        {agent.summary ??
-          (agent.skill
-            ? `Bring reusable agent skills into ${agent.name} and keep them with the rest of your agent toolkit.`
-            : `Find tools and extensions for ${agent.name} and explore the capabilities associated with it.`)}
-      </p>
-
-      {agent.topCategories.length > 0 && (
-        <p className="mt-2 truncate text-[11px] text-muted-foreground/80" title={`Popular with ${agent.name}: ${agent.topCategories.join(", ")}`}>
-          <span className="font-medium text-muted-foreground/85">Popular:</span>{" "}
-          {agent.topCategories.join(" · ")}
-        </p>
-      )}
-
-      <div className="mt-3 flex flex-wrap gap-1.5">
-        {agent.hostId && (
-          <Tag icon={<SpriteIcon id="ag-cable" className="h-3 w-3" />} tone="brand">
-            MCP setup
-          </Tag>
-        )}
-        {agent.skill && (
-          <Tag icon={<SpriteIcon id="ag-sparkles" className="h-3 w-3" />}>Skills</Tag>
-        )}
-        {agent.remoteMcp && (
-          <Tag icon={<SpriteIcon id="ag-shield" className="h-3 w-3" />} tone="brand">
-            URL MCP
-          </Tag>
-        )}
-        {agent.configFormat && (
-          <Tag icon={<SpriteIcon id="ag-book" className="h-3 w-3" />}>
-            {agent.configFormat.toUpperCase()} config
-          </Tag>
-        )}
       </div>
-
-      {hasAnyCount && (
-        <div className="mt-3.5 grid grid-cols-3 gap-2 border-t border-border/60 pt-3.5">
-          <CountCell
-            count={agent.mcp?.count ?? 0}
-            label="MCP"
-            show={Boolean(agent.hostId)}
-            onClick={(e) => {
-              e.stopPropagation();
-              navigate(exploreHash({ host: agent.mcp?.host ?? agent.name, kind: "mcp" }));
-            }}
-          />
-          <CountCell
-            count={agent.skill?.count ?? 0}
-            label="Skills"
-            show={Boolean(agent.skill)}
-            onClick={(e) => {
-              e.stopPropagation();
-              navigate(exploreHash({ host: agent.skill?.host ?? agent.name, kind: "skill" }));
-            }}
-          />
-          <CountCell
-            count={agent.plugin?.count ?? 0}
-            label="Plugins"
-            show={Boolean(agent.plugin)}
-            onClick={(e) => {
-              e.stopPropagation();
-              navigate(exploreHash({ host: agent.name, kind: "plugin" }));
-            }}
-          />
-        </div>
-      )}
-
-      {agent.installable > 0 && (
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            navigate(exploreHash({ host: agent.name, installable: "1" }));
-          }}
-          className="mt-2 flex items-center justify-between rounded-lg border border-brand/25 bg-brand-soft px-2.5 py-2 text-left transition-colors hover:border-brand/52"
-          aria-label={`${formatFull(agent.installable)} packages installable into ${agent.name} — browse them`}
-        >
-          <span className="inline-flex items-center gap-1.5 text-[12px] font-medium text-brand">
-            <SpriteIcon id="ag-check" className="h-3.5 w-3.5" />
-            {formatFull(agent.installable)} ready to install
-          </span>
-          <SpriteIcon id="ag-arrow-right" className="h-3.5 w-3.5 text-brand/70 transition-transform group-hover:translate-x-0.5" />
-        </button>
-      )}
-
-      {agent.hostId && (
-        <div
-          className="mt-2 rounded-lg border border-border/60 bg-muted/30 px-2.5 py-1.5 font-mono text-[10.5px] text-muted-foreground transition-colors group-hover:border-brand/30 group-hover:text-foreground"
-          onClick={(e) => e.stopPropagation()}
-          title={`One command writes the MCP bridge entry into ${agent.name}'s own config`}
-        >
-          <span className="text-brand">$</span> litespm host setup {agent.hostId}
-        </div>
-      )}
-
-      <div className="mt-auto flex items-center justify-between border-t border-border/60 pt-3">
-        <span className="truncate font-mono text-[10px] uppercase tracking-[0.08em] text-muted-foreground/85">
-          {domain ?? agent.slug}
-        </span>
-        <NavLink
-          to={href}
-          className="ml-2 inline-flex shrink-0 items-center gap-1 rounded-xs text-[12px] font-medium text-muted-foreground transition-colors hover:text-brand focus-visible:outline-2 focus-visible:outline-brand"
-        >
-          Open setup guide <SpriteIcon id="ag-arrow-right" className="h-3 w-3" />
-        </NavLink>
-      </div>
-    </article>
+    </NavLink>
   );
 }
 

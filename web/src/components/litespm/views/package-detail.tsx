@@ -42,7 +42,6 @@ import { shellArg } from "@/lib/litespm/shell";
 import {
   displayPackageName,
   formatVersion,
-  installabilityLabel,
   kindLabel,
 } from "@/lib/litespm/format";
 import type { PackageDetailResponse, PackageDetailData } from "@/lib/litespm/types";
@@ -50,8 +49,6 @@ import { CopyButton } from "../code-block";
 import { InstallBar } from "../install-bar";
 import { PACKAGE_DETAIL_PREFETCH_CACHE } from "../package-card";
 import { AvailabilityBadge, FactRow, KindBadge } from "../primitives";
-import { RankBadge, RankExplainer } from "../rank-badge";
-import { TargetAgentPicker } from "../target-agent-picker";
 import { CheckItWorks, InstallSection } from "./package-install";
 import {
   SourceDocSection,
@@ -182,7 +179,6 @@ function PackageDetailBody({ data }: { data: PackageDetailData }) {
   const [selectedHostId, setSelectedHostId] = React.useState<string | null>(null);
   const sourceDocs = useSourceDocs(data.linkKey);
   const [showAllHosts, setShowAllHosts] = React.useState(false);
-  const [verifyState, setVerifyState] = React.useState<"preview" | "applied" | "verified">("preview");
   React.useEffect(() => setHost(defaultHost), [defaultHost]);
 
   const watched = isWatched(data.linkKey);
@@ -214,12 +210,7 @@ function PackageDetailBody({ data }: { data: PackageDetailData }) {
   const targetKindLabel =
     data.kind === "skill" ? "skill targets" : "agent hosts";
 
-  // Version or fallback ref
-  const versionDisplay =
-    data.version
-      ? formatVersion(data.version)
-      : data.skillSpec?.versionFallback ||
-        (data.artifact?.sha ? `@${data.artifact.sha.slice(0, 7)}` : null);
+  const versionDisplay = data.version ? formatVersion(data.version) : null;
 
   return (
     <div className="mx-auto w-full max-w-5xl px-4 py-8 sm:px-6">
@@ -262,7 +253,6 @@ function PackageDetailBody({ data }: { data: PackageDetailData }) {
               label={data.availability.label}
               title={data.availability.plain}
             />
-            <RankBadge score={data.rankScore} breakdown={data.rankBreakdown} />
             {data.kind === "skill" && data.installTargets.length > 0 && (
               <span className="inline-flex max-w-full flex-wrap items-center gap-1" title="Agent targets LiteSPM can write a skill folder into">
                 {["claude-code", "codex", "cursor"].filter((id) => data.installTargets.some((x) => x.id === id)).map((id) => (
@@ -387,7 +377,7 @@ function PackageDetailBody({ data }: { data: PackageDetailData }) {
             title={inCompare ? "Remove from compare" : "Add to compare"}
           >
             <GitCompareArrows className="h-4 w-4" />
-            <span className="hidden sm:inline">{inCompare ? "Staged" : "Compare"}</span>
+            <span className="hidden sm:inline">{inCompare ? "Comparing" : "Compare"}</span>
           </button>
           <button
             type="button"
@@ -494,69 +484,31 @@ function PackageDetailBody({ data }: { data: PackageDetailData }) {
         fallbackSourceUrl={data.skillSource ?? data.repoUrl ?? null}
       />
 
-      {!incompatibleAgent && <CheckItWorks data={data} host={host} />}
-
-      {data.installable && !incompatibleAgent && (
-        <section className="rounded-2xl border border-border/70 bg-card p-5" aria-labelledby="verify-flow-title">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 id="verify-flow-title" className="flex items-center gap-2 text-[14.5px] font-semibold">
-              <CheckCircle2 className="h-4 w-4 text-brand" /> Preview, Apply &amp; Verify ({host})
-            </h2>
-            <span
-              className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
-                verifyState === "verified"
-                  ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400"
-                  : verifyState === "applied"
-                  ? "bg-amber-500/15 text-amber-700 dark:text-amber-400"
-                  : "bg-muted text-muted-foreground"
-              }`}
-            >
-              {verifyState === "verified"
-                ? "Checked locally"
-                : verifyState === "applied"
-                ? "Setup applied · Needs local check"
-                : "Preview before write"}
-            </span>
-          </div>
-          <ol className="mt-3 space-y-2 text-[12.5px] text-muted-foreground">
-            <li>
-              <strong className="text-foreground">1. Preview diff &amp; backup path:</strong>{" "}
-              <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-[11.5px] text-foreground">
-                {installCommand} --dry-run
-              </code>
-            </li>
-            <li>
-              <strong className="text-foreground">2. Apply &amp; verify inside {host}:</strong> Run without{" "}
-              <code className="font-mono">--dry-run</code>, restart or reload {host}, and confirm the capability responds before marking verified.
-            </li>
-            <li>
-              <strong className="text-foreground">3. Remove or conditional restore:</strong> Use{" "}
-              <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-[11.5px] text-foreground">
-                litespm list
-              </code>{" "}
-              then <code className="font-mono">litespm install remove &lt;installId&gt;</code>. LiteSPM can restore a saved configuration when a backup exists and the current file passes the conflict check.
-            </li>
-          </ol>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <Button
-              size="sm"
-              variant={verifyState === "applied" ? "default" : "outline"}
-              className="h-8 text-[12px]"
-              onClick={() => setVerifyState("applied")}
-            >
-              Mark setup applied
-            </Button>
-            <Button
-              size="sm"
-              variant={verifyState === "verified" ? "default" : "outline"}
-              className="h-8 text-[12px]"
-              onClick={() => setVerifyState("verified")}
-            >
-              Mark checked locally
-            </Button>
-          </div>
+      {/* Plain-language capability bullets when declared tools exist */}
+      {data.kind === "mcp" && data.tools.length > 0 && (
+        <section className="rounded-2xl border border-border/70 bg-card p-5" aria-labelledby="cando-title">
+          <h2 id="cando-title" className="text-[15px] font-semibold">What you can do with it</h2>
+          <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+            {data.tools.slice(0, 8).map((tool) => (
+              <li key={tool.name} className="rounded-lg border border-border/60 bg-muted/25 px-3 py-2">
+                <code className="font-mono text-[11.5px] font-semibold text-brand">{tool.name}</code>
+                <p className="mt-0.5 text-[12px] leading-relaxed text-muted-foreground">
+                  {(tool.description || "No description published.").split(/(?<=[.!?])\s/)[0]}
+                </p>
+              </li>
+            ))}
+          </ul>
         </section>
       )}
+
+      {/* Technical details & verification tucked in a clean collapsible drawer */}
+      <details className="group rounded-2xl border border-border/70 bg-card">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 text-[14px] font-semibold text-foreground hover:text-brand [&::-webkit-details-marker]:hidden">
+          <span>Technical details &amp; setup verification</span>
+          <ChevronDown className="h-4 w-4 text-muted-foreground transition-transform group-open:rotate-180" />
+        </summary>
+        <div className="space-y-6 border-t border-border/60 p-5">
+      {!incompatibleAgent && <CheckItWorks data={data} host={host} />}
 
       {/* =========================================================================
           TYPE-SPECIFIC SECTION 1: MCP SERVER EXPERIENCE
@@ -576,12 +528,6 @@ function PackageDetailBody({ data }: { data: PackageDetailData }) {
             <p className="mt-1 text-[12.5px] text-muted-foreground">
               {data.mcpSpec.authDescription}
             </p>
-            {data.mcpSpec.hasDeclaredTools && (
-              <p className="mt-1.5 text-[11px] text-muted-foreground/80">
-                Categories are inferred from the declared tool names. They are a reading aid, not a
-                publisher-declared permission or a security audit.
-              </p>
-            )}
 
             {data.mcpSpec.hasDeclaredTools ? (
               <div className="mt-4 grid gap-3 sm:grid-cols-3">
@@ -642,9 +588,7 @@ function PackageDetailBody({ data }: { data: PackageDetailData }) {
             ) : (
               <div className="mt-3 text-[12px] leading-relaxed text-muted-foreground">
                 <p>
-                  This server advertises its tools dynamically during the MCP handshake (<code className="font-mono text-brand">tools/list</code>),
-                  so the catalog declares no tool list. Your agent host shows each tool and asks for approval
-                  at runtime.
+                  This server lists its tools when your AI app connects, so your app will show each tool and ask for approval before running it.
                 </p>
                 <div className="mt-2.5 flex flex-wrap items-center gap-2">
                   <span className="rounded bg-muted/80 px-2 py-0.5 font-mono text-[11px] text-foreground/80">
@@ -701,27 +645,7 @@ function PackageDetailBody({ data }: { data: PackageDetailData }) {
             </section>
           )}
 
-          {/* Plain-language capability bullets, borrowed from the best product pages:
-              what can you actually do with this server, derived only from declared tools. */}
-          {data.tools.length > 0 && (
-            <section className="rounded-2xl border border-border/70 bg-card p-5" aria-labelledby="cando-title">
-              <h2 id="cando-title" className="text-[15px] font-semibold">What can you do with it?</h2>
-              <p className="mt-0.5 text-[12px] text-muted-foreground">Derived from the tool descriptions the publisher declared. No capability is inferred.</p>
-              <ul className="mt-3 grid gap-2 sm:grid-cols-2">
-                {data.tools.slice(0, 8).map((tool) => (
-                  <li key={tool.name} className="rounded-lg border border-border/60 bg-muted/25 px-3 py-2">
-                    <code className="font-mono text-[11.5px] font-semibold text-brand">{tool.name}</code>
-                    <p className="mt-0.5 text-[12px] leading-relaxed text-muted-foreground">
-                      {(tool.description || "No description published.").split(/(?<=[.!?])\s/)[0]}
-                    </p>
-                  </li>
-                ))}
-              </ul>
-              {data.tools.length > 8 && (
-                <p className="mt-2 text-[11.5px] text-muted-foreground">… and {data.tools.length - 8} more declared tools below.</p>
-              )}
-            </section>
-          )}
+
 
           {/* Functions & Tools Catalog: only when the catalog declares tools */}
           {data.mcpSpec.hasDeclaredTools && data.mcpSpec.functions.length > 0 && (
@@ -826,22 +750,13 @@ function PackageDetailBody({ data }: { data: PackageDetailData }) {
             if (spec.skipRules.length > 0) tabs.push({ id: "skips", label: "Skip Rules" });
             if (spec.instructions.trim()) tabs.push({ id: "instructions", label: "Instructions" });
             if (spec.fileTree.length > 0) tabs.push({ id: "files", label: "File Structure" });
-            if (tabs.length === 0) {
-              return (
-                <p className="rounded-2xl border border-border/60 bg-muted/20 px-4 py-3 text-[12.5px] leading-relaxed text-muted-foreground">
-                  The catalog publishes no trigger rules, skip rules, instruction body or file
-                  inventory for this skill, and LiteSPM does not invent them. The SKILL.md above is
-                  read live from the source.
-                </p>
-              );
-            }
+            if (tabs.length === 0) return null;
             return (
               <section className="rounded-2xl border border-border/70 bg-card p-5" aria-labelledby="skill-title">
                 <div className="flex items-center justify-between gap-3">
                   <h2 id="skill-title" className="flex items-center gap-2 text-[15px] font-semibold">
-                    <FileCode className="h-4 w-4 text-brand" /> Skill rules from the catalog
+                    <FileCode className="h-4 w-4 text-brand" /> Skill rules
                   </h2>
-                  <span className="font-mono text-[11px] text-muted-foreground">{spec.versionFallback}</span>
                 </div>
                 <Tabs defaultValue={tabs[0].id} className="mt-3">
                   <TabsList className="h-auto w-full flex-wrap justify-start bg-muted/40 p-1">
@@ -918,55 +833,7 @@ function PackageDetailBody({ data }: { data: PackageDetailData }) {
               </section>
             );
           })()}
-          {/* Security & Execution Boundary */}
-          <section className="rounded-2xl border border-border/70 bg-card p-5" aria-labelledby="skillsec-title">
-            <h2 id="skillsec-title" className="flex items-center gap-2 text-[15px] font-semibold">
-              <ShieldCheck className="h-4 w-4 text-brand" /> Safety & Execution Boundary
-            </h2>
-            <p className="mt-1 text-[12.5px] text-muted-foreground">
-              {data.skillSpec.security.summary}
-            </p>
-            {data.skillSpec.security.scripts === "unknown" &&
-            data.skillSpec.security.network === "unknown" &&
-            data.skillSpec.security.credentials === "unknown" ? (
-              <p className="mt-2 text-[12px] text-muted-foreground">
-                Scripts, network access and credential use were not inspected for this skill.
-              </p>
-            ) : (
-            <div className="mt-3 grid gap-3 sm:grid-cols-3">
-              <div className="rounded-xl border border-border/60 bg-muted/20 p-3 text-[12px]">
-                <p className="text-muted-foreground">Executable Scripts</p>
-                <p className="mt-1 font-semibold text-foreground">
-                  {data.skillSpec.security.scripts === "present"
-                    ? "Present in the source (not inspected)"
-                    : data.skillSpec.security.scripts === "none"
-                      ? "None published"
-                      : "Not inspected"}
-                </p>
-              </div>
-              <div className="rounded-xl border border-border/60 bg-muted/20 p-3 text-[12px]">
-                <p className="text-muted-foreground">Network Access</p>
-                <p className="mt-1 font-semibold text-foreground">
-                  {data.skillSpec.security.network === "active"
-                    ? "Active (not inspected)"
-                    : data.skillSpec.security.network === "passive"
-                      ? "Passive (not inspected)"
-                      : "Not inspected"}
-                </p>
-              </div>
-              <div className="rounded-xl border border-border/60 bg-muted/20 p-3 text-[12px]">
-                <p className="text-muted-foreground">Credential Storage</p>
-                <p className="mt-1 font-semibold text-foreground">
-                  {data.skillSpec.security.credentials === "required"
-                    ? "May require credentials (not inspected)"
-                    : data.skillSpec.security.credentials === "none"
-                      ? "None published"
-                      : "Not inspected"}
-                </p>
-              </div>
-            </div>
-            )}
-          </section>
+
         </div>
       )}
 
@@ -1051,15 +918,7 @@ function PackageDetailBody({ data }: { data: PackageDetailData }) {
                 </div>
               )}
 
-              {data.pluginSpec.manifest.skills.length === 0 &&
-                data.pluginSpec.manifest.mcpServers.length === 0 &&
-                data.pluginSpec.manifest.hostExtras.length === 0 && (
-                  <p className="rounded-xl border border-border/60 bg-muted/20 p-3.5 text-[12px] leading-relaxed text-muted-foreground">
-                    The catalog publishes this plugin&apos;s artifact locator, not its manifest.
-                    LiteSPM reads and verifies the manifest from the pinned tree at install time;
-                    this page does not invent bundled servers, skills, or host extras.
-                  </p>
-                )}
+
             </div>
           </section>
         </div>
@@ -1096,140 +955,73 @@ function PackageDetailBody({ data }: { data: PackageDetailData }) {
               </div>
             </section>
           )}
-
-          {/* Related */}
-          {data.related.length > 0 && (
-            <section aria-labelledby="related-title">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 id="related-title" className="text-[15px] font-semibold">
-                  Related listings
-                </h2>
-                <RankExplainer />
-              </div>
-              <p className="mt-1 text-[12.5px] text-muted-foreground">
-                Matched on shared vocabulary, kind, goal and category.
-              </p>
-              <div className="mt-3 grid grid-cols-[minmax(0,1fr)] gap-2.5 sm:grid-cols-2">
-                {data.related.map((rel) => (
-                  <button
-                    key={rel.id}
-                    type="button"
-                    onClick={() => navigate(`#/package/${encodeURIComponent(rel.linkKey)}`)}
-                    className="group min-w-0 rounded-xl border border-border/70 bg-card p-3.5 text-left transition-colors hover:border-brand/40"
-                  >
-                    <div className="flex items-center gap-2">
-                      <KindBadge kind={rel.kind} />
-                      <span className="truncate text-[13px] font-semibold">{displayPackageName(rel.name)}</span>
-                      <span className="ml-auto shrink-0">
-                        <RankBadge score={rel.rankScore} size="sm" />
-                      </span>
-                    </div>
-                    <p className="mt-1 line-clamp-2 text-[12px] leading-relaxed text-muted-foreground">
-                      {rel.summary}
-                    </p>
-                  </button>
-                ))}
-              </div>
-            </section>
-          )}
         </div>
+        </div>
+      </details>
+
+      {/* Related (deduplicated by display name) */}
+      {(() => {
+        const selfKey = displayPackageName(data.name).toLowerCase().replace(/\b(mcp\s+server|mcp|server|skill|plugin)\b/g, "").trim();
+        const seenRel = new Set<string>([selfKey]);
+        const uniqueRelated = data.related.filter((rel) => {
+          const key = displayPackageName(rel.name).toLowerCase().replace(/\b(mcp\s+server|mcp|server|skill|plugin)\b/g, "").trim();
+          if (!key || seenRel.has(key)) return false;
+          seenRel.add(key);
+          return true;
+        });
+        if (uniqueRelated.length === 0) return null;
+        return (
+          <section aria-labelledby="related-title">
+            <h2 id="related-title" className="text-[15px] font-semibold">
+              Related tools
+            </h2>
+            <div className="mt-3 grid grid-cols-[minmax(0,1fr)] gap-2.5 sm:grid-cols-2">
+              {uniqueRelated.slice(0, 4).map((rel) => (
+                <button
+                  key={rel.id}
+                  type="button"
+                  onClick={() => navigate(`#/package/${encodeURIComponent(rel.linkKey)}`)}
+                  className="group min-w-0 rounded-xl border border-border/70 bg-card p-3.5 text-left transition-colors hover:border-brand/40"
+                >
+                  <div className="flex items-center gap-2">
+                    <KindBadge kind={rel.kind} />
+                    <span className="truncate text-[13px] font-semibold">{displayPackageName(rel.name)}</span>
+                  </div>
+                  <p className="mt-1 line-clamp-2 text-[12px] leading-relaxed text-muted-foreground">
+                    {rel.summary}
+                  </p>
+                </button>
+              ))}
+            </div>
+          </section>
+        );
+      })()}
 
       </div>
 
         {/* Sidebar */}
         <aside className="min-w-0 space-y-5">
-          {/* Cryptographic Pre-Image Rollback Guarantee — installable packages only */}
+          {/* Safe & reversible install — installable packages only */}
           {data.availability.installable && (
             <section className="rounded-2xl border border-brand/30 bg-brand-soft/40 p-5 shadow-xs">
               <div className="flex items-center gap-2">
                 <ShieldCheck className="h-5 w-5 text-brand" />
-                <div>
-                  <h3 className="text-[13.5px] font-semibold text-foreground">Reversible Install</h3>
-                  <p className="text-[11px] text-brand font-medium">Pre-Image SHA-256 CAS Verified</p>
-                </div>
+                <h3 className="text-[13.5px] font-semibold text-foreground">Safe &amp; reversible</h3>
               </div>
-              <p className="mt-2.5 text-[12px] leading-relaxed text-muted-foreground">
-                LiteSPM takes a cryptographic snapshot of your host configuration before modifying it. Running <code className="font-mono text-foreground">litespm restore &lt;id&gt;</code> replays the pre-install bytes when no conflicting manual edits were made afterwards.
+              <p className="mt-2 text-[12.5px] leading-relaxed text-muted-foreground">
+                LiteSPM saves a backup before changing your settings. Run <code className="font-mono text-foreground">litespm undo</code> anytime to revert cleanly.
               </p>
-              <div className="mt-3 rounded-lg border border-border/60 bg-muted/40 px-2.5 py-1.5 font-mono text-[11px] text-muted-foreground">
-                <span className="text-brand">$</span> litespm restore &lt;id&gt;
-              </div>
+              <button
+                type="button"
+                onClick={() => navigate("#/docs/security")}
+                className="mt-2.5 text-[12px] font-medium text-brand hover:underline"
+              >
+                How safety &amp; backups work →
+              </button>
             </section>
           )}
 
           <QuickStats data={data} versionDisplay={versionDisplay} sourceDocs={sourceDocs} />
-
-          {/* Genuine Upstream Source & Repository */}
-          {(data.repoUrl || data.artifact?.repo || data.url || data.publisher.url) && (
-            <section className="rounded-2xl border border-border/70 bg-card p-5">
-              <h2 className="flex items-center gap-1.5 text-[13px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">
-                <GitBranch className="h-3.5 w-3.5 text-brand" /> Original Source
-              </h2>
-              <dl className="mt-2">
-                {(data.repoUrl || data.artifact?.repo) && (
-                  <FactRow label="Repository">
-                    <a
-                      href={data.repoUrl || data.artifact?.repo}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex max-w-[190px] items-center gap-1 truncate font-mono text-[11px] font-medium text-brand hover:underline"
-                    >
-                      <Github className="h-3 w-3 shrink-0" />
-                      <span className="truncate">
-                        {(data.repoUrl || data.artifact?.repo || "")
-                          .replace(/^https:\/\/(www\.)?github\.com\//, "")
-                          .replace(/^https:\/\/(www\.)?gitlab\.com\//, "gitlab/")
-                          .replace(/\.git$/, "")}
-                      </span>
-                      <ExternalLink className="h-3 w-3 shrink-0 opacity-70" />
-                    </a>
-                  </FactRow>
-                )}
-                <FactRow label="Source Type">
-                  <span className="font-medium text-foreground">
-                    {data.sourceType === "github" || (data.repoUrl && data.repoUrl.includes("github.com"))
-                      ? "GitHub Repository"
-                      : data.sourceType === "gitlab"
-                      ? "GitLab Repository"
-                      : data.sourceType === "endpoint" || (!data.repoUrl && data.url)
-                      ? "Remote MCP Service"
-                      : "Official Upstream"}
-                  </span>
-                </FactRow>
-                {data.artifact?.sha && (
-                  <FactRow label="Commit">
-                    <code className="font-mono text-[10.5px]">{data.artifact.sha.slice(0, 10)}…</code>
-                  </FactRow>
-                )}
-                {data.url && /^https?:\/\//i.test(data.url) && (
-                  <FactRow label="Endpoint">
-                    <a
-                      href={data.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex max-w-[190px] items-center gap-1 truncate font-mono text-[11px] text-muted-foreground hover:text-foreground hover:underline"
-                    >
-                      <span className="truncate">{data.url.replace(/^https?:\/\//, "")}</span>
-                      <ExternalLink className="h-3 w-3 shrink-0 opacity-60" />
-                    </a>
-                  </FactRow>
-                )}
-                {data.publisher.url && /^https?:\/\//i.test(data.publisher.url) && !data.publisher.url.includes("github.com") && (
-                  <FactRow label="Publisher Site">
-                    <a
-                      href={data.publisher.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex max-w-[190px] items-center gap-1 truncate font-mono text-[11px] text-muted-foreground hover:text-foreground hover:underline"
-                    >
-                      <span className="truncate">{data.publisher.url.replace(/^https?:\/\//, "")}</span>
-                      <ExternalLink className="h-3 w-3 shrink-0 opacity-60" />
-                    </a>
-                  </FactRow>
-                )}
-              </dl>
-            </section>
-          )}
 
           {/* Compatible Hosts */}
           {data.installTargets.length > 0 && (
@@ -1238,17 +1030,7 @@ function PackageDetailBody({ data }: { data: PackageDetailData }) {
               <Cable className="h-3.5 w-3.5" /> Works with
             </h2>
             <p className="mt-2 text-[12px] text-muted-foreground">
-              {data.kind === "plugin"
-                ? "Publisher-declared compatibility. LiteSPM installs the plugin's portable MCP servers and skills into each selected host; host-specific extras are skipped unless the install is acknowledged with --allow-partial."
-                : data.kind === "skill"
-                ? data.availability.installable
-                  ? `Configurable across ${data.installTargets.length} agent skill targets.`
-                  : "No verified git tree is recorded, so no skill target is claimed."
-                : data.availability.id === "remote"
-                ? `Remote (URL) entries are accepted by ${data.installTargets.length} hosts; the local-only hosts refuse them.`
-                : data.availability.id === "local"
-                ? `Local stdio entries are supported across ${data.installTargets.length} agent hosts.`
-                : "No verified launch line is recorded, so no host target is claimed."}
+              Compatible with these AI coding apps:
             </p>
             <div className="mt-3 flex flex-wrap gap-1.5">
               {(showAllHosts ? data.installTargets : data.installTargets.slice(0, 12)).map((target) => (
@@ -1340,48 +1122,45 @@ function QuickStats({
   const repo = live?.repo;
   const nf = new Intl.NumberFormat("en-US");
   const updatedIso = live?.lastCommitAt ?? repo?.pushedAt ?? null;
-  const updatedLabel = live?.lastCommitAt ? "Last commit" : "Last push";
-  const pinning =
-    data.artifact?.pinned === undefined
-      ? null
-      : data.artifact.pinned
-        ? "Pinned to a commit"
-        : "Unpinned branch ref";
-  const ref = data.artifact?.ref && data.artifact.ref !== "HEAD" ? data.artifact.ref : null;
   const stars = repo?.stars ?? data.stars;
 
   return (
     <section className="rounded-2xl border border-border/70 bg-card p-5" aria-labelledby="stats-title">
       <h2 id="stats-title" className="text-[13px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">
-        Quick stats
+        Details
       </h2>
       <dl className="mt-2">
         {stars != null && (
-          <FactRow label={data.kind === "skill" ? "Repo stars" : "GitHub stars"}>
-            <span title="Repository-level GitHub star count (shared across items in multi-package repositories)">
-              {nf.format(stars)}
-            </span>
+          <FactRow label="GitHub stars">
+            <span>{nf.format(stars)}</span>
           </FactRow>
         )}
         {repo?.forks != null && <FactRow label="Forks">{nf.format(repo.forks)}</FactRow>}
         {repo?.license && <FactRow label="License">{repo.license}</FactRow>}
         {repo?.language && <FactRow label="Language">{repo.language}</FactRow>}
         {updatedIso && relativeTime(updatedIso) && (
-          <FactRow label={updatedLabel}>
+          <FactRow label="Updated">
             <time dateTime={updatedIso} title={new Date(updatedIso).toUTCString()}>
-              Updated {relativeTime(updatedIso)}
+              {relativeTime(updatedIso)}
             </time>
           </FactRow>
         )}
-        <FactRow label="Kind">{kindLabel(data.kind)}</FactRow>
+        <FactRow label="Type">{kindLabel(data.kind)}</FactRow>
         {data.category && <FactRow label="Category">{data.category}</FactRow>}
         {versionDisplay && <FactRow label="Version">{versionDisplay}</FactRow>}
-        {ref && <FactRow label="Ref"><span className="font-mono text-[11px]">{ref}</span></FactRow>}
-        <FactRow label="Installable">{installabilityLabel(data.installability)}</FactRow>
-        {pinning && <FactRow label="Pinning">{pinning}</FactRow>}
-        <FactRow label="Score">
-          <span className="font-mono font-semibold text-brand">{data.rankScore}/100</span>
-        </FactRow>
+        {data.url && /^https?:\/\//i.test(data.url) && (
+          <FactRow label="Endpoint">
+            <a
+              href={data.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex max-w-[180px] items-center gap-1 truncate font-mono text-[11px] text-muted-foreground hover:text-foreground hover:underline"
+            >
+              <span className="truncate">{data.url.replace(/^https?:\/\//, "")}</span>
+              <ExternalLink className="h-3 w-3 shrink-0 opacity-60" />
+            </a>
+          </FactRow>
+        )}
       </dl>
       {live?.sourceUrl && (
         <a
@@ -1390,7 +1169,7 @@ function QuickStats({
           rel="noopener noreferrer nofollow"
           className="mt-3 inline-flex items-center gap-1 text-[12px] font-medium text-brand hover:underline"
         >
-          <Github className="h-3.5 w-3.5" /> View source <ExternalLink className="h-3 w-3" />
+          <Github className="h-3.5 w-3.5" /> View on GitHub <ExternalLink className="h-3 w-3" />
         </a>
       )}
     </section>

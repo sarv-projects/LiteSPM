@@ -21,36 +21,19 @@ const NAV: Array<{ label: string; hash: string; match: Route["view"][] }> = [
 ];
 
 export function AnnouncementBar() {
-  const total = facts.listings;
-  const hosts = facts.hosts;
-  const versionLabel = `v${facts.npmVersion.replace(/^v/, "")}`;
-
   return (
-    <div className="border-b border-border/50 bg-muted/40 font-mono text-[11px] text-muted-foreground transition-colors">
+    <div className="border-b border-border/50 bg-muted/40 text-[12px] text-muted-foreground transition-colors">
       <div className="mx-auto flex max-w-7xl items-center justify-between px-3.5 py-1.5 sm:px-6">
         <div className="flex items-center gap-2 overflow-hidden truncate">
-          <span className="relative flex h-2 w-2 shrink-0" aria-hidden="true">
-            <span className="relative inline-flex h-2 w-2 rounded-full bg-brand" />
-          </span>
-          <span className="font-semibold text-brand">INDEX LIVE</span>
-          <span className="text-border">·</span>
-          <span className="truncate">{formatCompact(total)} Capabilities</span>
-          <span className="hidden sm:inline text-border">·</span>
-          <span className="hidden sm:inline">{hosts} Supported Agents</span>
-          <span className="hidden md:inline text-border">·</span>
-          <span className="hidden md:inline font-semibold text-foreground/80">
-            {versionLabel}
-          </span>
+          <span className="truncate">68k+ MCP servers, skills &amp; plugins · 50+ AI apps</span>
         </div>
-
         <div className="flex shrink-0 items-center gap-3">
           <button
             type="button"
             onClick={() => useApp.getState().navigate("/docs/security")}
-            className="hidden items-center gap-1.5 font-sans transition-colors hover:text-brand sm:inline-flex"
+            className="hidden items-center gap-1.5 font-medium transition-colors hover:text-brand sm:inline-flex"
           >
-            <span className="inline-block rounded border border-brand/25 bg-brand-soft px-1 py-0.2 text-[9.5px] font-semibold text-brand">GUIDE</span>
-            <span>How to vet an agent skill safely →</span>
+            <span>Safety &amp; backup guide →</span>
           </button>
         </div>
       </div>
@@ -87,12 +70,16 @@ export function Header({ activeRoute }: { activeRoute?: Route } = {}) {
   const navigate = useApp((s) => s.navigate);
   const [mobileOpen, setMobileOpen] = React.useState(false);
   const [scrolled, setScrolled] = React.useState(false);
+  const [pastHeroSearch, setPastHeroSearch] = React.useState(false);
   const mobileNavRef = React.useRef<HTMLElement>(null);
   const mobileMenuBtnRef = React.useRef<HTMLButtonElement>(null);
   const wasMobileOpenRef = React.useRef(false);
 
   React.useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 18);
+    const onScroll = () => {
+      setScrolled(window.scrollY > 18);
+      setPastHeroSearch(window.scrollY > 420);
+    };
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
@@ -206,7 +193,7 @@ export function Header({ activeRoute }: { activeRoute?: Route } = {}) {
         </nav>
 
         <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
-          {(route.view !== "home" || scrolled) && (
+          {(route.view !== "home" || pastHeroSearch) && (
             <button
               type="button"
               onClick={(e) => {

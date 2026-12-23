@@ -42,15 +42,12 @@ export const HERO_PRESETS: Record<string, HeroPresetSpec> = {
     kind: "MCP",
     publisher: "upstash",
     repo: "upstash/context7",
-    repoStars: "66.1k repo stars",
-    provenanceNote: "Official registry entry · Streamable HTTP · SHA-256 pre-image backup",
+    repoStars: "66.1k stars",
+    provenanceNote: "Official Upstash server",
     scenario: "mcp",
     installCmd: (host) => `litespm install context7 --agent ${host.id}`,
-    configSnippet: (host) =>
-      host.format === "TOML"
-        ? `[mcp_servers.context7]\nurl = "https://mcp.context7.com/mcp"`
-        : `"mcpServers": {\n  "context7": { "url": "https://mcp.context7.com/mcp" }\n}`,
-    verifySummary: "tools/list OK (2 tools)",
+    configSnippet: () => "",
+    verifySummary: "2 tools ready",
   },
   github: {
     key: "github",
@@ -62,14 +59,11 @@ export const HERO_PRESETS: Record<string, HeroPresetSpec> = {
     publisher: "github",
     repo: "github/github-mcp-server",
     repoStars: "Official GitHub repo",
-    provenanceNote: "Official registry entry · Published launch metadata · Reversible",
+    provenanceNote: "Official GitHub server",
     scenario: "mcp",
     installCmd: (host) => `litespm install github --agent ${host.id}`,
-    configSnippet: (host) =>
-      host.format === "TOML"
-        ? `[mcp_servers.github]\ncommand = "npx"\nargs = ["-y", "@modelcontextprotocol/server-github"]`
-        : `"mcpServers": {\n  "github": { "command": "npx", "args": ["-y", "@modelcontextprotocol/server-github"] }\n}`,
-    verifySummary: "litespm doctor OK (github server reachable)",
+    configSnippet: () => "",
+    verifySummary: "GitHub tools ready",
   },
   pdf: {
     key: "pdf",
@@ -81,12 +75,11 @@ export const HERO_PRESETS: Record<string, HeroPresetSpec> = {
     publisher: "anthropics",
     repo: "anthropics/skills",
     repoStars: "Official Anthropic repo",
-    provenanceNote: "Verified SKILL.md frontmatter · Portable across 81 skill targets",
+    provenanceNote: "Official Anthropic skill",
     scenario: "skills",
     installCmd: (host) => `litespm skills add anthropics/skills --skill pdf --agent ${host.id}`,
-    configSnippet: (host) =>
-      `# Writes portable SKILL.md into ${host.name}\n~/.agents/skills/pdf/SKILL.md\n# Tracked in local ledger with pre-image receipt`,
-    verifySummary: "litespm list OK (pdf skill active & tracked)",
+    configSnippet: () => "",
+    verifySummary: "PDF skill active",
   },
   browser: {
     key: "browser",
@@ -98,14 +91,11 @@ export const HERO_PRESETS: Record<string, HeroPresetSpec> = {
     publisher: "microsoft",
     repo: "microsoft/playwright-mcp",
     repoStars: "Official Microsoft repo",
-    provenanceNote: "Published stdio launch command · Previewed diff before write",
+    provenanceNote: "Official Microsoft server",
     scenario: "mcp",
     installCmd: (host) => `litespm install playwright --agent ${host.id}`,
-    configSnippet: (host) =>
-      host.format === "TOML"
-        ? `[mcp_servers.playwright]\ncommand = "npx"\nargs = ["@playwright/mcp@latest"]`
-        : `"mcpServers": {\n  "playwright": { "command": "npx", "args": ["@playwright/mcp@latest"] }\n}`,
-    verifySummary: "litespm doctor OK (browser automation tools ready)",
+    configSnippet: () => "",
+    verifySummary: "Browser tools ready",
   },
   postgres: {
     key: "postgres",
@@ -117,14 +107,11 @@ export const HERO_PRESETS: Record<string, HeroPresetSpec> = {
     publisher: "modelcontextprotocol",
     repo: "modelcontextprotocol/servers",
     repoStars: "Official MCP repo",
-    provenanceNote: "Read-only query schema inspection · Reversible config write",
+    provenanceNote: "Official MCP server",
     scenario: "mcp",
     installCmd: (host) => `litespm install postgres --agent ${host.id}`,
-    configSnippet: (host) =>
-      host.format === "TOML"
-        ? `[mcp_servers.postgres]\ncommand = "npx"\nargs = ["-y", "@modelcontextprotocol/server-postgres"]`
-        : `"mcpServers": {\n  "postgres": { "command": "npx", "args": ["-y", "@modelcontextprotocol/server-postgres"] }\n}`,
-    verifySummary: "litespm doctor OK (schema tools verified)",
+    configSnippet: () => "",
+    verifySummary: "Database tools ready",
   },
   "frontend design": {
     key: "frontend design",
@@ -136,20 +123,19 @@ export const HERO_PRESETS: Record<string, HeroPresetSpec> = {
     publisher: "anthropics",
     repo: "anthropics/skills",
     repoStars: "Official Anthropic repo",
-    provenanceNote: "Verified SKILL.md · Portable across 81 skill targets",
+    provenanceNote: "Official Anthropic skill",
     scenario: "skills",
     installCmd: (host) => `litespm skills add anthropics/skills --skill frontend-design --agent ${host.id}`,
-    configSnippet: (host) =>
-      `# Writes portable SKILL.md into ${host.name}\n~/.agents/skills/frontend-design/SKILL.md\n# Tracked in local ledger with pre-image receipt`,
-    verifySummary: "litespm list OK (frontend-design skill active)",
+    configSnippet: () => "",
+    verifySummary: "Frontend Design skill active",
   },
 };
 
 export const HERO_HOSTS: HeroHostSpec[] = [
-  { id: "claude-code", name: "Claude Code", configPath: "~/.claude.json", format: "JSON", hash: "sha256:9f4c2a" },
-  { id: "cursor", name: "Cursor", configPath: "~/.cursor/mcp.json", format: "JSON", hash: "sha256:3b8e11" },
-  { id: "codex", name: "Codex", configPath: "~/.codex/config.toml", format: "TOML", hash: "sha256:7d19f0" },
-  { id: "gemini-cli", name: "Gemini CLI", configPath: "~/.gemini/settings.json", format: "JSON", hash: "sha256:4a62c8" },
+  { id: "claude-code", name: "Claude Code", configPath: "Claude Code", format: "JSON", hash: "" },
+  { id: "cursor", name: "Cursor", configPath: "Cursor", format: "JSON", hash: "" },
+  { id: "codex", name: "Codex", configPath: "Codex", format: "TOML", hash: "" },
+  { id: "gemini-cli", name: "Gemini CLI", configPath: "Gemini CLI", format: "JSON", hash: "" },
 ];
 
 interface ScriptLine {
@@ -170,41 +156,41 @@ function buildScenarios(host: HeroHostSpec, preset: HeroPresetSpec): Record<
   }
 > {
   const isSkill = preset.kind === "SKILL";
+  const mcpName = isSkill ? "Context7" : preset.name;
+  const mcpRepo = isSkill ? "upstash/context7" : preset.repo;
+  const skillName = isSkill ? preset.name : "PDF Skill";
+  const skillRepo = isSkill ? preset.repo : "anthropics/skills";
   return {
     mcp: {
       title: "Install MCP",
-      description: `Preview: ${isSkill ? "Context7" : preset.name} → ${host.name} (${host.format})`,
+      description: `${mcpName} → ${host.name}`,
       lines: [
         { kind: "cmd", text: isSkill ? `litespm install context7 --agent ${host.id}` : preset.installCmd(host), delay: 220 },
-        { kind: "ok", text: `✓ Verified source: ${isSkill ? "upstash/context7" : preset.repo}`, delay: 240 },
-        { kind: "dim", text: `  Previewing ${host.format} diff for ${host.name}:`, delay: 180 },
-        { kind: "out", text: host.format === "TOML" ? `  + ${host.configPath} → [mcp_servers.${isSkill ? "context7" : preset.key.replace(/\s+/g, "-")}]` : `  + ${host.configPath} → mcpServers.${isSkill ? "context7" : preset.key.replace(/\s+/g, "-")}`, delay: 200 },
-        { kind: "sha", text: `  Pre-image backup saved`, badge: host.hash, delay: 240 },
-        { kind: "written", text: `  Config written for ${host.name}`, badge: "✓ Written", delay: 220 },
-        { kind: "written", text: `  Tool check: ${isSkill ? "tools/list OK" : preset.verifySummary}`, badge: "✓ Verified", delay: 240 },
+        { kind: "dim", text: `  Found ${mcpRepo}`, delay: 200 },
+        { kind: "ok", text: `✓ Added ${mcpName} → ${host.name}`, delay: 240 },
+        { kind: "ok", text: `✓ ${isSkill ? "2 tools ready" : preset.verifySummary}`, delay: 220 },
+        { kind: "dim", text: "  Backup saved — run litespm undo anytime", delay: 200 },
       ],
     },
     skills: {
       title: "Add Skill",
-      description: `Preview: ${isSkill ? preset.name : "PDF Skill"} → ${host.name}`,
+      description: `${skillName} → ${host.name}`,
       lines: [
         { kind: "cmd", text: isSkill ? preset.installCmd(host) : `litespm skills add anthropics/skills --skill pdf --agent ${host.id}`, delay: 220 },
-        { kind: "ok", text: `✓ Verified SKILL.md frontmatter (${isSkill ? preset.repo : "anthropics/skills"})`, delay: 240 },
-        { kind: "dim", text: `  Writing portable skill into ${host.name}:`, delay: 180 },
-        { kind: "out", text: `  → ~/.agents/skills/${isSkill ? preset.key.replace(/\s+/g, "-") : "pdf"} (${host.name})`, delay: 200 },
-        { kind: "sha", text: "  Ledger receipt recorded", badge: host.hash, delay: 220 },
-        { kind: "written", text: `  Skill tracked in local ledger`, badge: "✓ Written", delay: 220 },
-        { kind: "written", text: `  Tool check: ${isSkill ? preset.verifySummary : "litespm list OK (pdf active)"}`, badge: "✓ Verified", delay: 240 },
+        { kind: "dim", text: `  Found ${skillName} (${skillRepo})`, delay: 200 },
+        { kind: "ok", text: `✓ Installed into ${host.name}`, delay: 240 },
+        { kind: "ok", text: `✓ ${isSkill ? preset.verifySummary : "PDF skill active"}`, delay: 220 },
+        { kind: "dim", text: "  Run litespm list to see installed skills", delay: 200 },
       ],
     },
     undo: {
-      title: "Restore Backup",
-      description: "Preview: byte-exact restore (blocked if edited later)",
+      title: "Undo",
+      description: `Revert ${host.name}`,
       lines: [
-        { kind: "cmd", text: `litespm restore inst_${host.id.replace(/-/g, "_")}_${preset.key.replace(/\s+/g, "_")}`, delay: 220 },
-        { kind: "dim", text: `  Checking ${host.configPath} against pre-image hash...`, delay: 200 },
-        { kind: "sha", text: "  Pre-image hash verified (no later edits)", badge: `${host.hash} matched`, delay: 240 },
-        { kind: "written", text: `  Restored ${host.configPath} byte-for-byte`, badge: "✓ Restored", delay: 240 },
+        { kind: "cmd", text: "litespm undo", delay: 220 },
+        { kind: "dim", text: `  Restoring previous backup for ${host.name}...`, delay: 200 },
+        { kind: "ok", text: `✓ Removed ${mcpName} cleanly`, delay: 240 },
+        { kind: "ok", text: `✓ ${host.name} settings restored`, delay: 220 },
       ],
     },
   };
@@ -339,11 +325,18 @@ export function TerminalHero({
 
   const [paused, setPaused] = React.useState(false);
   const hoveredRef = React.useRef(false);
+  const [hovered, setHovered] = React.useState(false);
   const [visible, setVisible] = React.useState(lines.length);
   const [typed, setTyped] = React.useState("");
+  const [spinnerIdx, setSpinnerIdx] = React.useState<number | null>(null);
+  const [isHolding, setIsHolding] = React.useState(false);
   const [streaming, setStreaming] = React.useState(!interrupted);
   const [copied, setCopied] = React.useState(false);
   const [runKey, setRunKey] = React.useState(0);
+  const [tilt, setTilt] = React.useState({ rx: 0, ry: 0, gx: 50, gy: 25 });
+
+  const SPINNER_FRAMES = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧"];
+  const HOLD_DURATION_MS = 2800;
 
   // Sync scenario and immediately show populated state when visitor interrupts via search/chips
   React.useEffect(() => {
@@ -353,6 +346,8 @@ export function TerminalHero({
       setPaused(true);
       setVisible(scenarios[activePreset.scenario].lines.length);
       setTyped("");
+      setSpinnerIdx(null);
+      setIsHolding(false);
     } else {
       setRunKey((k) => k + 1);
     }
@@ -363,21 +358,15 @@ export function TerminalHero({
     if (interrupted) {
       setVisible(lines.length);
       setTyped("");
+      setSpinnerIdx(null);
+      setIsHolding(false);
     } else {
       setRunKey((k) => k + 1);
     }
   }, [activeHost, interrupted, lines.length]);
 
-  // Smooth line-by-line staged CLI execution stream (command typed -> SHA-256 badge -> Written pill)
+  // Living, looping CLI stream: character-by-character typing -> spinner -> cascade -> hold -> auto-cycle next tab
   React.useEffect(() => {
-    const prefersReducedMotion =
-      typeof window !== "undefined" &&
-      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    if (prefersReducedMotion) {
-      setVisible(lines.length);
-      setTyped("");
-      return;
-    }
     if (!streaming || paused) return;
 
     let cancelled = false;
@@ -385,14 +374,30 @@ export function TerminalHero({
 
     setVisible(0);
     setTyped("");
+    setSpinnerIdx(null);
+    setIsHolding(false);
 
     const runLine = (index: number) => {
       if (cancelled) return;
       if (hoveredRef.current) {
-        timer = setTimeout(() => runLine(index), 120);
+        timer = setTimeout(() => runLine(index), 140);
         return;
       }
       if (index >= lines.length) {
+        setIsHolding(true);
+        const scheduleNext = () => {
+          if (cancelled) return;
+          if (hoveredRef.current) {
+            timer = setTimeout(scheduleNext, 220);
+            return;
+          }
+          setIsHolding(false);
+          setScenario((prev) => {
+            const nextIdx = (SCENARIO_ORDER.indexOf(prev) + 1) % SCENARIO_ORDER.length;
+            return SCENARIO_ORDER[nextIdx];
+          });
+        };
+        timer = setTimeout(scheduleNext, HOLD_DURATION_MS);
         return;
       }
 
@@ -402,33 +407,48 @@ export function TerminalHero({
         const typeNext = () => {
           if (cancelled) return;
           if (hoveredRef.current) {
-            timer = setTimeout(typeNext, 120);
+            timer = setTimeout(typeNext, 140);
             return;
           }
           char += 1;
           setTyped(line.text.slice(0, char));
           if (char < line.text.length) {
-            timer = setTimeout(typeNext, 20);
+            const ch = line.text[char - 1];
+            const cadence = ch === " " ? 44 : 26 + ((char * 7) % 14);
+            timer = setTimeout(typeNext, cadence);
           } else {
+            // Brief CLI spinner right after pressing Enter
             timer = setTimeout(() => {
               if (cancelled) return;
               setVisible(index + 1);
               setTyped("");
-              runLine(index + 1);
+              let spinStep = 0;
+              const spinNext = () => {
+                if (cancelled) return;
+                setSpinnerIdx(spinStep % SPINNER_FRAMES.length);
+                spinStep += 1;
+                if (spinStep < 6) {
+                  timer = setTimeout(spinNext, 72);
+                } else {
+                  setSpinnerIdx(null);
+                  runLine(index + 1);
+                }
+              };
+              spinNext();
             }, 220);
           }
         };
-        timer = setTimeout(typeNext, 110);
+        timer = setTimeout(typeNext, 160);
       } else {
         timer = setTimeout(() => {
           if (cancelled) return;
           if (hoveredRef.current) {
-            timer = setTimeout(() => runLine(index), 120);
+            timer = setTimeout(() => runLine(index), 140);
             return;
           }
           setVisible(index + 1);
           runLine(index + 1);
-        }, line.delay ?? 210);
+        }, (line.delay ?? 220) + 70);
       }
     };
 
@@ -445,6 +465,8 @@ export function TerminalHero({
     if (paused) {
       setVisible(lines.length);
       setTyped("");
+      setSpinnerIdx(null);
+      setIsHolding(false);
     }
   }, [paused, lines.length]);
 
@@ -469,15 +491,51 @@ export function TerminalHero({
     setScenario(id);
     setPaused(false);
     setStreaming(true);
+    setIsHolding(false);
     setRunKey((k) => k + 1);
+  };
+
+  const onTerminalPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const prefersReducedMotion =
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (prefersReducedMotion) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const px = (e.clientX - rect.left) / rect.width;
+    const py = (e.clientY - rect.top) / rect.height;
+    setTilt({
+      rx: Number(((0.5 - py) * 5.2).toFixed(2)),
+      ry: Number(((px - 0.5) * 6.2).toFixed(2)),
+      gx: Math.round(px * 100),
+      gy: Math.round(py * 100),
+    });
+  };
+
+  const onTerminalPointerLeave = () => {
+    hoveredRef.current = false;
+    setHovered(false);
+    setTilt({ rx: 0, ry: 0, gx: 50, gy: 25 });
   };
 
   const isExecuting = streaming && !paused && visible < lines.length;
 
   return (
+    <div style={{ perspective: "1200px" }}>
     <div
-      onMouseEnter={() => { hoveredRef.current = true; }}
-      onMouseLeave={() => { hoveredRef.current = false; }}
+      onMouseEnter={() => {
+        hoveredRef.current = true;
+        setHovered(true);
+      }}
+      onPointerMove={onTerminalPointerMove}
+      onMouseLeave={onTerminalPointerLeave}
+      style={{
+        transform: `rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg)`,
+        transition: hovered
+          ? "transform 120ms cubic-bezier(0.22, 1, 0.36, 1)"
+          : "transform 480ms cubic-bezier(0.22, 1, 0.36, 1)",
+        transformStyle: "preserve-3d",
+      }}
       className={`relative overflow-hidden bg-[#090d0c] ${
         framed
           ? "rounded-[calc(1.1rem-1px)]"
@@ -485,6 +543,15 @@ export function TerminalHero({
       } ${className ?? ""}`}
       aria-label="LiteSPM interactive CLI preview"
     >
+      {/* Subtle pointer-reactive glass specular highlight */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 z-0 transition-opacity duration-300"
+        style={{
+          opacity: hovered ? 1 : 0.45,
+          background: `radial-gradient(360px circle at ${tilt.gx}% ${tilt.gy}%, rgba(52, 211, 153, 0.11), transparent 65%)`,
+        }}
+      />
       {/* Animated top execution beam while streaming */}
       <AnimatePresence>
         {isExecuting && (
@@ -507,7 +574,7 @@ export function TerminalHero({
 
       {/* Accessible static summary for screen readers (avoids announcing typed characters) */}
       <span className="sr-only">
-        CLI preview for {hostSpec.name} ({hostSpec.format} config at {hostSpec.configPath}):{" "}
+        CLI preview for {hostSpec.name}:{" "}
         {lines.find((l) => l.kind === "cmd")?.text}
       </span>
 
@@ -521,10 +588,7 @@ export function TerminalHero({
           </span>
           <span className="hidden items-center gap-1.5 truncate font-mono text-[11px] text-zinc-400 sm:inline-flex">
             <Terminal className="h-3 w-3 shrink-0 text-emerald-400/80" aria-hidden="true" />
-            <span className="truncate text-zinc-300">{hostSpec.configPath}</span>
-            <span className="rounded border border-white/10 bg-white/[0.04] px-1 py-px text-[9.5px] font-medium uppercase tracking-wider text-zinc-400">
-              {hostSpec.format}
-            </span>
+            <span className="truncate text-zinc-300">Terminal — litespm</span>
           </span>
         </div>
 
@@ -673,75 +737,67 @@ export function TerminalHero({
                 <span className="cursor-blink ml-0.5 inline-block h-[14px] w-[7px] translate-y-[1px] rounded-[1px] bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.75)]" />
               </div>
             )}
+
+            {spinnerIdx !== null && (
+              <div className="flex items-center gap-2 pl-4 text-emerald-300/85">
+                <span className="inline-block w-3 text-center font-bold text-emerald-400" aria-hidden="true">
+                  {SPINNER_FRAMES[spinnerIdx]}
+                </span>
+                <span className="text-zinc-400">
+                  {scenario === "undo" ? "Restoring snapshot..." : "Connecting & verifying..."}
+                </span>
+              </div>
+            )}
+
+            {streaming && !paused && visible >= lines.length && spinnerIdx === null && (
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ duration: 0.25 }}
+                className="mt-0.5 flex items-center whitespace-pre text-zinc-500"
+              >
+                <span className="mr-2.5 select-none font-bold text-emerald-400/70">❯</span>
+                <span className="cursor-blink inline-block h-[13px] w-[6.5px] translate-y-[1px] rounded-[1px] bg-emerald-400/80 shadow-[0_0_8px_rgba(52,211,153,0.6)]" />
+              </motion.div>
+            )}
           </motion.div>
         </AnimatePresence>
       </div>
 
-      {/* Execution Progress Line */}
-      <div className="h-[1.5px] w-full bg-white/[0.05]" aria-hidden="true">
-        <motion.div
-          className="h-full bg-gradient-to-r from-emerald-500/40 via-emerald-400 to-teal-300"
-          initial={false}
-          animate={{ width: `${Math.round((Math.min(visible, lines.length) / lines.length) * 100)}%` }}
-          transition={{ duration: 0.28, ease: "easeOut" }}
-        />
-      </div>
-
-      {/* Smoothly Animated Expandable Config Diff Preview */}
-      <AnimatePresence initial={false}>
-        {showDiff && (
+      {/* Execution & Auto-Cycle Progress Line */}
+      <div className="h-[2px] w-full overflow-hidden bg-white/[0.05]" aria-hidden="true">
+        {isHolding && !paused && !hovered ? (
           <motion.div
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: "auto", opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-            className="overflow-hidden border-t border-white/[0.08] bg-black/45"
-          >
-            <div className="px-4 py-3 font-mono text-[11px] leading-relaxed text-emerald-200/90">
-              <div className="mb-1.5 flex items-center justify-between text-[10px] uppercase tracking-wider text-zinc-500">
-                <span>
-                  {scenario === "skills"
-                    ? `Target: ~/.agents/skills/${activePreset.kind === "SKILL" ? activePreset.key.replace(/\s+/g, "-") : "pdf"}/SKILL.md`
-                    : scenario === "undo"
-                      ? `Target: ${hostSpec.configPath} (${hostSpec.format} — restore backup)`
-                      : `Target: ${hostSpec.configPath} (${hostSpec.format})`}
-                </span>
-                <span className="text-emerald-400/80">--dry-run</span>
-              </div>
-              <pre className="overflow-x-auto whitespace-pre text-emerald-300/95">
-                {scenario === "skills"
-                  ? activePreset.kind === "SKILL"
-                    ? activePreset.configSnippet(hostSpec)
-                    : `# Writes portable SKILL.md into ${hostSpec.name}\n~/.agents/skills/pdf/SKILL.md\n# Tracked in local ledger with pre-image receipt`
-                  : scenario === "undo"
-                    ? `# Restores ${hostSpec.configPath} byte-for-byte from backup\n# Verified pre-image SHA-256: ${hostSpec.hash}\n# Aborts if file was modified after install`
-                    : activePreset.kind === "SKILL"
-                      ? HERO_PRESETS.context7.configSnippet(hostSpec)
-                      : activePreset.configSnippet(hostSpec)}
-              </pre>
-            </div>
-          </motion.div>
+            key={`hold-${scenario}-${runKey}`}
+            className="h-full bg-gradient-to-r from-emerald-500/60 via-emerald-400 to-teal-300"
+            initial={{ width: "0%" }}
+            animate={{ width: "100%" }}
+            transition={{ duration: HOLD_DURATION_MS / 1000, ease: "linear" }}
+          />
+        ) : (
+          <motion.div
+            className="h-full bg-gradient-to-r from-emerald-500/40 via-emerald-400 to-teal-300"
+            initial={false}
+            animate={{ width: `${Math.round((Math.min(visible, lines.length) / lines.length) * 100)}%` }}
+            transition={{ duration: 0.28, ease: "easeOut" }}
+          />
         )}
-      </AnimatePresence>
+      </div>
 
       {/* Footer Status Bar */}
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 bg-white/[0.02] px-4 py-2 font-mono text-[10.5px] text-zinc-400">
-        <div className="flex items-center gap-2.5">
-          <span>{activeScenario.description}</span>
-          <button
-            type="button"
-            aria-expanded={showDiff}
-            onClick={() => setShowDiff((v) => !v)}
-            className="rounded border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[10px] font-medium text-emerald-300 transition-colors hover:border-emerald-400/40 hover:bg-emerald-500/10"
-          >
-            {showDiff ? "Hide diff" : "Preview diff"}
-          </button>
-        </div>
+        <span className="min-w-0 truncate">{activeScenario.description}</span>
         <span className="flex shrink-0 items-center gap-1.5 font-medium text-emerald-400/90">
-          <span className="inline-flex h-2 w-2 rounded-full bg-emerald-400" aria-hidden="true" />
-          {hostsLabel ?? `${hostsCount} MCP hosts`}
+          <span className="relative flex h-2 w-2" aria-hidden="true">
+            {!paused && (
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60" />
+            )}
+            <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
+          </span>
+          {hostsLabel ?? "Works with 50+ AI apps"}
         </span>
       </div>
+    </div>
     </div>
   );
 }

@@ -30,3 +30,6 @@ next-env.d.ts
 public/data/
 
 .vercel
+.audit-local/
+Microsoft/
+AGENTS.md

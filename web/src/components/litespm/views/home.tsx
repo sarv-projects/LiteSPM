@@ -61,8 +61,59 @@ import { IN_AGENT } from "@/lib/litespm/in-agent";
 import { InstallBar } from "../install-bar";
 import { NavLink } from "../nav-link";
 import { HERO_HOSTS, HERO_PRESETS, TerminalHero, type HeroHostId } from "../terminal";
+import { SyncHub } from "../sync-hub";
 import { KindBadge, SectionHeading } from "../primitives";
 import { PopularBundles } from "./bundles";
+
+const HERO_TYPEWRITER_PHRASES = [
+  "for every AI agent.",
+  "for Claude Code.",
+  "for Cursor.",
+  "for Windsurf.",
+  "for Gemini CLI.",
+] as const;
+
+function HeroTypewriterAccent() {
+  const [phraseIdx, setPhraseIdx] = React.useState(0);
+  const [text, setText] = React.useState<string>(HERO_TYPEWRITER_PHRASES[0]);
+  const [deleting, setDeleting] = React.useState(false);
+
+  React.useEffect(() => {
+    const target = HERO_TYPEWRITER_PHRASES[phraseIdx];
+    let delay = deleting ? 36 : 58;
+
+    if (!deleting && text === target) {
+      delay = 2200;
+    } else if (deleting && text === "") {
+      delay = 240;
+    }
+
+    const timer = setTimeout(() => {
+      if (!deleting && text === target) {
+        setDeleting(true);
+      } else if (deleting && text === "") {
+        setDeleting(false);
+        setPhraseIdx((i) => (i + 1) % HERO_TYPEWRITER_PHRASES.length);
+      } else if (deleting) {
+        setText(target.slice(0, text.length - 1));
+      } else {
+        setText(target.slice(0, text.length + 1));
+      }
+    }, delay);
+
+    return () => clearTimeout(timer);
+  }, [phraseIdx, text, deleting]);
+
+  return (
+    <span className="inline-flex items-baseline text-brand">
+      <span>{text}</span>
+      <span
+        aria-hidden="true"
+        className="cursor-blink ml-1 inline-block h-[0.82em] w-[3px] translate-y-[0.06em] rounded-full bg-brand"
+      />
+    </span>
+  );
+}
 
 const HERO_TASK_CHIPS = [
   { label: "GitHub", q: "github" },
@@ -136,42 +187,32 @@ const GOAL_LABELS: Record<string, string> = {
 const INTERACTIVE_DEMO_STEPS = [
   {
     id: "agent",
-    step: "1. Choose agent",
+    step: "1. Detect apps",
     command: "litespm host detect",
     output: [
-      "claude-code   config found (~/.claude.json) · verified",
-      "opencode      config found (~/.config/opencode/opencode.jsonc) · verified",
-      "codex         ready (~/.codex/config.toml)",
+      "claude-code   ready",
+      "cursor        ready",
+      "codex         ready",
     ],
   },
   {
     id: "package",
-    step: "2. Choose package",
-    command: "litespm search \"read pdfs\" --installable",
+    step: "2. Pick a tool",
+    command: "litespm search \"read pdfs\"",
     output: [
-      "skill:anthropics:pdf                                        [installable]",
-      "skill:anthropics:docx                                       [installable]",
-      "mcp:builtin:mcp-registry:io.github.upstash-context7         [installable]",
+      "pdf (Anthropic)          Skill",
+      "docx (Anthropic)         Skill",
+      "context7 (Upstash)       MCP",
     ],
   },
   {
     id: "review",
-    step: "3. Review changes",
-    command: "litespm install github --agent claude-code --dry-run",
+    step: "3. Install",
+    command: "litespm install github --agent claude-code",
     output: [
-      "Target: ~/.claude.json (CAS backup staged)",
-      "+ mcpServers.github = { command: \"npx\", args: [\"-y\", \"@modelcontextprotocol/server-github\"] }",
-      "No files written (--dry-run). Approve to apply.",
-    ],
-  },
-  {
-    id: "verify",
-    step: "4. Verify in agent",
-    command: "litespm list && claude mcp list",
-    output: [
-      "Setup applied: github -> claude-code (backup recorded)",
-      "Needs verification: restart claude-code or run /mcp to confirm tools load",
-      "Restore anytime: litespm restore <installId> (checks for later edits)",
+      "Found github/github-mcp-server",
+      "Added GitHub -> Claude Code",
+      "Backup saved (run litespm undo anytime)",
     ],
   },
 ] as const;
@@ -249,8 +290,7 @@ export function HomeView() {
   const [showcaseTab, setShowcaseTab] = React.useState<ShowcaseTab>("connect");
   const [showcaseApplied, setShowcaseApplied] = React.useState(false);
   const [heroHost, setHeroHost] = React.useState<HeroHostId>("claude-code");
-  const [bentoHost, setBentoHost] = React.useState<"claude" | "codex" | "opencode">("claude");
-  const [bentoBroken, setBentoBroken] = React.useState(false);
+
   const [heroPresetKey, setHeroPresetKey] = React.useState<string>("context7");
   const [heroInterrupted, setHeroInterrupted] = React.useState(false);
   const [marqueePaused, setMarqueePaused] = React.useState(false);
@@ -411,119 +451,52 @@ export function HomeView() {
         onPointerMove={onHeroPointer}
         className="relative overflow-hidden border-b border-border/60"
       >
-        {/* Background: masked grid and a soft spotlight that follows the pointer. */}
+        {/* Background: masked grid, soft spotlight, and Koyeb-style bottom fade */}
         <div aria-hidden="true" className="pointer-events-none absolute inset-0">
           <div className="hero-grid absolute inset-0" />
           <div className="hero-spotlight absolute inset-0" />
+          <div className="absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-background to-transparent" />
         </div>
 
         <div className="relative mx-auto grid max-w-6xl items-center gap-10 px-4 py-10 sm:px-6 sm:py-12 lg:grid-cols-[1.06fr_0.94fr] lg:gap-12 lg:py-14">
+          {/* Subtle Koyeb-inspired architectural corner crosshairs */}
+          <span aria-hidden="true" className="pointer-events-none absolute left-4 top-4 hidden h-3 w-3 border-l border-t border-foreground/20 sm:block" />
+          <span aria-hidden="true" className="pointer-events-none absolute right-4 top-4 hidden h-3 w-3 border-r border-t border-foreground/20 sm:block" />
+          <span aria-hidden="true" className="pointer-events-none absolute bottom-4 left-4 hidden h-3 w-3 border-b border-l border-foreground/20 sm:block" />
+          <span aria-hidden="true" className="pointer-events-none absolute bottom-4 right-4 hidden h-3 w-3 border-b border-r border-foreground/20 sm:block" />
+
           <div className="min-w-0">
-            <p className="inline-flex items-center gap-2 rounded-full border border-brand/30 bg-brand-soft px-3 py-1 font-mono text-[11px] font-semibold tracking-[0.06em] text-brand">
-              <span className="inline-flex h-1.5 w-1.5 rounded-full bg-brand" aria-hidden="true" />
-              {cliVersion ? formatVersion(cliVersion) : `v${facts.npmVersion.replace(/^v/, "")}`} ·{" "}
-              50+ AI apps · {formatFull(counts?.all ?? facts.listings)} tools &amp; skills
+            <p
+              style={{ "--d": "40ms" } as React.CSSProperties}
+              className="rise-block inline-flex max-w-full items-center gap-2 whitespace-nowrap rounded-full border border-brand/30 bg-brand-soft px-3 py-1 text-[12px] font-medium text-brand"
+            >
+              <span className="relative flex h-1.5 w-1.5 shrink-0" aria-hidden="true">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-brand opacity-70" />
+                <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-brand" />
+              </span>
+              68k+ tools &amp; skills · 50+ AI apps
             </p>
 
-            <h1 className="mt-4 text-[clamp(2.2rem,4.7vw,3.65rem)] font-semibold leading-[1.03] tracking-[-0.04em] text-foreground">
+            <h1
+              style={{ "--d": "100ms" } as React.CSSProperties}
+              className="rise-block mt-4 text-[clamp(2.2rem,4.7vw,3.65rem)] font-semibold leading-[1.04] tracking-[-0.04em] text-foreground"
+            >
               One package manager{" "}
-              <span className="text-brand">for every AI agent.</span>
+              <span className="block min-h-[1.08em]">
+                <HeroTypewriterAccent />
+              </span>
             </h1>
 
-            <p className="mt-3.5 max-w-[54ch] text-[15px] leading-relaxed text-muted-foreground sm:text-[16px]">
-              Search MCP servers, skills, and plugins.{" "}
-              <strong className="font-medium text-foreground">Pick your AI app, preview what changes, and undo anytime.</strong>
+            <p
+              style={{ "--d": "160ms" } as React.CSSProperties}
+              className="rise-block mt-4 max-w-[50ch] text-[15.5px] leading-relaxed text-muted-foreground sm:text-[16.5px]"
+            >
+              Install MCP servers, skills, and plugins once.{" "}
+              <strong className="font-medium text-foreground">Works across 50+ AI apps with automatic backup and undo.</strong>
             </p>
 
-            {/* Primary Action 1: Prominent search bar + interactive task chips wired to live preview */}
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                const q = heroQuery.trim();
-                navigate(
-                  exploreHash(
-                    { ...(q ? { q } : {}), installable: "1", ...(selectedAgent ? { host: selectedAgent } : {}) },
-                    "all",
-                  ),
-                );
-              }}
-              className="mt-6 max-w-xl"
-              role="search"
-              aria-label="Search MCP servers, skills, and plugins"
-            >
-              <div className="group relative flex items-center rounded-xl border border-border/80 bg-card shadow-sm transition-all focus-within:border-brand focus-within:ring-2 focus-within:ring-brand/20">
-                <Search className="pointer-events-none ml-3.5 h-4 w-4 shrink-0 text-muted-foreground group-focus-within:text-brand" aria-hidden="true" />
-                <input
-                  type="search"
-                  value={heroQuery}
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    setHeroQuery(val);
-                    setHeroInterrupted(true);
-                    const lower = val.toLowerCase();
-                    if (lower.includes("pdf")) setHeroPresetKey("pdf");
-                    else if (lower.includes("git")) setHeroPresetKey("github");
-                    else if (lower.includes("play") || lower.includes("brow") || lower.includes("web")) setHeroPresetKey("browser");
-                    else if (lower.includes("post") || lower.includes("sql") || lower.includes("data")) setHeroPresetKey("postgres");
-                    else if (lower.includes("ui") || lower.includes("front") || lower.includes("design")) setHeroPresetKey("frontend design");
-                    else if (lower.includes("doc") || lower.includes("context")) setHeroPresetKey("context7");
-                  }}
-                  placeholder="Search MCPs, skills & plugins..."
-                  aria-label="Search MCPs, skills & plugins"
-                  className="h-12 w-full min-w-0 bg-transparent px-3 text-[14px] text-foreground placeholder:text-muted-foreground/80 focus:outline-none focus-visible:outline-none"
-                />
-                <button
-                  type="button"
-                  onClick={() => setPalette(true)}
-                  aria-label="Open quick search palette"
-                  title="Open quick search (Ctrl+K / ⌘K)"
-                  className="mr-2 hidden shrink-0 items-center gap-1 rounded-md border border-border/70 bg-muted/60 px-2 py-1 font-mono text-[11px] font-medium text-muted-foreground transition-colors hover:border-brand/40 hover:text-foreground sm:inline-flex"
-                >
-                  Ctrl K
-                </button>
-                <Button
-                  type="submit"
-                  size="sm"
-                  className="litespm-keycap mr-1.5 h-9 shrink-0 rounded-lg bg-brand px-3.5 text-[13px] font-semibold text-brand-foreground hover:bg-brand/90"
-                >
-                  Search
-                </Button>
-              </div>
-              <div className="mt-2.5 flex flex-wrap items-center gap-1.5 pb-0.5 sm:flex-nowrap sm:overflow-x-auto sm:no-scrollbar">
-                <span className="mr-0.5 shrink-0 text-[11.5px] font-medium text-muted-foreground">Preview:</span>
-                {HERO_TASK_CHIPS.map((chip) => {
-                  const active = heroPresetKey === chip.q;
-                  return (
-                    <button
-                      key={chip.label}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => {
-                        setHeroPresetKey(chip.q);
-                        setHeroInterrupted(true);
-                      }}
-                      className={cn(
-                        "inline-flex min-h-9 shrink-0 cursor-pointer items-center whitespace-nowrap rounded-full border px-3 py-1 text-[11.5px] font-medium transition-colors sm:min-h-0 sm:px-2.5",
-                        active
-                          ? "border-brand/50 bg-brand-soft text-brand font-semibold"
-                          : "border-border/70 bg-card/80 text-foreground/85 hover:border-brand/45 hover:bg-brand-soft hover:text-brand",
-                      )}
-                    >
-                      {chip.label}
-                    </button>
-                  );
-                })}
-                <NavLink
-                  to={exploreHash({ installable: "1", ...(selectedAgent ? { host: selectedAgent } : {}) }, "all")}
-                  className="ml-1 inline-flex shrink-0 items-center whitespace-nowrap text-[11.5px] font-medium text-brand hover:underline"
-                >
-                  All →
-                </NavLink>
-              </div>
-            </form>
-
-            {/* Primary Action 2: Native installer first (no Node required), npm with Node 18+ bounds */}
-            <div ref={installBarRef} className="mt-5 max-w-xl">
+            {/* Primary Action: CLI install bar */}
+            <div ref={installBarRef} className="mt-6 max-w-xl">
               <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
                 <div className="inline-flex items-center gap-1 rounded-lg border border-border/60 bg-muted/40 p-0.5 text-[11.5px] font-medium">
                   <button
@@ -579,9 +552,6 @@ export function HomeView() {
                     ps1
                   </button>
                 </div>
-                <span className="font-mono text-[11px] text-muted-foreground">
-                  Sigstore-verified · v{facts.npmVersion}
-                </span>
               </div>
 
               {installMode === "npm" && (
@@ -616,75 +586,35 @@ export function HomeView() {
                   copiedLabel="Copied LiteSPM CLI PowerShell install command"
                 />
               )}
-              <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-muted-foreground">
-                <span>Claude Code · Cursor · Codex · Copilot · Gemini · OpenCode</span>
-                <NavLink to="/agents" className="font-medium text-brand hover:underline">
-                  +{Math.max(0, (stats?.hosts ?? facts.hosts) - 6)} more →
-                </NavLink>
-              </p>
             </div>
 
-            <dl className="mt-7 grid max-w-lg grid-cols-3 gap-3 border-t border-border/50 pt-5">
-              <div
-                className="relative flex flex-col transition-opacity hover:opacity-85"
-                title={counts ? `${formatFull(counts.all)} unique listings (${stats ? formatFull(stats.installable) : "…"} installable). ${stats?.counts ? formatFull(stats.counts.catalogRows) : formatFull(facts.catalogRows)} raw catalog rows before exact duplicates are removed.` : "Listings"}
+            <div className="mt-5 flex flex-wrap items-center gap-3">
+              <Button
+                size="lg"
+                className="btn-shine litespm-keycap h-11 rounded-xl bg-brand px-5 text-[14px] font-semibold text-brand-foreground hover:bg-brand/90"
+                onClick={() => navigate(exploreHash({ installable: "1" }, "all"))}
               >
-                <dt className="order-2 mt-0.5 text-[11.5px] font-medium text-muted-foreground">
-                  <NavLink to={exploreHash({})} className="after:absolute after:inset-0">
-                    Listings
-                  </NavLink>
-                  <span className="block text-[11px] text-muted-foreground/85">MCP, skills &amp; plugins</span>
-                </dt>
-                <dd className="order-1 font-sans text-[clamp(1.5rem,3vw,2rem)] font-semibold tabular-nums tracking-tight text-foreground">
-                  {counts ? <CountUp value={counts.all} format={(n) => formatFull(n)} /> : formatFull(facts.listings)}
-                </dd>
-              </div>
-              <div
-                className="relative flex flex-col transition-opacity hover:opacity-85"
-                title="Agent hosts LiteSPM can configure"
+                Browse marketplace <ArrowRight className="h-4 w-4" />
+              </Button>
+              <Button
+                size="lg"
+                variant="outline"
+                className="h-11 rounded-xl px-5 text-[14px]"
+                onClick={() => navigate("/bundles")}
               >
-                <dt className="order-2 mt-0.5 text-[11.5px] font-medium text-muted-foreground">
-                  <NavLink to="/agents" className="after:absolute after:inset-0">
-                    MCP hosts
-                  </NavLink>
-                  <span className="block text-[11px] text-muted-foreground/85">{facts.skillTargets} skill targets</span>
-                </dt>
-                <dd className="order-1 font-sans text-[clamp(1.5rem,3vw,2rem)] font-semibold tabular-nums tracking-tight text-foreground">
-                  {stats?.hosts ?? facts.hosts}
-                </dd>
-              </div>
-              <div
-                className="relative flex flex-col transition-opacity hover:opacity-85"
-                title={`${stats ? formatFull(stats.installable) : "55,113"} listings LiteSPM can install`}
-              >
-                <dt className="order-2 mt-0.5 text-[11.5px] font-medium text-brand">
-                  <NavLink to={exploreHash({ installable: "1" })} className="after:absolute after:inset-0">
-                    Installable →
-                  </NavLink>
-                  <span className="block text-[11px] text-muted-foreground/85">Ready to install</span>
-                </dt>
-                <dd className="order-1 font-sans text-[clamp(1.5rem,3vw,2rem)] font-semibold tabular-nums tracking-tight text-foreground">
-                  {stats ? (
-                    <CountUp value={stats.installable} format={(n) => formatFull(n)} />
-                  ) : statsError ? (
-                    <span className="text-muted-foreground">—</span>
-                  ) : (
-                    "55,113"
-                  )}
-                </dd>
-              </div>
-            </dl>
-            <p className="mt-2 font-mono text-[11px] text-muted-foreground/85">
-              Catalog snapshot: {snapshotDate} · 50+ supported AI apps ({facts.remoteHosts} remote-capable)
-            </p>
-            {statsError && (
-              <p className="mt-2 flex items-center gap-2 text-[11.5px] text-muted-foreground">
-                <span>Live catalog stats could not be loaded.</span>
-                <button type="button" onClick={loadHomeData} className="font-medium text-brand hover:underline">
-                  Retry
-                </button>
-              </p>
-            )}
+                Starter bundles
+              </Button>
+            </div>
+
+            <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-border/50 pt-4 text-[12.5px] text-muted-foreground">
+              <span>Local-first</span>
+              <span aria-hidden="true">·</span>
+              <span>No account required</span>
+              <span aria-hidden="true">·</span>
+              <span>Free &amp; open source</span>
+              <span aria-hidden="true">·</span>
+              <span>Automatic backup &amp; undo</span>
+            </div>
           </div>
 
           <div className="relative min-w-0">
@@ -693,86 +623,8 @@ export function HomeView() {
               aria-hidden="true"
               className="terminal-spotlight-drift pointer-events-none absolute -inset-8 -z-10 rounded-full bg-[radial-gradient(circle_at_50%_45%,rgba(16,185,129,0.22),transparent_68%)] blur-2xl"
             />
-            {/* Host-synced morphing pills */}
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <div
-                className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-border/70 bg-card/90 p-1 shadow-xs"
-                role="group"
-                aria-label="Preview terminal for agent host"
-              >
-                {HERO_HOSTS.map((host) => {
-                  const active = heroHost === host.id;
-                  return (
-                    <button
-                      key={host.id}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => setHeroHost(host.id)}
-                      className={cn(
-                        "relative rounded-lg px-2.5 py-1 text-[11.5px] font-medium transition-colors",
-                        active ? "font-semibold text-brand-foreground" : "text-muted-foreground hover:text-foreground",
-                      )}
-                    >
-                      {active && (
-                        <motion.span
-                          layoutId="hero-host-pill"
-                          transition={{ type: "spring", stiffness: 440, damping: 32 }}
-                          className="absolute inset-0 rounded-lg bg-brand shadow-xs"
-                          aria-hidden="true"
-                        />
-                      )}
-                      <span className="relative flex items-center gap-1.5">
-                        {host.name}
-                        <span className={cn("font-mono text-[9.5px] opacity-80", active ? "text-brand-foreground" : "text-muted-foreground")}>
-                          {host.format}
-                        </span>
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Live Candidate Package Provenance Card — surfaces trust BEFORE copying any command */}
-            <div className="mb-3 rounded-xl border border-border/75 bg-card/95 p-3 shadow-xs backdrop-blur-sm">
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="rounded bg-brand-soft px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wide text-brand">
-                      {activeHeroPreset.kind}
-                    </span>
-                    <span className="truncate text-[13px] font-semibold text-foreground">
-                      {activeHeroPreset.name}
-                    </span>
-                    <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/35 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium text-emerald-600 dark:text-emerald-400">
-                      <ShieldCheck className="h-3 w-3" aria-hidden="true" />
-                      Installable
-                    </span>
-                  </div>
-                  <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-[11px] text-muted-foreground">
-                    <span>{activeHeroPreset.repo}</span>
-                    <span aria-hidden="true">·</span>
-                    <span>{activeHeroPreset.repoStars}</span>
-                  </p>
-                  <p className="mt-1 text-[11.5px] text-muted-foreground">
-                    {activeHeroPreset.provenanceNote}
-                  </p>
-                </div>
-                <NavLink
-                  to={`/package/${encodeURIComponent(activeHeroPreset.linkKey)}`}
-                  className="shrink-0 rounded-lg border border-border/70 bg-muted/40 px-2.5 py-1 text-[11.5px] font-medium text-foreground transition-colors hover:border-brand/50 hover:text-brand"
-                >
-                  Inspect →
-                </NavLink>
-              </div>
-            </div>
 
             <div className="relative">
-              {/* Architectural corner registration marks */}
-              <span aria-hidden="true" className="pointer-events-none absolute -left-2 -top-2 h-3 w-3 border-l border-t border-brand/45" />
-              <span aria-hidden="true" className="pointer-events-none absolute -right-2 -top-2 h-3 w-3 border-r border-t border-brand/45" />
-              <span aria-hidden="true" className="pointer-events-none absolute -bottom-2 -left-2 h-3 w-3 border-b border-l border-brand/45" />
-              <span aria-hidden="true" className="pointer-events-none absolute -bottom-2 -right-2 h-3 w-3 border-b border-r border-brand/45" />
               <div className="glow-frame shadow-[0_30px_90px_-30px_rgba(16,185,129,0.35)]">
                 <TerminalHero
                   framed
@@ -780,7 +632,7 @@ export function HomeView() {
                   activePreset={activeHeroPreset}
                   interrupted={heroInterrupted}
                   hostsCount={stats?.hosts ?? facts.hosts}
-                  hostsLabel={`${stats?.hosts ?? facts.hosts} MCP hosts (50 in v${facts.npmVersion.replace(/^v/, "")})`}
+                  hostsLabel="Works with 50+ AI apps"
                 />
               </div>
             </div>
@@ -797,17 +649,17 @@ export function HomeView() {
           aria-hidden="true"
           className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-emerald-400/40 to-transparent"
         />
-        <div className="mx-auto max-w-6xl px-4 sm:px-6">
-          <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
-            <div className="max-w-[56ch]">
+        <div className="mx-auto max-w-6xl min-w-0 px-4 sm:px-6">
+          <div className="flex min-w-0 flex-col gap-6 md:flex-row md:items-end md:justify-between">
+            <div className="min-w-0 max-w-[56ch]">
               <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-emerald-400">
-                Built for flow, not config files
+                How it works
               </p>
               <h2
                 id="showcase-title"
                 className="mt-2 text-[clamp(1.85rem,3.6vw,2.65rem)] font-semibold leading-[1.08] tracking-[-0.035em] text-white"
               >
-                No more breaking JSON files by hand.
+                Install once. Every AI app stays in sync.
               </h2>
             </div>
 
@@ -894,7 +746,7 @@ export function HomeView() {
                       Auto-detected agents
                     </span>
                     <h3 className="mt-4 text-[24px] font-semibold leading-tight tracking-tight text-white">
-                      Install once. Every coding agent stays in sync.
+                      Every agent detected automatically.
                     </h3>
                     <p className="mt-3 text-[15px] leading-relaxed text-zinc-400">
                       Every AI tool hides its settings in a different folder and format. LiteSPM finds Claude Code, Cursor, Codex, Gemini CLI, and {Math.max(1, (stats?.hosts ?? facts.hosts) - 4)}+ more automatically — so you never hunt for config paths again.
@@ -955,7 +807,7 @@ export function HomeView() {
                       Try new tools safely. Restore from a saved backup.
                     </h3>
                     <p className="mt-3 text-[15px] leading-relaxed text-zinc-400">
-                      Every install snapshots your previous config first. You can remove a tracked entry or restore a saved backup — restore requires an existing backup and is blocked if later manual edits changed the file.
+                      Every install saves a backup first so you can undo any change in one command without touching your other settings.
                     </p>
                     <ul className="mt-5 space-y-2.5 text-[13.5px] text-zinc-300">
                       <li className="flex items-center gap-2.5">
@@ -975,59 +827,24 @@ export function HomeView() {
                 )}
               </div>
 
-              {/* Right: Crisp visual UI / diff / backup preview card (min-h locked for 0.000 CLS) */}
-              <div className="min-h-[348px] rounded-2xl border border-white/10 bg-[#0f1513] p-5 shadow-[0_24px_70px_-24px_rgba(16,185,129,0.28)] flex flex-col justify-between">
-                {showcaseTab === "connect" && (
-                  <div>
-                    <div className="flex items-center justify-between border-b border-white/10 pb-3">
-                      <span className="font-mono text-[12px] font-medium text-zinc-300">
-                        litespm host detect
-                      </span>
-                      <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-emerald-400">
-                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-                        4 agents ready
-                      </span>
-                    </div>
-                    <div className="mt-4 space-y-2.5">
-                      {[
-                        { agent: "Claude Code", path: "~/.claude.json", format: "JSON" },
-                        { agent: "Cursor", path: "~/.cursor/mcp.json", format: "JSON" },
-                        { agent: "OpenAI Codex", path: "~/.codex/config.toml", format: "TOML" },
-                        { agent: "Gemini CLI", path: "~/.gemini/settings.json", format: "JSON" },
-                      ].map((row) => (
-                        <div
-                          key={row.agent}
-                          className="flex items-center justify-between gap-3 rounded-xl border border-white/[0.07] bg-white/[0.025] px-3.5 py-2.5"
-                        >
-                          <div className="min-w-0">
-                            <p className="text-[13.5px] font-semibold text-white">{row.agent}</p>
-                            <p className="truncate font-mono text-[11.5px] text-zinc-400">{row.path}</p>
-                          </div>
-                          <div className="flex shrink-0 items-center gap-2">
-                            <span className="rounded border border-white/10 bg-white/5 px-1.5 py-0.5 font-mono text-[10px] text-zinc-400">
-                              {row.format}
-                            </span>
-                            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[11px] font-medium text-emerald-300">
-                              <Check className="h-3 w-3" aria-hidden="true" />
-                              Connected
-                            </span>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
+              {/* Right: Crisp visual UI / animated SVG SyncHub / diff / backup preview card */}
+              <div
+                className={cn(
+                  "min-h-[348px] rounded-2xl border border-white/10 bg-[#0f1513] shadow-[0_24px_70px_-24px_rgba(16,185,129,0.28)] flex flex-col justify-between",
+                  showcaseTab === "connect" ? "p-2" : "p-5",
                 )}
+              >
+                {showcaseTab === "connect" && <SyncHub />}
 
                 {showcaseTab === "preview" && (
                   <div>
                     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
                       <span className="font-mono text-[12px] text-zinc-300">
-                        ~/.claude.json{" "}
+                        Claude Code settings{" "}
                         <span className="text-zinc-500">
-                          {showcaseApplied ? "· applied" : "· --dry-run preview"}
+                          {showcaseApplied ? "· saved" : "· preview"}
                         </span>
                       </span>
-                      {/* Interactive Dry-Run -> Apply tactile switch */}
                       <div className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/[0.04] p-0.5 font-mono text-[11px]">
                         <button
                           type="button"
@@ -1040,7 +857,7 @@ export function HomeView() {
                               : "text-zinc-400 hover:text-zinc-200",
                           )}
                         >
-                          Dry-Run
+                          Preview
                         </button>
                         <button
                           type="button"
@@ -1096,16 +913,16 @@ export function HomeView() {
                         <>
                           <span className="inline-flex items-center gap-1.5 font-mono text-[11px] text-emerald-300">
                             <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                            Snapshot saved: bak_9f4c2a (just now)
+                            Backup saved (undo anytime)
                           </span>
                           <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 font-mono text-[11px] font-semibold text-emerald-300">
-                            ✓ Written
+                            ✓ Saved
                           </span>
                         </>
                       ) : (
                         <>
-                          <span>No files written (--dry-run)</span>
-                          <span className="font-mono text-amber-300">Toggle Apply to preview commit</span>
+                          <span>Preview only — no files changed</span>
+                          <span className="font-mono text-amber-300">Click Apply to see saved state</span>
                         </>
                       )}
                     </div>
@@ -1125,16 +942,15 @@ export function HomeView() {
       <section className="mx-auto w-full max-w-6xl px-4 py-14 sm:px-6" aria-labelledby="explore-title">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-brand">/ One catalog, five ways in</p>
-            <h2 id="explore-title" className="mt-1 text-[26px] font-semibold tracking-tight sm:text-[30px]">
+            <h2 id="explore-title" className="text-[26px] font-semibold tracking-tight sm:text-[30px]">
               Explore the catalog
             </h2>
-            <p className="mt-1 max-w-[64ch] text-[13px] text-muted-foreground">
-              Browse top verified MCP servers and skills, filter by task, pick a starter bundle, or see what developers are installing right now.
+            <p className="mt-1 max-w-[64ch] text-[13.5px] text-muted-foreground">
+              Popular MCP servers, agent skills, and starter bundles ready to install in one command.
             </p>
           </div>
-          <Button variant="outline" className="group rounded-xl font-mono text-[12px] uppercase tracking-[0.06em]" onClick={() => navigate(exploreHash({ installable: "1" }))}>
-            <BracketLabel>Open full marketplace</BracketLabel>
+          <Button variant="outline" className="rounded-xl text-[13px] font-medium" onClick={() => navigate(exploreHash({ installable: "1" }))}>
+            Browse marketplace <ArrowRight className="h-3.5 w-3.5" />
           </Button>
         </div>
 
@@ -1185,15 +1001,7 @@ export function HomeView() {
         >
           {exploreTab === "ranked" && (
             <div>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="flex items-center gap-2 text-[12px] text-muted-foreground">
-                  <Trophy className="h-3.5 w-3.5 text-brand" /> Popular installable MCP servers and agent skills
-                </p>
-                <button type="button" onClick={() => navigate(exploreHash({ sort: "rank", installable: "1" }))} className="inline-flex items-center gap-1 text-[12.5px] font-medium text-brand hover:underline">
-                  Browse full catalog <ArrowRight className="h-3.5 w-3.5" />
-                </button>
-              </div>
-              <div className="mt-5 space-y-10">
+              <div className="space-y-10">
                 <TopRail
                   title="Top MCP Servers"
                   viewAllLabel="Browse all MCP servers"
@@ -1217,7 +1025,7 @@ export function HomeView() {
           {exploreTab === "goals" && (
             stats && stats.goalCounts.length > 0 ? (
               <div>
-                <p className="text-[12px] text-muted-foreground">The editorial taxonomy groups listings by what you are building. Pick a goal to filter the marketplace.</p>
+                <p className="text-[12.5px] text-muted-foreground">Pick a category to filter the marketplace by what you&apos;re building.</p>
                 <div className="mt-4 flex flex-wrap gap-2">
                   {stats.goalCounts
                     .filter(([goal]) => GOAL_LABELS[goal])
@@ -1314,7 +1122,7 @@ export function HomeView() {
 
           {exploreTab === "trending" && (
             <div>
-              <p className="text-[12px] text-muted-foreground">When local view counts are available, they are shown. Otherwise the shelf uses labeled upstream install or star metrics.</p>
+              <p className="text-[12.5px] text-muted-foreground">Most popular MCP servers and skills right now.</p>
               {(trending.length > 0 || recent.length > 0) ? (
                 <div className={`mt-4 grid gap-6 ${trending.length > 0 && recent.length > 0 ? "lg:grid-cols-2" : "grid-cols-1"}`}>
                   {trending.length > 0 && (
@@ -1375,259 +1183,75 @@ export function HomeView() {
         </div>
       </section>
 
-      {/* ----------------------- Band 4: Why Safe Bento Grid ----------------------- */}
+      {/* ----------------------- Band 4: Built to stay out of your way ----------------------- */}
       <section className="border-t border-border/60 bg-muted/15 py-16" aria-labelledby="compare-title">
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
-          <div className="max-w-[60ch]">
-            <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-brand">
-              / Why safe
-            </p>
-            <h2 id="compare-title" className="mt-1.5 text-[clamp(1.65rem,3vw,2.25rem)] font-semibold tracking-tight">
-              Built to touch your configs without breaking them.
-            </h2>
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div className="max-w-[58ch]">
+              <h2 id="compare-title" className="text-[clamp(1.6rem,3vw,2.15rem)] font-semibold tracking-tight">
+                Built to stay out of your way.
+              </h2>
+              <p className="mt-1.5 text-[14px] leading-relaxed text-muted-foreground">
+                Local-first, reversible, and checked before anything touches your setup.
+              </p>
+            </div>
+            <NavLink
+              to="/docs/security"
+              className="inline-flex items-center gap-1.5 text-[13.5px] font-semibold text-brand hover:underline"
+            >
+              Read security docs <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </NavLink>
           </div>
 
-          <div className="mt-8 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {/* Card 1: Interactive Surgical Diff with layoutId tabs */}
-            <motion.article
-              initial={{ opacity: 0, y: 18 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, amount: 0.2 }}
-              transition={{ duration: 0.44, ease: [0.22, 1, 0.36, 1] }}
-              className="flex min-w-0 flex-col justify-between rounded-2xl border border-border/75 bg-card p-5 transition-all duration-200 hover:-translate-y-1 hover:border-brand/50 hover:shadow-[0_18px_36px_-18px_rgba(16,185,129,0.28)] sm:p-6 lg:col-span-2"
-            >
-              <div>
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-brand">
-                    <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" /> Surgical writes, never rewrites
-                  </p>
-                  <div className="inline-flex rounded-lg border border-border/70 bg-muted/40 p-0.5 font-mono text-[10.5px]">
-                    {(
-                      [
-                        { id: "claude", label: "Claude Code" },
-                        { id: "codex", label: "Codex" },
-                        { id: "opencode", label: "OpenCode" },
-                      ] as const
-                    ).map((tab) => (
-                      <button
-                        key={tab.id}
-                        type="button"
-                        onClick={() => setBentoHost(tab.id)}
-                        className={cn(
-                          "relative rounded-md px-2.5 py-1 transition-colors",
-                          bentoHost === tab.id ? "font-semibold text-foreground" : "text-muted-foreground hover:text-foreground",
-                        )}
-                      >
-                        {bentoHost === tab.id && (
-                          <motion.span
-                            layoutId="bento-diff-tab"
-                            transition={{ type: "spring", stiffness: 460, damping: 34 }}
-                            className="absolute inset-0 rounded-md bg-card shadow-xs ring-1 ring-border/70"
-                            aria-hidden="true"
-                          />
-                        )}
-                        <span className="relative">{tab.label}</span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-                <h3 className="mt-2 text-[18px] font-semibold tracking-tight text-foreground">
-                  Updates your AI app safely without messing up your existing setup.
-                </h3>
-                <p className="mt-1.5 max-w-[56ch] text-[13.5px] leading-relaxed text-muted-foreground">
-                  Your comments and custom settings stay untouched. Switch apps to preview the exact lines LiteSPM adds.
-                </p>
-              </div>
-              <AnimatePresence mode="wait" initial={false}>
-                <motion.pre
-                  key={bentoHost}
-                  initial={{ opacity: 0, y: 6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -4 }}
-                  transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-                  className="mt-5 max-w-full overflow-x-auto rounded-xl border border-border/70 bg-[oklch(0.16_0.01_163)] p-4 font-mono text-[11.5px] leading-relaxed text-zinc-400"
-                >
-                  {bentoHost === "claude" && (
-                    <>
-                      <span className="block text-zinc-500">{"// ~/.claude.json"}</span>
-                      <span className="block opacity-60">{"  \"mcpServers\": {"}</span>
-                      <span className="block opacity-60">{"    \"local-db\": { \"command\": \"sqlite-mcp\" },"}</span>
-                      <span className="litespm-diff-line block border-l-2 border-emerald-400 pl-2 text-emerald-300">
-                        {"+   \"github\": { \"url\": \"https://api.githubcopilot.com/mcp/\" }"}
-                      </span>
-                      <span className="block opacity-60">{"  }"}</span>
-                    </>
-                  )}
-                  {bentoHost === "codex" && (
-                    <>
-                      <span className="block text-zinc-500">{"# ~/.codex/config.toml"}</span>
-                      <span className="block opacity-60">{"[mcp_servers.local_db]"}</span>
-                      <span className="block opacity-60">{"command = \"sqlite-mcp\""}</span>
-                      <span className="litespm-diff-line mt-1 block border-l-2 border-emerald-400 pl-2 text-emerald-300">
-                        {"+ [mcp_servers.github]\n+ url = \"https://api.githubcopilot.com/mcp/\""}
-                      </span>
-                    </>
-                  )}
-                  {bentoHost === "opencode" && (
-                    <>
-                      <span className="block text-zinc-500">{"// ~/.config/opencode/opencode.jsonc"}</span>
-                      <span className="block opacity-60">{"  // comments stay intact"}</span>
-                      <span className="block opacity-60">{"  \"mcp\": { \"servers\": {"}</span>
-                      <span className="litespm-diff-line block border-l-2 border-emerald-400 pl-2 text-emerald-300">
-                        {"+   \"github\": { \"type\": \"remote\", \"url\": \"https://api.githubcopilot.com/mcp/\" }"}
-                      </span>
-                      <span className="block opacity-60">{"  } }"}</span>
-                    </>
-                  )}
-                </motion.pre>
-              </AnimatePresence>
-            </motion.article>
-
-            {/* Card 2: Interactive SHA-256 Backup & Restore Replay */}
-            <motion.article
-              initial={{ opacity: 0, y: 18 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, amount: 0.2 }}
-              transition={{ duration: 0.44, delay: 0.08, ease: [0.22, 1, 0.36, 1] }}
-              className="flex min-w-0 flex-col justify-between rounded-2xl border border-border/75 bg-card p-5 transition-all duration-200 hover:-translate-y-1 hover:border-brand/50 hover:shadow-[0_18px_36px_-18px_rgba(16,185,129,0.28)] sm:p-6"
-            >
-              <div>
-                <p className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-brand">
-                  <Undo2 className="h-3.5 w-3.5" aria-hidden="true" /> Pre-image backup &amp; undo
-                </p>
-                <h3 className="mt-2 text-[18px] font-semibold tracking-tight text-foreground">
-                  Undo any change in one click or command.
-                </h3>
-                <p className="mt-1.5 text-[13.5px] leading-relaxed text-muted-foreground">
-                  Every change saves a backup first. If you edit the file yourself later, restore won&apos;t overwrite your work.
-                </p>
-              </div>
-              <div className="mt-5 space-y-2.5 rounded-xl border border-border/60 bg-muted/35 p-3.5 font-mono text-[11px]">
-                <div className="flex items-center justify-between">
-                  <span className="text-muted-foreground">state</span>
-                  <AnimatePresence mode="wait" initial={false}>
-                    <motion.span
-                      key={bentoBroken ? "broken" : "verified"}
-                      initial={{ opacity: 0, scale: 0.9 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      exit={{ opacity: 0, scale: 0.9 }}
-                      transition={{ duration: 0.16 }}
-                      className={cn(
-                        "rounded px-1.5 py-0.5 text-[10.5px] font-semibold",
-                        bentoBroken
-                          ? "bg-amber-500/15 text-amber-600 dark:text-amber-400"
-                          : "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400",
-                      )}
-                    >
-                      {bentoBroken ? "drifted · unverified" : "sha256:9f4c2a… ✓"}
-                    </motion.span>
-                  </AnimatePresence>
-                </div>
-                <div className="rounded-md bg-[oklch(0.16_0.01_163)] px-2.5 py-2 text-emerald-300">
-                  {bentoBroken ? "$ echo 'bad edit' >> ~/.claude.json" : "$ litespm restore --last"}
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setBentoBroken((v) => !v)}
-                  className="litespm-keycap inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-brand px-3 py-1.5 text-[11.5px] font-semibold text-brand-foreground hover:bg-brand/90"
-                >
-                  <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                  {bentoBroken ? "Restore verified backup" : "Simulate config drift"}
-                </button>
-              </div>
-            </motion.article>
-
-            {/* Card 3: Koyeb-inspired 1-to-52 Host Fan-Out SVG Circuit Pulses */}
-            <motion.article
-              initial={{ opacity: 0, y: 18 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, amount: 0.2 }}
-              transition={{ duration: 0.44, delay: 0.12, ease: [0.22, 1, 0.36, 1] }}
-              className="flex flex-col justify-between overflow-hidden rounded-2xl border border-border/75 bg-card p-6 transition-all duration-200 hover:-translate-y-1 hover:border-brand/50 hover:shadow-[0_18px_36px_-18px_rgba(16,185,129,0.28)] lg:col-span-3"
-            >
-              <div className="grid items-center gap-6 lg:grid-cols-[1fr_1.15fr]">
-                <div>
-                  <p className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-brand">
-                    <Cable className="h-3.5 w-3.5" aria-hidden="true" /> One command, {stats?.hosts ?? facts.hosts} hosts
-                  </p>
-                  <h3 className="mt-2 text-[18px] font-semibold tracking-tight text-foreground">
-                    Works with Claude, Cursor, Codex, and 50+ AI apps automatically.
-                  </h3>
-                  <p className="mt-1.5 text-[13.5px] leading-relaxed text-muted-foreground">
-                    No accounts, no tracking, free and open source. Everything runs locally on your machine.
-                  </p>
-                </div>
-
-                <div className="relative rounded-xl border border-border/70 bg-[oklch(0.14_0.01_163)] p-4">
-                  <div className="grid grid-cols-[auto_1fr_auto] items-center gap-3">
-                    <div className="rounded-lg border border-emerald-400/40 bg-emerald-500/15 px-3 py-2 font-mono text-[11px] font-semibold text-emerald-300 shadow-[0_0_24px_-6px_rgba(16,185,129,0.5)]">
-                      litespm.lock
-                    </div>
-
-                    <svg
-                      viewBox="0 0 180 120"
-                      className="h-28 w-full"
-                      aria-hidden="true"
-                      fill="none"
-                    >
-                      {[
-                        { d: "M0 60 C70 60, 100 12, 180 12", cls: "" },
-                        { d: "M0 60 C70 60, 100 36, 180 36", cls: "litespm-circuit-pulse-delay-1" },
-                        { d: "M0 60 L180 60", cls: "litespm-circuit-pulse-delay-2" },
-                        { d: "M0 60 C70 60, 100 84, 180 84", cls: "litespm-circuit-pulse-delay-3" },
-                        { d: "M0 60 C70 60, 100 108, 180 108", cls: "litespm-circuit-pulse-delay-4" },
-                      ].map((pathSpec, i) => (
-                        <React.Fragment key={i}>
-                          <path d={pathSpec.d} stroke="rgba(255,255,255,0.12)" strokeWidth="1.5" />
-                          <path
-                            d={pathSpec.d}
-                            stroke="#34d399"
-                            strokeWidth="2"
-                            strokeLinecap="round"
-                            className={`litespm-circuit-pulse ${pathSpec.cls}`}
-                          />
-                        </React.Fragment>
-                      ))}
-                    </svg>
-
-                    <div className="flex flex-col gap-1.5 font-mono text-[10.5px]">
-                      {[
-                        { host: "Claude Code", fmt: "JSON" },
-                        { host: "Codex", fmt: "TOML" },
-                        { host: "OpenCode", fmt: "JSONC" },
-                        { host: "Cursor", fmt: "JSON" },
-                        { host: "Gemini CLI", fmt: "JSON" },
-                      ].map((item) => (
-                        <span
-                          key={item.host}
-                          className="inline-flex items-center justify-between gap-2 rounded-md border border-white/10 bg-white/[0.04] px-2.5 py-1 text-zinc-200"
-                        >
-                          <span>{item.host}</span>
-                          <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[9.5px] font-semibold text-emerald-300">
-                            {item.fmt}
-                          </span>
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </motion.article>
+          <div className="mt-8 grid gap-4 md:grid-cols-3">
+            <div className="rounded-2xl border border-border/75 bg-card p-6">
+              <p className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-brand">
+                <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" /> Checked before install
+              </p>
+              <h3 className="mt-2 text-[17px] font-semibold tracking-tight text-foreground">
+                Warns you before adding risky tools.
+              </h3>
+              <p className="mt-1.5 text-[13.5px] leading-relaxed text-muted-foreground">
+                LiteSPM checks packages offline for suspicious commands or unexpected changes after install, and lets you review before continuing.
+              </p>
+            </div>
+            <div className="rounded-2xl border border-border/75 bg-card p-6">
+              <p className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-brand">
+                <Undo2 className="h-3.5 w-3.5" aria-hidden="true" /> Automatic backups
+              </p>
+              <h3 className="mt-2 text-[17px] font-semibold tracking-tight text-foreground">
+                Undo any install in one command.
+              </h3>
+              <p className="mt-1.5 text-[13.5px] leading-relaxed text-muted-foreground">
+                Every install saves a backup first while keeping your custom settings untouched. Run <code className="font-mono text-foreground/90">litespm undo</code> anytime to revert.
+              </p>
+            </div>
+            <div className="rounded-2xl border border-border/75 bg-card p-6">
+              <p className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-brand">
+                <Cable className="h-3.5 w-3.5" aria-hidden="true" /> 100% local &amp; open source
+              </p>
+              <h3 className="mt-2 text-[17px] font-semibold tracking-tight text-foreground">
+                No account, no cloud proxy.
+              </h3>
+              <p className="mt-1.5 text-[13.5px] leading-relaxed text-muted-foreground">
+                Tools connect directly from your AI app. Everything stays on your machine with zero telemetry.
+              </p>
+            </div>
           </div>
         </div>
       </section>
 
-      {/* --------------------- Band 5: One command, 50 hosts (SVG + Dual Marquee) --------------------- */}
-      <section className="border-t border-border/60 py-16" aria-labelledby="agents-strip-title">
+      {/* --------------------- Band 5: Supported AI apps (Dual Marquee) --------------------- */}
+      <section className="border-t border-border/60 py-14" aria-labelledby="agents-strip-title">
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
-              <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-brand">
-                / One command, {stats?.hosts ?? facts.hosts} MCP hosts
-              </p>
-              <h2 id="agents-strip-title" className="mt-1.5 text-[clamp(1.6rem,3vw,2.15rem)] font-semibold tracking-tight">
-                Works with the AI agents you already use.
+              <h2 id="agents-strip-title" className="text-[clamp(1.5rem,2.8vw,2rem)] font-semibold tracking-tight">
+                Works with 50+ AI apps.
               </h2>
+              <p className="mt-1 text-[13.5px] text-muted-foreground">
+                Claude Code, Cursor, Codex, Gemini CLI, Zed, Windsurf, and more.
+              </p>
             </div>
             <div className="flex items-center gap-3">
               <button
@@ -1637,79 +1261,22 @@ export function HomeView() {
                 className="inline-flex items-center gap-1.5 rounded-lg border border-border/70 bg-card px-2.5 py-1.5 text-[12px] font-medium text-muted-foreground transition-colors hover:border-brand/40 hover:text-foreground"
               >
                 {marqueePaused ? <Play className="h-3.5 w-3.5 text-brand" /> : <Pause className="h-3.5 w-3.5 text-brand" />}
-                {marqueePaused ? "Resume marquee" : "Pause marquee"}
+                {marqueePaused ? "Resume" : "Pause"}
               </button>
               <NavLink
                 to="/agents"
                 className="inline-flex items-center gap-1.5 text-[13.5px] font-semibold text-brand hover:underline"
               >
-                View all {stats?.hosts ?? facts.hosts} agents <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                View all apps <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </NavLink>
             </div>
           </div>
 
-          {/* Animated SVG connection lines (stroke-dashoffset / pathLength on viewport entry) */}
-          <div className="mt-8 rounded-2xl border border-border/70 bg-card/70 p-5 sm:p-6">
-            <div className="grid items-center gap-4 lg:grid-cols-[200px_1fr_260px] lg:gap-0">
-              <div className="flex items-center justify-center rounded-xl border border-brand/40 bg-brand-soft/60 px-4 py-3 font-mono text-[13px] font-semibold text-brand shadow-xs">
-                <Terminal className="mr-2 h-4 w-4 shrink-0" aria-hidden="true" />
-                litespm install
-              </div>
-
-              <svg
-                viewBox="0 0 360 120"
-                preserveAspectRatio="none"
-                className="hidden h-[112px] w-full overflow-visible lg:block"
-                aria-hidden="true"
-              >
-                {[
-                  "M 0 60 C 120 60, 180 18, 360 18",
-                  "M 0 60 C 120 60, 180 60, 360 60",
-                  "M 0 60 C 120 60, 180 102, 360 102",
-                ].map((d, idx) => (
-                  <g key={d}>
-                    <path d={d} fill="none" stroke="currentColor" strokeWidth="1.5" className="text-border/60" />
-                    <motion.path
-                      d={d}
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      className="text-emerald-500"
-                      initial={{ pathLength: 0, opacity: 0.35 }}
-                      whileInView={{ pathLength: 1, opacity: 1 }}
-                      viewport={{ once: true, amount: 0.4 }}
-                      transition={{ duration: 0.75, delay: idx * 0.14, ease: "easeOut" }}
-                    />
-                  </g>
-                ))}
-              </svg>
-
-              <div className="space-y-2 font-mono text-[11.5px]">
-                {[
-                  { host: "Claude Code", path: "~/.claude.json", fmt: "JSON" },
-                  { host: "OpenAI Codex", path: "~/.codex/config.toml", fmt: "TOML" },
-                  { host: "Cursor", path: "~/.cursor/mcp.json", fmt: "JSON" },
-                ].map((target) => (
-                  <div
-                    key={target.path}
-                    className="flex items-center justify-between gap-2 rounded-lg border border-border/70 bg-background px-3 py-2"
-                  >
-                    <span className="truncate text-foreground/90">{target.path}</span>
-                    <span className="shrink-0 rounded bg-brand-soft px-1.5 py-0.5 text-[10px] font-semibold text-brand">
-                      {target.fmt}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          {/* Accessible Dual-Row Host Marquee (pauses on hover, focus-within, button, and reduced-motion) */}
+          {/* Accessible Dual-Row Host Marquee */}
           <div
             role="region"
             className={cn("marquee mt-7 space-y-2.5 overflow-hidden py-1", marqueePaused && "marquee-paused")}
-            aria-label={`${stats?.hosts ?? facts.hosts} published MCP host adapters`}
+            aria-label="Supported AI apps"
           >
             <div className="marquee-track gap-2.5">
               {[...MARQUEE_ROW_A, ...MARQUEE_ROW_A].map((host, idx) => (
@@ -1719,16 +1286,11 @@ export function HomeView() {
                   aria-hidden={idx >= MARQUEE_ROW_A.length ? true : undefined}
                   tabIndex={idx >= MARQUEE_ROW_A.length ? -1 : undefined}
                   className={cn(
-                    "inline-flex shrink-0 items-center gap-2 rounded-xl border border-border/70 bg-card px-3.5 py-2 text-[13px] font-medium text-foreground/90 transition-colors hover:border-brand/50 hover:text-brand",
+                    "inline-flex shrink-0 items-center rounded-xl border border-border/70 bg-card px-3.5 py-2 text-[13px] font-medium text-foreground/90 transition-colors hover:border-brand/50 hover:text-brand",
                     idx >= MARQUEE_ROW_A.length && "marquee-dup",
                   )}
                 >
-                  <span>{host.name}</span>
-                  {host.format && (
-                    <span className="rounded bg-muted/60 px-1.5 py-0.5 font-mono text-[9.5px] uppercase text-muted-foreground">
-                      {host.format}
-                    </span>
-                  )}
+                  <span>{host.name.replace(/\s*\([^)]*\)\s*$/, "")}</span>
                 </NavLink>
               ))}
             </div>
@@ -1740,16 +1302,11 @@ export function HomeView() {
                   aria-hidden={idx >= MARQUEE_ROW_B.length ? true : undefined}
                   tabIndex={idx >= MARQUEE_ROW_B.length ? -1 : undefined}
                   className={cn(
-                    "inline-flex shrink-0 items-center gap-2 rounded-xl border border-border/70 bg-card px-3.5 py-2 text-[13px] font-medium text-foreground/90 transition-colors hover:border-brand/50 hover:text-brand",
+                    "inline-flex shrink-0 items-center rounded-xl border border-border/70 bg-card px-3.5 py-2 text-[13px] font-medium text-foreground/90 transition-colors hover:border-brand/50 hover:text-brand",
                     idx >= MARQUEE_ROW_B.length && "marquee-dup",
                   )}
                 >
-                  <span>{host.name}</span>
-                  {host.format && (
-                    <span className="rounded bg-muted/60 px-1.5 py-0.5 font-mono text-[9.5px] uppercase text-muted-foreground">
-                      {host.format}
-                    </span>
-                  )}
+                  <span>{host.name.replace(/\s*\([^)]*\)\s*$/, "")}</span>
                 </NavLink>
               ))}
             </div>
@@ -1757,51 +1314,27 @@ export function HomeView() {
         </div>
       </section>
 
-      {/* ----------------------- P2: Security Moat & FAQ ----------------------- */}
-      <section className="border-t border-border/60 py-14" aria-labelledby="security-moat-title">
+      {/* ----------------------- FAQ ----------------------- */}
+      <section className="border-t border-border/60 py-14" aria-label="Frequently asked questions">
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
-          <div className="grid gap-4 md:grid-cols-2">
-            <div className="rounded-2xl border border-border/75 bg-card p-6">
-              <p className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-brand">
-                <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" /> Pre-install static risk scanner
-              </p>
-              <h3 id="security-moat-title" className="mt-2 text-[17px] font-semibold tracking-tight text-foreground">
-                Checks every tool for risky behavior before installing.
-              </h3>
-              <p className="mt-1.5 text-[13px] leading-relaxed text-muted-foreground">
-                Before any tool is added, LiteSPM scans it offline for suspicious commands, hidden characters, or unpinned packages and warns you first.
-              </p>
-            </div>
-            <div className="rounded-2xl border border-border/75 bg-card p-6">
-              <p className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-brand">
-                <BadgeCheck className="h-3.5 w-3.5" aria-hidden="true" /> Rug-pull tool fingerprinting
-              </p>
-              <h3 className="mt-2 text-[17px] font-semibold tracking-tight text-foreground">
-                Warns you if a tool changes unexpectedly after you install it.
-              </h3>
-              <p className="mt-1.5 text-[13px] leading-relaxed text-muted-foreground">
-                If a remote tool quietly changes what it does or what it asks for after install, LiteSPM flags the change so you can review or undo it.
-              </p>
-            </div>
-          </div>
-
-          <div className="mt-10 grid items-start gap-3 sm:grid-cols-2">
+          <h2 className="text-[20px] font-semibold tracking-tight">Common questions</h2>
+          <div className="mt-5 grid items-start gap-3 sm:grid-cols-2">
             {[
               {
-                q: "Does LiteSPM phone home or proxy my MCP traffic?",
-                a: "No. Searches run against a local SQLite FTS5 index, there is zero telemetry, and MCP servers connect directly from your agent host using its own native config.",
+                q: "Does LiteSPM track usage or proxy my traffic?",
+                a: "No. Everything runs locally on your machine with zero telemetry. Your AI apps connect directly to your installed tools.",
               },
               {
-                q: "What happens if I edit an agent config file manually later?",
-                a: "Every install saves a pre-image SHA-256 backup. If you later edit that file, remove and restore detect the change and refuse to overwrite your edits unless forced.",
+                q: "What happens if I edit my settings manually later?",
+                a: "LiteSPM detects manual edits and won't overwrite your changes when you remove or undo a tool.",
               },
               {
                 q: "Which AI apps are supported?",
-                a: "Over 50 AI coding apps including Claude Code, Cursor, Codex, Gemini CLI, OpenCode, Cline, Zed, and GitHub Copilot. See the full list and release notes on the Agents page.",
+                a: "Over 50 AI coding apps including Claude Code, Cursor, Codex, Gemini CLI, OpenCode, Cline, Zed, and GitHub Copilot.",
               },
               {
                 q: "Do I need Node.js to run LiteSPM?",
-                a: "No. npm/npx work if you already have Node 18+, or use the curl / PowerShell tabs in the hero for a standalone native binary with Sigstore verification.",
+                a: "No. You can install with npm if you already have Node, or use the curl or PowerShell command for a standalone binary.",
               },
             ].map((item) => (
               <details
@@ -1823,14 +1356,11 @@ export function HomeView() {
       <section className="border-t border-border/60 bg-muted/15">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-6 px-4 py-12 sm:px-6">
           <div>
-            <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-brand">
-              / Ready in 10 seconds
-            </p>
-            <h2 className="mt-1.5 text-[24px] font-semibold tracking-tight sm:text-[27px]">
-              Find it, add it, use it in any AI app.
+            <h2 className="text-[24px] font-semibold tracking-tight sm:text-[27px]">
+              Install your first tool in 10 seconds.
             </h2>
-            <p className="mt-1.5 max-w-[56ch] text-[13.5px] text-muted-foreground">
-              Install the CLI once, pick from {counts ? formatFull(counts.all) : formatFull(facts.listings)} indexed listings ({stats ? formatFull(stats.installable) : "55,113"} installable) across {stats?.hosts ?? facts.hosts} MCP hosts, and restore from a saved backup unless later edits block it.
+            <p className="mt-1.5 max-w-[54ch] text-[13.5px] text-muted-foreground">
+              Free, open source, and works with 50+ AI apps out of the box.
             </p>
           </div>
           <div className="flex flex-col gap-3">
@@ -1860,16 +1390,16 @@ export function HomeView() {
 
 const UNDO_SNAPSHOTS = [
   {
-    id: "bak_9f4c2a",
-    label: "bak_9f4c2a · Before Context7 MCP",
+    id: "backup-2",
+    label: "Before Context7",
     when: "Just now",
-    summary: "Reverted ~/.claude.json and ~/.codex/config.toml byte-for-byte with comments intact.",
+    summary: "Restored Claude Code and Codex settings with your custom changes intact.",
   },
   {
-    id: "bak_8e1b04",
-    label: "bak_8e1b04 · Before GitHub MCP",
+    id: "backup-1",
+    label: "Before GitHub",
     when: "2h ago",
-    summary: "Reverted ~/.claude.json and ~/.cursor/mcp.json byte-for-byte (verified no later edits).",
+    summary: "Restored Claude Code and Cursor settings cleanly.",
   },
 ] as const;
 
@@ -1881,10 +1411,10 @@ function UndoSnapshotDemo() {
     <div>
       <div className="flex items-center justify-between border-b border-white/10 pb-3">
         <span className="font-mono text-[12px] text-zinc-200">
-          litespm restore {active.id}
+          litespm undo
         </span>
-        <span className="sha-badge-pulse rounded-full border border-emerald-400/35 bg-emerald-500/15 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-emerald-300">
-          SHA-256 matched
+        <span className="rounded-full border border-emerald-400/35 bg-emerald-500/15 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-emerald-300">
+          Backup ready
         </span>
       </div>
       <div className="mt-4 space-y-2.5">
@@ -1924,13 +1454,20 @@ function UndoSnapshotDemo() {
 
 function cleanSkillSummary(summary?: string | null): string {
   if (!summary) return "";
-  const trimmed = summary.trim();
+  let trimmed = summary.trim();
   if (/^you\s+must\s+use\s+this\b/i.test(trimmed)) {
     const afterDash = trimmed.split(/\s+[—-]\s+/)[1];
     if (afterDash && afterDash.trim().length > 12) {
-      return afterDash.trim().replace(/^./, (c) => c.toUpperCase());
+      trimmed = afterDash.trim().replace(/^./, (c) => c.toUpperCase());
+    } else {
+      trimmed = trimmed.replace(/^you\s+must\s+use\s+this\s+(?:before|when|for|to)\s+/i, "Use for ");
     }
-    return trimmed.replace(/^you\s+must\s+use\s+this\s+(?:before|when|for|to)\s+/i, "Use for ");
+  }
+  // Clean up mid-word truncated ellipses from catalog snippets (e.g. "other sta…" -> "other…")
+  if (trimmed.endsWith("…") || trimmed.endsWith("...")) {
+    const stripped = trimmed.replace(/(?:…|\.\.\.)$/, "").trimEnd();
+    const cleanWords = stripped.replace(/\s+[a-zA-Z0-9_-]{1,5}$/, "").replace(/[,;:\-–—]+$/, "").trimEnd();
+    if (cleanWords.length > 24) return `${cleanWords}…`;
   }
   return trimmed;
 }
@@ -1998,8 +1535,9 @@ function TopRail({
         {items.map((hit, idx) => {
           const name = displayPackageName(hit.name);
           const initial = (name.replace(/^[^a-zA-Z0-9]+/, "").charAt(0) || "L").toUpperCase();
-          const categoryLabel = hit.goal ? (GOAL_LABELS[hit.goal] ?? hit.category) : hit.category;
-          const shortCategory = (categoryLabel.split("&")[0]?.trim() || hit.category || "Tools").toUpperCase();
+          const categoryLabel = hit.goal && hit.goal !== "other" ? (GOAL_LABELS[hit.goal] ?? hit.category) : hit.category;
+          const rawCat = (categoryLabel.split("&")[0]?.trim() || hit.category || "").toUpperCase();
+          const showExtraCategory = rawCat !== "" && rawCat !== "OTHER" && rawCat !== "TOOLS";
           return (
             <motion.button
               key={hit.id}
@@ -2048,16 +1586,10 @@ function TopRail({
 
               <div className="mt-4 flex items-center justify-between gap-2 pt-1">
                 <div className="flex min-w-0 items-center gap-1.5">
-                  <span className="truncate rounded-full border border-border/80 bg-muted/30 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">
-                    {shortCategory}
-                  </span>
-                  {hit.installable && (
-                    <span
-                      className="inline-flex shrink-0 items-center gap-1 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-400"
-                      title="Installable with one command"
-                    >
-                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
-                      Installable
+                  <KindBadge kind={hit.kind} />
+                  {showExtraCategory && (
+                    <span className="truncate rounded-full border border-border/80 bg-muted/30 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">
+                      {rawCat}
                     </span>
                   )}
                 </div>

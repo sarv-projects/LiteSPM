@@ -45,3 +45,25 @@ func TestRegistryMatchesWebBundleSource(t *testing.T) {
 		}
 	}
 }
+
+func TestFilterByKind(t *testing.T) {
+	items, ok := Items("full-stack-web-dev")
+	if !ok {
+		t.Fatal("full-stack-web-dev missing")
+	}
+	all, err := FilterByKind(items, "all")
+	if err != nil || len(all) != len(items) {
+		t.Fatalf("all filter got %d, err=%v", len(all), err)
+	}
+	mcps, err := FilterByKind(items, "mcp")
+	if err != nil || len(mcps) == 0 || len(mcps) >= len(items) {
+		t.Fatalf("mcp filter got %d, err=%v", len(mcps), err)
+	}
+	skills, err := FilterByKind(items, "skills")
+	if err != nil || len(skills) == 0 || len(mcps)+len(skills) != len(items) {
+		t.Fatalf("skills filter got %d, err=%v", len(skills), err)
+	}
+	if _, err := FilterByKind(items, "bogus"); err == nil {
+		t.Fatal("expected error for invalid --only value")
+	}
+}

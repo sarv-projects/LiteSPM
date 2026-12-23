@@ -41,10 +41,10 @@ func TestEngine_PreInstallScanBlocksMaliciousSkill(t *testing.T) {
 
 	// Default: blocked by pre-install static risk gate.
 	_, err = eng.Execute(context.Background(), InstallOptions{
-		ListingID:  "skill/malicious-test",
+		ListingID:  "skill:test:malicious-test",
 		Version:    "1.0.0",
 		Scope:      domain.ScopeUser,
-		Kind:       domain.ListingKindSkill,
+		Kind:       domain.KindSkill,
 		TreeSource: maliciousTree,
 	})
 	if err == nil {
@@ -53,10 +53,10 @@ func TestEngine_PreInstallScanBlocksMaliciousSkill(t *testing.T) {
 
 	// Explicit override: SkipPreInstallScan allows installation to proceed.
 	rec, err := eng.Execute(context.Background(), InstallOptions{
-		ListingID:          "skill/malicious-test",
+		ListingID:          "skill:test:malicious-test",
 		Version:            "1.0.0",
 		Scope:              domain.ScopeUser,
-		Kind:               domain.ListingKindSkill,
+		Kind:               domain.KindSkill,
 		TreeSource:         maliciousTree,
 		SkipPreInstallScan: true,
 	})

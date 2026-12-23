@@ -80,53 +80,37 @@ export function InsightsView({ initial }: { initial?: InsightsResponse } = {}) {
           AI Agent Ecosystem Analytics.
         </h1>
         <p className="mt-3 text-[14.5px] leading-relaxed text-muted-foreground">
-          Catalog snapshot analytics, publisher verification metrics, and compatibility stats across {formatFull(t.unique)} unique capabilities (snapshot {formatDate(data.release.createdAt)}).
-          Every metric is computed directly over the catalog dataset with cryptographic release pinning — no runtime usage or download telemetry is collected.
+          Ecosystem metrics across {formatFull(t.unique)} tools and skills (updated {formatDate(data.release.createdAt)}). Computed directly from the public catalog with zero usage telemetry.
         </p>
       </div>
 
-      {/* Release card */}
-      <motion.section
-        initial={{ opacity: 0, y: 8 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="mt-8 rounded-2xl border border-border/70 bg-card p-5"
-        aria-labelledby="release-title"
-      >
-        <h2 id="release-title" className="flex items-center gap-2 text-[15px] font-semibold">
-          <GitBranch className="h-4 w-4 text-brand" /> Release manifest
-        </h2>
-        <div className="mt-3 grid gap-x-8 sm:grid-cols-2">
+      {/* Totals */}
+      <div className="mt-8 grid grid-cols-2 gap-3 md:grid-cols-4">
+        <Stat value={formatFull(t.unique)} label="Total tools" hint="Deduplicated catalog listings" />
+        <Stat value={formatFull(t.installable)} label="Installable" hint={`${(installShare * 100).toFixed(1)}% of the catalog`} />
+        <Stat value={formatFull(t.publishers)} label="Publishers" />
+        <Stat value={formatFull(t.duplicatesRemoved)} label="Duplicates merged" hint={`${formatFull(t.raw)} indexed sources`} />
+      </div>
+
+      {/* Collapsible snapshot details */}
+      <details className="mt-5 rounded-2xl border border-border/70 bg-card px-5 py-3.5 text-[13px]">
+        <summary className="flex cursor-pointer list-none items-center gap-2 font-medium text-muted-foreground hover:text-foreground">
+          <GitBranch className="h-4 w-4 text-brand" /> Snapshot &amp; release details ({data.release.releaseId})
+        </summary>
+        <div className="mt-3 grid gap-x-8 border-t border-border/50 pt-3 sm:grid-cols-2">
           <dl>
             <FactRow label="Release id">
               <code className="font-mono text-[11.5px]">{data.release.releaseId}</code>
             </FactRow>
             <FactRow label="Sequence">{data.release.sequence}</FactRow>
-            <FactRow label="Created">{formatDate(data.release.createdAt)}</FactRow>
+            <FactRow label="Updated">{formatDate(data.release.createdAt)}</FactRow>
           </dl>
           <dl>
-            <FactRow label="Raw rows">{formatFull(t.raw)}</FactRow>
-            <FactRow label="Unique listings">{formatFull(t.unique)}</FactRow>
-            <FactRow label="Manifest digest">
-              <code className="font-mono text-[10.5px]">
-                {data.release.manifestDigest.slice(0, 24)}…
-              </code>
-            </FactRow>
-            <FactRow label="Dataset digest">
-              <code className="font-mono text-[10.5px]">
-                {data.release.datasetDigest.slice(0, 24)}…
-              </code>
-            </FactRow>
+            <FactRow label="Indexed sources">{formatFull(t.raw)}</FactRow>
+            <FactRow label="Total tools">{formatFull(t.unique)}</FactRow>
           </dl>
         </div>
-      </motion.section>
-
-      {/* Totals */}
-      <div className="mt-6 grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Stat value={formatFull(t.unique)} label="Unique listings" hint="Deduplicated canonical packages" />
-        <Stat value={formatFull(t.installable)} label="Installable" hint={`${(installShare * 100).toFixed(1)}% of the catalog`} />
-        <Stat value={formatFull(t.publishers)} label="Publishers" />
-        <Stat value={formatFull(t.duplicatesRemoved)} label="Duplicates merged" hint={`${formatFull(t.raw)} raw rows in`} />
-      </div>
+      </details>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
         {/* By kind */}
@@ -168,8 +152,8 @@ export function InsightsView({ initial }: { initial?: InsightsResponse } = {}) {
         {/* By goal */}
         <ChartCard
           icon={PackageSearch}
-          title="By goal — LiteSPM's editorial taxonomy"
-          note="Task-shaped groups mapped from each row's own text. 'Other' is the honest remainder, never hidden."
+          title="By use case"
+          note="Tools grouped by what they help you do."
           className="lg:col-span-2"
         >
           <div className="grid gap-x-8 md:grid-cols-2">
@@ -209,7 +193,7 @@ export function InsightsView({ initial }: { initial?: InsightsResponse } = {}) {
         </ChartCard>
 
         {/* Top publishers */}
-        <ChartCard icon={Users} title="Top publishers" note="By published rows after dedupe.">
+        <ChartCard icon={Users} title="Top publishers" note="Most published tools.">
           {data.topPublishers.map((bar) => (
             <InsightBarRow
               key={bar.label}
@@ -235,7 +219,7 @@ export function InsightsView({ initial }: { initial?: InsightsResponse } = {}) {
         </ChartCard>
 
         {/* Verification */}
-        <ChartCard icon={ShieldCheck} title="Publisher verification" note="Official publisher status across catalog rows.">
+        <ChartCard icon={ShieldCheck} title="Publisher verification" note="Verified publishers vs. community authors.">
           <InsightBarRow
             label="Verified Publishers"
             value={data.totals.verifiedPublisherRows}
@@ -252,9 +236,9 @@ export function InsightsView({ initial }: { initial?: InsightsResponse } = {}) {
       {/* Host leaderboard */}
       <section className="mt-10" aria-labelledby="hosts-title">
         <SectionHeading
-          eyebrow="Hosts"
-          title={<span id="hosts-title">The host leaderboard</span>}
-          description="Agent hosts in a fixed editorial order (not a measured usage or download ranking), with compatible package counts and configuration paths for each supported agent."
+          eyebrow="Apps"
+          title={<span id="hosts-title">Supported AI apps</span>}
+          description="Compatible tool counts and config paths for each supported AI app."
         />
         <div className="mt-6 overflow-x-auto rounded-2xl border border-border/70 bg-card">
           <table className="w-full min-w-[760px] text-left text-[12.5px]">
@@ -360,7 +344,7 @@ function ChartCard({
 function installabilityLabelPretty(value: string): string {
   switch (value) {
     case "metadata_verified":
-      return "Metadata verified";
+      return "Ready to install";
     case "runtime_verified":
       return "Runtime verified";
     case "litespm_tested":

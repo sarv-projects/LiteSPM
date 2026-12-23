@@ -141,8 +141,9 @@ export function parsePath(fullPath: string, searchStr: string = ""): Route {
     if (!params.has("installable") && !q.installability) {
       q.installable = "1";
     }
-    // `tab` is canonical; the old `/explore?kind=mcp` spelling still resolves.
-    const rawTab = params.get("tab");
+    // `tab` is canonical; `/marketplace/<tab>` and `/explore?kind=mcp` also resolve.
+    const pathTab = parts[1] && (MARKETPLACE_TABS as string[]).includes(parts[1]) ? parts[1] : null;
+    const rawTab = params.get("tab") ?? pathTab;
     let tab: MarketplaceTab = (MARKETPLACE_TABS as string[]).includes(rawTab ?? "")
       ? (rawTab as MarketplaceTab)
       : tabForKind(params.get("kind") ?? undefined);

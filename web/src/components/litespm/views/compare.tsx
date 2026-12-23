@@ -119,7 +119,7 @@ export function CompareView({ keys }: { keys: string[] }) {
             Packages, side by side
           </h1>
           <p className="mt-1 text-[13px] text-muted-foreground">
-            {activeKeys.length} of 4 slots used. Stage packages from any card&apos;s compare icon,
+            {activeKeys.length} of 4 slots used. Add packages from any card&apos;s compare icon,
             or search below.
           </p>
         </div>
@@ -181,9 +181,9 @@ export function CompareView({ keys }: { keys: string[] }) {
       {activeKeys.length === 0 && !loading && (
         <div className="mt-10 rounded-2xl border border-dashed border-border/70 p-10 sm:p-14 text-center">
           <GitCompareArrows className="mx-auto h-9 w-9 text-muted-foreground/40" />
-          <p className="mt-4 text-[15px] font-medium">Nothing staged yet.</p>
+          <p className="mt-4 text-[15px] font-medium">No packages selected yet.</p>
           <p className="mx-auto mt-1 max-w-[48ch] text-[13px] leading-relaxed text-muted-foreground">
-            Stage packages from any card&apos;s compare icon in Marketplace, search above, or try one of the popular comparisons below.
+            Add packages from any card&apos;s compare icon in Marketplace, search above, or try one of the popular comparisons below.
           </p>
 
           <div className="mt-6 flex flex-wrap items-center justify-center gap-2">

@@ -10,7 +10,6 @@ import { displayPackageName, formatFull, formatCompact } from "@/lib/litespm/for
 import { useWatchlist } from "@/lib/litespm/hooks";
 import type { CatalogHit } from "@/lib/litespm/types";
 import { shellArg } from "@/lib/litespm/shell";
-import facts from "@/lib/litespm/site-facts.json";
 import { NavLink } from "./nav-link";
 import { AvailabilityBadge, KindBadge } from "./primitives";
 
@@ -157,10 +156,10 @@ export function PackageCard({
             action buttons sit above it with `relative z-10`. */}
         <NavLink
           to={href}
+          aria-label={`${displayPackageName(hit.name)} (${hit.kind})`}
           className="after:absolute after:inset-0 after:content-[''] focus-visible:outline-offset-4"
         >
           {displayPackageName(hit.name)}
-          <span className="sr-only"> — {hit.kind}</span>
         </NavLink>
       </h3>
       <p className="mt-1 line-clamp-2 text-[12.5px] leading-relaxed text-muted-foreground">
@@ -169,14 +168,16 @@ export function PackageCard({
 
       <div className="mt-3 flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
         <div className="flex min-w-0 items-center gap-2">
-          <AvailabilityBadge installable={hit.installable} label={hit.installable ? "Installable" : "Discovery only"} />
+          {!hit.installable && (
+            <AvailabilityBadge installable={false} label="Discovery only" />
+          )}
           {hit.category && (
             <span className="truncate text-[11px] text-muted-foreground/85">
               {hit.category}
             </span>
           )}
         </div>
-        {hit.installable && (
+        {hit.installable && (incompatibleAgent || selectedAgent || requiredPluginHost) && (
           <span
             className={cn(
               "shrink-0 font-mono text-[10.5px] font-medium whitespace-nowrap",
@@ -189,13 +190,7 @@ export function PackageCard({
               ? `Ready for ${selectedAgent}`
               : requiredPluginHost
               ? `${requiredPluginHost.label} only`
-              : hit.kind === "skill"
-              ? `${facts.skillTargets} skill targets`
-              : hit.kind === "plugin"
-              ? "Portable hosts"
-              : hit.transport && hit.transport.toLowerCase() !== "stdio"
-              ? `${facts.remoteHosts} remote hosts`
-              : `${facts.hosts} hosts`}
+              : ""}
           </span>
         )}
       </div>
@@ -220,10 +215,10 @@ export function PackageCard({
               })
               .catch(() => {});
           }}
-          className="relative z-10 mt-3 flex min-h-[34px] w-full items-center justify-between gap-2 rounded-lg border border-border/60 bg-muted/30 px-2.5 py-1.5 text-left font-mono text-[11px] text-muted-foreground transition-colors hover:border-brand/40 hover:text-foreground"
+          className="relative z-10 mt-3 flex min-h-[34px] w-full items-center justify-between gap-2 rounded-lg border border-border/60 bg-muted/30 px-2.5 py-1.5 text-left text-[11.5px] font-medium text-muted-foreground transition-colors hover:border-brand/40 hover:text-foreground"
         >
           <span className="min-w-0 truncate">
-            <span className="text-brand">$</span> {installCmd}
+            {copied ? "Copied install command" : "Copy install command"}
           </span>
           {copied ? (
             <Check className="h-3.5 w-3.5 shrink-0 text-brand" aria-hidden="true" />
