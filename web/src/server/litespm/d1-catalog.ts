@@ -324,6 +324,23 @@ function dedupeSearchHits(items: CatalogHit[]): CatalogHit[] {
   return out;
 }
 
+function isTestSpamHit(hit: CatalogHit): boolean {
+  const n = hit.name.toLowerCase();
+  const id = hit.id.toLowerCase();
+  return n.includes("_test_mcp") || n.includes("my_test") || n.includes("-test_m") || id.includes("badroobot");
+}
+
+function demoteTestSpam(items: CatalogHit[], allowTestSpam: boolean): CatalogHit[] {
+  if (allowTestSpam) return items;
+  const clean: CatalogHit[] = [];
+  const spam: CatalogHit[] = [];
+  for (const item of items) {
+    if (isTestSpamHit(item)) spam.push(item);
+    else clean.push(item);
+  }
+  return spam.length > 0 ? [...clean, ...spam] : clean;
+}
+
 function orderBySql(
   sort: CatalogQuery["sort"],
   hasFts: boolean,
@@ -332,6 +349,26 @@ function orderBySql(
   readPdfIntent = false,
   preferredKind: "mcp" | "skill" | "plugin" | null = null,
 ): { sql: string; params: unknown[] } {
+  // Non-FTS browse queries MUST match the existing composite indexes
+  // (installable, rankScore DESC), (kind, installable, rankScore DESC),
+  // (installable, stars DESC, rankScore DESC), (kind, installable, stars DESC, rankScore DESC)
+  // so SQLite reads ~LIMIT rows instead of full-scanning 68,933 rows.
+  if (!hasFts && !exactSlug && !readPdfIntent && !preferredKind) {
+    switch (sort) {
+      case "name":
+        return { sql: `ORDER BY lower(c."name") ASC`, params: [] };
+      case "kind":
+        return { sql: `ORDER BY c."kind" ASC, c."installable" DESC, c."rankScore" DESC`, params: [] };
+      case "publisher":
+        return { sql: `ORDER BY c."publisherName" ASC, c."rankScore" DESC`, params: [] };
+      case "stars":
+        return { sql: `ORDER BY c."installable" DESC, c."stars" DESC, c."rankScore" DESC`, params: [] };
+      case "rank":
+      default:
+        return { sql: `ORDER BY c."installable" DESC, c."rankScore" DESC`, params: [] };
+    }
+  }
+
   const spamPenalty = allowTestSpam
     ? ""
     : `CASE WHEN (lower(c."name") LIKE '%\\_test\\_mcp%' ESCAPE '\\' OR lower(c."name") LIKE '%my\\_test%' ESCAPE '\\' OR lower(c."name") LIKE '%-test\\_m%' ESCAPE '\\' OR lower(c."id") LIKE '%badroobot%') THEN 1 ELSE 0 END ASC, `;
@@ -343,8 +380,6 @@ function orderBySql(
     orderParams.push(preferredKind);
   }
 
-  // Discount stars inherited from mega-monorepo subpaths (/tree/, awesome-list-claim)
-  // so a single skill inside an 80k-star templates repo does not outrank standalone official tools.
   const effectiveStars = `CASE WHEN c."hitJson" LIKE '%/tree/%' OR c."hitJson" LIKE '%awesome-list-claim%' THEN (COALESCE(c."stars", 0) / 20) ELSE COALESCE(c."stars", 0) END`;
 
   let exactBoost = "";
@@ -395,13 +430,80 @@ function orderBySql(
   }
 }
 
-export async function searchCatalogD1(query: CatalogQuery): Promise<CatalogListResponse | null> {
-  const db = getD1();
-  if (!db) return null;
+let cachedKindPages: Record<string, CatalogListResponse> | null | undefined;
+async function getPrecomputedKindPages(): Promise<Record<string, CatalogListResponse> | null> {
+  if (cachedKindPages !== undefined) return cachedKindPages;
+  cachedKindPages = await readPrecomputedJson<Record<string, CatalogListResponse>>("kind-pages.json");
+  return cachedKindPages;
+}
 
+let cachedHomeLists: { mcp?: CatalogListResponse; skill?: CatalogListResponse } | null | undefined;
+async function getPrecomputedHomeLists(): Promise<{ mcp?: CatalogListResponse; skill?: CatalogListResponse } | null> {
+  if (cachedHomeLists !== undefined) return cachedHomeLists;
+  cachedHomeLists = await readPrecomputedJson<{ mcp?: CatalogListResponse; skill?: CatalogListResponse }>("home-lists.json");
+  return cachedHomeLists;
+}
+
+async function tryPrecomputedCatalog(query: CatalogQuery): Promise<CatalogListResponse | null> {
+  const hasSecondaryFilter = Boolean(
+    query.q?.trim() ||
+    query.goal ||
+    query.category ||
+    query.source ||
+    query.publisher ||
+    query.installability ||
+    query.transport ||
+    query.host,
+  );
+  if (hasSecondaryFilter) return null;
+
+  const kindKey = query.kind && query.kind !== "all" ? query.kind : "all";
+  const instKey = query.installable === "1" || query.installable === "true" ? "1" : "0";
+  const page = query.page ?? 1;
+  const pageSize = query.pageSize ?? 24;
+
+  // Zero-D1 fast path for homepage curated MCP / Skills lists
+  if (page === 1 && instKey === "1") {
+    if (kindKey === "mcp" && pageSize === 48 && (!query.sort || query.sort === "rank")) {
+      const home = await getPrecomputedHomeLists();
+      if (home?.mcp) return home.mcp;
+    }
+    if (kindKey === "skill" && pageSize === 60 && query.sort === "stars") {
+      const home = await getPrecomputedHomeLists();
+      if (home?.skill) return home.skill;
+    }
+  }
+
+  // Zero-D1 fast path for marketplace tab page-1 and facets=only requests
+  const sortKey = query.sort === "stars" ? "stars" : (!query.sort || query.sort === "rank" || query.sort === "relevance") ? "rank" : null;
+  if (sortKey && (query.facets === "only" || (page === 1 && pageSize === 24))) {
+    const pages = await getPrecomputedKindPages();
+    const hit = pages?.[`${kindKey}:${instKey}:${sortKey}`];
+    if (hit) {
+      return query.facets === "only"
+        ? { ...hit, items: [] }
+        : query.facets === false
+        ? { ...hit, facets: EMPTY_FACETS }
+        : hit;
+    }
+  }
+  return null;
+}
+
+export async function searchCatalogD1(query: CatalogQuery): Promise<CatalogListResponse | null> {
   const cKey = d1CacheKey(query);
   const cached = getCachedD1(cKey);
   if (cached) return cached;
+
+  // Serve homepage, default marketplace tabs, and facets=only from static assets (0 D1 reads)
+  const precomputed = await tryPrecomputedCatalog(query);
+  if (precomputed) {
+    setCachedD1(cKey, precomputed);
+    return precomputed;
+  }
+
+  const db = getD1();
+  if (!db) return null;
 
   try {
     return await executeD1Search(db, cKey, query);
@@ -555,7 +657,18 @@ async function executeD1Search(db: D1Binding, cKey: string, query: CatalogQuery)
 
   let ctx = makeFromWhere(ftsQuery);
   let total = 0;
-  if (!ftsQuery && !whereSql) {
+  const kindKey = query.kind && query.kind !== "all" ? query.kind : "all";
+  const instKey = query.installable === "1" || query.installable === "true" ? "1" : "0";
+  const onlyKindOrInst = !ftsQuery && !query.goal && !query.category && !query.source && !query.publisher && !query.installability && !query.transport && !query.host;
+
+  if (onlyKindOrInst) {
+    const pages = await getPrecomputedKindPages();
+    const preTotal = pages?.[`${kindKey}:${instKey}:rank`]?.total;
+    if (typeof preTotal === "number") {
+      total = preTotal;
+    }
+  }
+  if (total === 0 && !ftsQuery && !whereSql) {
     const preCounts = await readPrecomputedJson<{ distinctTools?: number; uniqueListings?: number }>("counts.json");
     if (preCounts && typeof preCounts.distinctTools === "number") {
       total = preCounts.distinctTools;
@@ -563,7 +676,7 @@ async function executeD1Search(db: D1Binding, cKey: string, query: CatalogQuery)
   }
   if (total === 0) {
     const countRow = await db
-      .prepare(`SELECT COUNT(DISTINCT c."dk") AS cnt ${ctx.fromSql} ${ctx.fullWhere}`)
+      .prepare(`SELECT COUNT(*) AS cnt ${ctx.fromSql} ${ctx.fullWhere}`)
       .bind(...ctx.fullParams)
       .first<{ cnt: number }>();
     total = countRow?.cnt ?? 0;
@@ -572,7 +685,7 @@ async function executeD1Search(db: D1Binding, cKey: string, query: CatalogQuery)
   if (total === 0 && ftsFallbackQuery && ftsFallbackQuery !== ftsQuery) {
     const fallbackCtx = makeFromWhere(ftsFallbackQuery);
     const fbCount = await db
-      .prepare(`SELECT COUNT(DISTINCT c."dk") AS cnt ${fallbackCtx.fromSql} ${fallbackCtx.fullWhere}`)
+      .prepare(`SELECT COUNT(*) AS cnt ${fallbackCtx.fromSql} ${fallbackCtx.fullWhere}`)
       .bind(...fallbackCtx.fullParams)
       .first<{ cnt: number }>();
     if ((fbCount?.cnt ?? 0) > 0) {
@@ -582,14 +695,14 @@ async function executeD1Search(db: D1Binding, cKey: string, query: CatalogQuery)
   }
 
   if (total === 0 && singleRawToken) {
+    // Prefix-only indexed lookup (never leading-wildcard LIKE '%...' which full-scans 68,933 rows).
     const prefixPat = `${escapeLike(singleRawToken.slice(0, 2))}%`;
-    const suffixPat = `%${escapeLike(singleRawToken.slice(-3))}`;
     const typoWhere = whereSql
-      ? `${whereSql} AND (lower(c."name") LIKE ? ESCAPE '\\' OR lower(c."slug") LIKE ? ESCAPE '\\' OR lower(c."name") LIKE ? ESCAPE '\\' OR lower(c."slug") LIKE ? ESCAPE '\\')`
-      : `WHERE (lower(c."name") LIKE ? ESCAPE '\\' OR lower(c."slug") LIKE ? ESCAPE '\\' OR lower(c."name") LIKE ? ESCAPE '\\' OR lower(c."slug") LIKE ? ESCAPE '\\')`;
+      ? `${whereSql} AND (lower(c."slug") LIKE ? ESCAPE '\\' OR lower(c."name") LIKE ? ESCAPE '\\')`
+      : `WHERE (lower(c."slug") LIKE ? ESCAPE '\\' OR lower(c."name") LIKE ? ESCAPE '\\')`;
     const candidates = await db
-      .prepare(`SELECT c."dk", c."name", c."slug", c."hitJson" FROM "CatalogListing" c ${typoWhere} ORDER BY c."installable" DESC, c."rankScore" DESC LIMIT 200`)
-      .bind(...params, prefixPat, prefixPat, suffixPat, suffixPat)
+      .prepare(`SELECT c."dk", c."name", c."slug", c."hitJson" FROM "CatalogListing" c ${typoWhere} LIMIT 60`)
+      .bind(...params, prefixPat, prefixPat)
       .all<{ dk: string; name: string; slug: string; hitJson: string }>();
     const seenDk = new Set<string>();
     const rawMatched: CatalogHit[] = [];
@@ -620,62 +733,17 @@ async function executeD1Search(db: D1Binding, cKey: string, query: CatalogQuery)
 
   const { activeFts, fromSql, fullWhere, fullParams } = ctx;
 
+  // Never execute 7 parallel GROUP BY full-slice D1 scans per filtered request.
+  // Serve precomputed per-kind or global facets from static assets (0 D1 reads).
   let facets: CatalogFacets = EMPTY_FACETS;
   if (query.facets !== false) {
-    const isUnfiltered = !activeFts && !whereSql;
-    if (isUnfiltered) {
+    const pages = await getPrecomputedKindPages();
+    const kindFacets = pages?.[`${kindKey}:${instKey}:rank`]?.facets;
+    if (kindFacets) {
+      facets = kindFacets;
+    } else {
       const pre = await readPrecomputedJson<CatalogFacets>("facets.json");
       if (pre) facets = pre;
-    } else {
-      type FacetRow = { k: string | null; cnt: number };
-      const groupQuery = (col: string, limit?: number) =>
-        db
-          .prepare(
-            `SELECT c."${col}" AS k, COUNT(DISTINCT c."dk") AS cnt ${fromSql} ${fullWhere} GROUP BY c."${col}" ORDER BY cnt DESC${limit ? ` LIMIT ${limit}` : ""}`,
-          )
-          .bind(...fullParams)
-          .all<FacetRow>();
-
-      const [
-        kindsRes,
-        goalsRes,
-        categoriesRes,
-        sourcesRes,
-        publishersRes,
-        installabilityRes,
-        transportsRes,
-        preFacets,
-      ] = await Promise.all([
-        groupQuery("kind"),
-        groupQuery("goal"),
-        groupQuery("category", 25),
-        groupQuery("source", 50),
-        groupQuery("publisherName", 25),
-        groupQuery("installability"),
-        groupQuery("transport"),
-        readPrecomputedJson<CatalogFacets>("facets.json"),
-      ]);
-
-      const toEntries = (rows: FacetRow[], limit = 50): Array<[string, number]> =>
-        rows
-          .filter((r): r is { k: string; cnt: number } => Boolean(r.k))
-          .slice(0, limit)
-          .map((r) => [r.k, r.cnt]);
-
-      facets = {
-        kinds: toEntries(kindsRes.results),
-        goals: toEntries(goalsRes.results).map(([id, count]) => ({
-          id,
-          label: GOAL_LABELS[id] ?? id,
-          count,
-        })),
-        categories: toEntries(categoriesRes.results, 20),
-        sources: toEntries(sourcesRes.results),
-        publishers: toEntries(publishersRes.results, 20),
-        installability: toEntries(installabilityRes.results),
-        transports: toEntries(transportsRes.results),
-        hosts: preFacets?.hosts ?? [],
-      };
     }
   }
 
@@ -702,27 +770,16 @@ async function executeD1Search(db: D1Binding, cKey: string, query: CatalogQuery)
   const preferredKind = detectKindIntent(query.q, query.kind);
   const readPdfIntent = Boolean(query.q && /\bread\b.*\bpdfs?\b|\bpdfs?\b.*\bread\b/i.test(query.q));
   const order = orderBySql(query.sort, Boolean(activeFts), allowTestSpam, exactSlug, readPdfIntent, preferredKind);
-  const fetchLimit = Math.min(100, pageSize + 12);
+  const fetchLimit = Math.min(100, pageSize + 16);
+
+  // Direct index-backed pagination (no WITH ordered AS MATERIALIZED full-table sort).
   const rowsRes = await db
-    .prepare(
-      `WITH ordered AS MATERIALIZED (
-        SELECT c."id", c."dk" ${fromSql} ${fullWhere} ${order.sql}
-      ),
-      numbered AS (
-        SELECT "id", "dk", ROW_NUMBER() OVER () AS _ord FROM ordered
-      ),
-      deduped AS (
-        SELECT "id", _ord, ROW_NUMBER() OVER (PARTITION BY "dk" ORDER BY _ord ASC) AS _rn FROM numbered
-      ),
-      paged AS (
-        SELECT "id", _ord FROM deduped WHERE _rn = 1 ORDER BY _ord ASC LIMIT ? OFFSET ?
-      )
-      SELECT c."hitJson" FROM paged p JOIN "CatalogListing" c ON c."id" = p."id" ORDER BY p._ord ASC`,
-    )
+    .prepare(`SELECT c."hitJson" ${fromSql} ${fullWhere} ${order.sql} LIMIT ? OFFSET ?`)
     .bind(...fullParams, ...order.params, fetchLimit, offset)
     .all<{ hitJson: string }>();
 
-  const items = dedupeSearchHits(rowsRes.results.map((r) => JSON.parse(r.hitJson) as CatalogHit)).slice(0, pageSize);
+  const parsedHits = rowsRes.results.map((r) => JSON.parse(r.hitJson) as CatalogHit);
+  const items = demoteTestSpam(dedupeSearchHits(parsedHits), allowTestSpam).slice(0, pageSize);
 
   const out: CatalogListResponse = {
     total,
@@ -750,23 +807,37 @@ export async function findListingD1(key: string): Promise<Listing | null> {
   const clean = decoded.replace(/^\//, "");
   const lower = clean.toLowerCase();
 
-  const exact = await db
-    .prepare(`SELECT "rowJson" FROM "CatalogListing" WHERE "linkKey" = ? OR "id" = ? LIMIT 1`)
-    .bind(clean, clean)
+  // Separate single-column indexed lookups so SQLite always uses idx_catalog_linkKey / PK
+  const byLinkKey = await db
+    .prepare(`SELECT "rowJson" FROM "CatalogListing" WHERE "linkKey" = ? LIMIT 1`)
+    .bind(clean)
     .first<{ rowJson: string }>();
-  if (exact) return JSON.parse(exact.rowJson) as Listing;
+  if (byLinkKey) return JSON.parse(byLinkKey.rowJson) as Listing;
+
+  const byId = await db
+    .prepare(`SELECT "rowJson" FROM "CatalogListing" WHERE "id" = ? LIMIT 1`)
+    .bind(clean)
+    .first<{ rowJson: string }>();
+  if (byId) return JSON.parse(byId.rowJson) as Listing;
 
   const bySlug = await db
-    .prepare(`SELECT "rowJson" FROM "CatalogListing" WHERE lower("slug") = ? OR lower("name") = ? LIMIT 1`)
-    .bind(lower, lower)
+    .prepare(`SELECT "rowJson" FROM "CatalogListing" WHERE lower("slug") = ? LIMIT 1`)
+    .bind(lower)
     .first<{ rowJson: string }>();
   if (bySlug) return JSON.parse(bySlug.rowJson) as Listing;
 
+  const byName = await db
+    .prepare(`SELECT "rowJson" FROM "CatalogListing" WHERE lower("name") = ? LIMIT 1`)
+    .bind(lower)
+    .first<{ rowJson: string }>();
+  if (byName) return JSON.parse(byName.rowJson) as Listing;
+
   if (lower.length >= 3) {
+    // Exact suffix alias or prefix-only indexed lookup (never leading-wildcard LIKE '%-foo' which full-scans 68,933 rows on every 404).
     const escapedLower = escapeLike(lower);
     const fuzzy = await db
-      .prepare(`SELECT "rowJson" FROM "CatalogListing" WHERE lower("slug") = ? OR lower("slug") LIKE ? ESCAPE '\\' OR lower("slug") LIKE ? ESCAPE '\\' LIMIT 1`)
-      .bind(`${lower}-mcp-server`, `%-${escapedLower}`, `${escapedLower}-%`)
+      .prepare(`SELECT "rowJson" FROM "CatalogListing" WHERE lower("slug") = ? OR lower("slug") LIKE ? ESCAPE '\\' LIMIT 1`)
+      .bind(`${lower}-mcp-server`, `${escapedLower}-%`)
       .first<{ rowJson: string }>();
     if (fuzzy) return JSON.parse(fuzzy.rowJson) as Listing;
   }
@@ -784,7 +855,16 @@ export async function findTwinsD1(dk: string, excludeId: string): Promise<Listin
   return res.results.map((r) => JSON.parse(r.rowJson) as Listing);
 }
 
+let cachedRelatedByGoal: Record<string, Listing[]> | null | undefined;
+
 export async function findRelatedD1(goal: string, excludeId: string, limit = 6): Promise<Listing[]> {
+  if (cachedRelatedByGoal === undefined) {
+    cachedRelatedByGoal = await readPrecomputedJson<Record<string, Listing[]>>("related-by-goal.json");
+  }
+  const pre = cachedRelatedByGoal?.[goal];
+  if (pre && pre.length > 0) {
+    return pre.filter((r) => r.id !== excludeId).slice(0, limit);
+  }
   const db = getD1();
   if (!db) return [];
   const res = await db

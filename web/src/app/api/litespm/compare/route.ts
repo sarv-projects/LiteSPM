@@ -125,6 +125,13 @@ export async function GET(request: NextRequest) {
     );
   } catch (error) {
     console.error("litespm compare failed", error);
+    const msg = error instanceof Error ? error.message : String(error);
+    if (msg.includes("D1_ERROR") || msg.includes("row read limit")) {
+      return NextResponse.json(
+        { error: "Catalog temporarily hit the daily database read quota. Please retry shortly." },
+        { status: 503, headers: { "Retry-After": "60" } },
+      );
+    }
     return NextResponse.json({ error: "Failed to compare packages" }, { status: 500 });
   }
 }

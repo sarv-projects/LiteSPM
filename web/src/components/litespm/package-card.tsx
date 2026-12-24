@@ -13,24 +13,7 @@ import { shellArg } from "@/lib/litespm/shell";
 import { NavLink } from "./nav-link";
 import { AvailabilityBadge, KindBadge } from "./primitives";
 
-const MAX_PREFETCH_CACHE = 100;
 export const PACKAGE_DETAIL_PREFETCH_CACHE = new Map<string, unknown>();
-
-function prefetchPackage(linkKey: string) {
-  if (PACKAGE_DETAIL_PREFETCH_CACHE.has(linkKey)) return;
-  fetch(`/api/litespm/package/${encodeURIComponent(linkKey)}`)
-    .then((r) => (r.status === 404 ? null : r.json()))
-    .then((data) => {
-      if (data?.found && data.detail) {
-        if (PACKAGE_DETAIL_PREFETCH_CACHE.size >= MAX_PREFETCH_CACHE) {
-          const oldestKey = PACKAGE_DETAIL_PREFETCH_CACHE.keys().next().value;
-          if (oldestKey !== undefined) PACKAGE_DETAIL_PREFETCH_CACHE.delete(oldestKey);
-        }
-        PACKAGE_DETAIL_PREFETCH_CACHE.set(linkKey, data);
-      }
-    })
-    .catch(() => {});
-}
 
 /**
  * One catalog row, as a card. Everything on it is clickable through to the
@@ -69,7 +52,6 @@ export function PackageCard({
       initial={{ opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.16, delay: Math.min(index, 6) * 0.025, ease: "easeOut" }}
-      onMouseEnter={() => prefetchPackage(hit.linkKey)}
       className={cn(
         "group relative flex flex-col min-w-0 max-w-full overflow-hidden rounded-2xl border border-border/75 bg-card p-4 transition-all duration-150 hover:-translate-y-0.5 hover:border-brand/50 hover:shadow-[0_12px_28px_-14px_rgba(16,185,129,0.28)]",
         compact && "p-3.5",

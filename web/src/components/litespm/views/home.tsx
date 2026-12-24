@@ -376,16 +376,29 @@ export function HomeView() {
       .then((data: { items: TrendingItem[] }) => setTrending(data.items ?? []))
       .catch(() => {});
 
-    Promise.all([
-      fetch("/api/litespm/list?sort=rank&kind=mcp&installable=1&pageSize=48&facets=0", opts).then((r) => {
+    fetch("/data/precomputed/home-lists.json", opts)
+      .then((r) => {
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
-        return r.json() as Promise<CatalogListResponse>;
-      }),
-      fetch("/api/litespm/list?sort=stars&kind=skill&installable=1&pageSize=60&facets=0", opts).then((r) => {
-        if (!r.ok) throw new Error(`HTTP ${r.status}`);
-        return r.json() as Promise<CatalogListResponse>;
-      }),
-    ])
+        return r.json() as Promise<{ mcp?: CatalogListResponse; skill?: CatalogListResponse }>;
+      })
+      .then((pre) => {
+        if (pre?.mcp?.items && pre?.skill?.items) {
+          return [pre.mcp, pre.skill] as const;
+        }
+        throw new Error("Incomplete precomputed home lists");
+      })
+      .catch(() =>
+        Promise.all([
+          fetch("/api/litespm/list?sort=rank&kind=mcp&installable=1&pageSize=48&facets=0", opts).then((r) => {
+            if (!r.ok) throw new Error(`HTTP ${r.status}`);
+            return r.json() as Promise<CatalogListResponse>;
+          }),
+          fetch("/api/litespm/list?sort=stars&kind=skill&installable=1&pageSize=60&facets=0", opts).then((r) => {
+            if (!r.ok) throw new Error(`HTTP ${r.status}`);
+            return r.json() as Promise<CatalogListResponse>;
+          }),
+        ]),
+      )
       .then(([mcpData, skillData]) => {
         setTopMcp(curateTopMcp(mcpData.items ?? [], 6));
         setTopSkills(dedupeTopHits(skillData.items ?? [], 6, 1));

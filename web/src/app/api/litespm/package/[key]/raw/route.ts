@@ -53,13 +53,21 @@ export async function GET(request: NextRequest, { params }: Props) {
     detail = await getPackageDetail(decodedKey);
   } catch (error) {
     console.error("litespm raw package detail failed", error);
-    return new NextResponse("# Error Loading Package\n\nFailed to load package details from the LiteSPM catalog.\n", {
-      status: 500,
-      headers: {
-        "Content-Type": "text/markdown; charset=utf-8",
-        "Cache-Control": "no-store",
+    const msg = error instanceof Error ? error.message : String(error);
+    const isQuota = msg.includes("D1_ERROR") || msg.includes("row read limit");
+    return new NextResponse(
+      isQuota
+        ? "# Temporarily Unavailable\n\nCatalog database read quota reached. Please retry shortly.\n"
+        : "# Error Loading Package\n\nFailed to load package details from the LiteSPM catalog.\n",
+      {
+        status: isQuota ? 503 : 500,
+        headers: {
+          "Content-Type": "text/markdown; charset=utf-8",
+          "Cache-Control": "no-store",
+          ...(isQuota ? { "Retry-After": "60" } : {}),
+        },
       },
-    });
+    );
   }
   if (!detail.found || !detail.detail) {
     const safeKey = decodedKey.replace(/[`\r\n\x00-\x1f\x7f<>[\]()]/g, "").slice(0, 120);

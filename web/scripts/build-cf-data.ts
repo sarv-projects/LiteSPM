@@ -62,7 +62,85 @@ writeFileSync(
     hosts: (dataset.hosts?.length ? dataset.hosts : HOSTS).map((h) => ({ id: h.id, name: h.name })),
   }),
 );
+
+// Precompute homepage lists (0 D1 reads + 0 Worker invocations on `/`)
+const [homeMcp, homeSkills] = await Promise.all([
+  searchCatalog({ sort: "rank", kind: "mcp", installable: "1", pageSize: 48, facets: false, compact: true, bypassCache: true }),
+  searchCatalog({ sort: "stars", kind: "skill", installable: "1", pageSize: 60, facets: false, compact: true, bypassCache: true }),
+]);
+writeFileSync(path.join(outDir, "home-lists.json"), JSON.stringify({ mcp: homeMcp, skill: homeSkills }));
+
+// Precompute page-1 results + facets for default/kind tabs (0 D1 reads on marketplace tab clicks)
+const kindPages: Record<string, unknown> = {};
+for (const kindKey of ["all", "mcp", "skill", "plugin"] as const) {
+  for (const inst of ["1", "0"] as const) {
+    for (const sortKey of ["rank", "stars"] as const) {
+      const k = `${kindKey}:${inst}:${sortKey}`;
+      const res = await searchCatalog({
+        kind: kindKey === "all" ? undefined : kindKey,
+        installable: inst === "1" ? "1" : undefined,
+        sort: sortKey,
+        page: 1,
+        pageSize: 24,
+        facets: true,
+        compact: true,
+        bypassCache: true,
+      });
+      kindPages[k] = res;
+    }
+  }
+}
+writeFileSync(path.join(outDir, "kind-pages.json"), JSON.stringify(kindPages));
+
+// Precompute top 12 installable listings per goal for relatedListings() (0 D1 reads on package pages)
+const relatedByGoal: Record<string, unknown[]> = {};
+const byGoalBuckets = new Map<string, typeof dataset.rows>();
+for (const row of dataset.rows) {
+  if (!availabilityOf(row).installable) continue;
+  const g = classifyListing(row);
+  let bucket = byGoalBuckets.get(g);
+  if (!bucket) {
+    bucket = [];
+    byGoalBuckets.set(g, bucket);
+  }
+  bucket.push(row);
+}
+for (const [g, rows] of byGoalBuckets.entries()) {
+  rows.sort((a, b) => (b.rankScore ?? 0) - (a.rankScore ?? 0));
+  relatedByGoal[g] = rows.slice(0, 12).map((r) => ({
+    id: r.id,
+    linkKey: r.linkKey ?? r.slug,
+    name: r.name,
+    slug: r.slug,
+    kind: r.kind,
+    summary: (r.summary ?? "").slice(0, 320),
+    category: r.category ?? "",
+    publisher: r.publisher,
+    rankScore: r.rankScore ?? 0,
+    installability: r.installability,
+    transport: r.transport,
+    url: r.url,
+    command: r.command,
+    skillSource: r.skillSource,
+    artifact: r.artifact,
+  }));
+}
+writeFileSync(path.join(outDir, "related-by-goal.json"), JSON.stringify(relatedByGoal));
+
+// Precompute top 5,000 installable package keys for /sitemap.xml (0 D1 reads on sitemap crawls)
+const sitemapPackages = dataset.rows
+  .filter((r) => availabilityOf(r).installable)
+  .sort((a, b) => (b.rankScore ?? 0) - (a.rankScore ?? 0))
+  .slice(0, 5000)
+  .map((r) => r.linkKey || r.slug || r.id);
+writeFileSync(path.join(outDir, "sitemap-packages.json"), JSON.stringify(sitemapPackages));
+
 console.log("Wrote precomputed JSONs to", outDir);
+
+if (process.argv.includes("--precomputed-only")) {
+  console.log("Skipping D1 seed generation (--precomputed-only)");
+  process.exit(0);
+}
 
 // Generate D1 schema + seed files
 const schemaSql = `

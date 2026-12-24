@@ -121,18 +121,31 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         });
       }
 
-      const d1 = getD1();
-      if (d1) {
-        const res = await d1
-          .prepare("SELECT linkKey, slug, id FROM CatalogListing WHERE installable = 1 ORDER BY rankScore DESC LIMIT 5000")
-          .all<{ linkKey?: string | null; slug?: string | null; id: string }>();
-        for (const pkg of res.results ?? []) {
+      // Read precomputed top 5,000 installable package keys from static assets (0 D1 reads).
+      const prePackages = await readPrecomputedJson<string[]>("sitemap-packages.json").catch(() => null);
+      if (prePackages && prePackages.length > 0) {
+        for (const key of prePackages) {
           routes.push({
-            url: `${baseUrl}/package/${encodeURIComponent(pkg.linkKey || pkg.slug || pkg.id).replace(/%3A/g, ":")}`,
+            url: `${baseUrl}/package/${encodeURIComponent(key).replace(/%3A/g, ":")}`,
             lastModified: releaseDate,
             changeFrequency: "weekly",
             priority: 0.6,
           });
+        }
+      } else {
+        const d1 = getD1();
+        if (d1) {
+          const res = await d1
+            .prepare("SELECT linkKey, slug, id FROM CatalogListing WHERE installable = 1 ORDER BY rankScore DESC LIMIT 5000")
+            .all<{ linkKey?: string | null; slug?: string | null; id: string }>();
+          for (const pkg of res.results ?? []) {
+            routes.push({
+              url: `${baseUrl}/package/${encodeURIComponent(pkg.linkKey || pkg.slug || pkg.id).replace(/%3A/g, ":")}`,
+              lastModified: releaseDate,
+              changeFrequency: "weekly",
+              priority: 0.6,
+            });
+          }
         }
       }
       return routes;

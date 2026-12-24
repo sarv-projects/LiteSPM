@@ -68,11 +68,6 @@ export function PackageView({ linkKey, initial }: { linkKey: string; initial?: P
     const onFound = (detail: PackageDetailData) => {
       document.title = `${displayPackageName(detail.name)} — LiteSPM`;
       recordView({ linkKey: detail.linkKey, name: detail.name, kind: detail.kind });
-      fetch("/api/litespm/view", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ linkKey: detail.linkKey, kind: detail.kind, name: detail.name }),
-      }).catch(() => {});
     };
     // The server already rendered this row: record the view, skip the fetch.
     if (initial) {

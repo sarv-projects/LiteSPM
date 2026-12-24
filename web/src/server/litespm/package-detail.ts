@@ -146,7 +146,7 @@ export async function getPackageDetail(key: string): Promise<PackageDetailRespon
   const availability = availabilityOf(row);
   const goal = classifyListing(row);
   const src = resolveOriginalSource(row);
-  const relatedPool = useD1 ? await findRelatedD1(goal, row.id, 30) : dataset!.rows;
+  const relatedPool = useD1 ? await findRelatedD1(goal, row.id, 12) : dataset!.rows;
   const related = relatedListings(row, relatedPool, {
     goalOf: (r) => classifyListing(r),
     limit: 6,

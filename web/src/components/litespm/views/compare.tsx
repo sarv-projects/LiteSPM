@@ -69,7 +69,7 @@ export function CompareView({ keys }: { keys: string[] }) {
     let cancelled = false;
     setSearching(true);
     const timer = setTimeout(() => {
-      fetch(`/api/litespm/list?q=${encodeURIComponent(q)}&pageSize=${SEARCHABLE_COUNT}&sort=relevance`)
+      fetch(`/api/litespm/list?q=${encodeURIComponent(q)}&pageSize=${SEARCHABLE_COUNT}&sort=relevance&facets=0`)
         .then((r) => {
           if (!r.ok) throw new Error(`HTTP ${r.status}`);
           return r.json();
