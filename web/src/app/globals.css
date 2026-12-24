@@ -159,21 +159,23 @@
   }
 }
 
-/* Slim, branded scrollbars for long lists. */
-* {
-  scrollbar-width: thin;
-  scrollbar-color: color-mix(in oklch, var(--brand) 35%, transparent) transparent;
-}
-*::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
-}
-*::-webkit-scrollbar-thumb {
-  background: color-mix(in oklch, var(--brand) 30%, transparent);
-  border-radius: 999px;
-}
-*::-webkit-scrollbar-track {
-  background: transparent;
+@layer base {
+  /* Slim, branded scrollbars for long lists (layered so .no-scrollbar in @layer utilities wins). */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in oklch, var(--brand) 35%, transparent) transparent;
+  }
+  *::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  *::-webkit-scrollbar-thumb {
+    background: color-mix(in oklch, var(--brand) 30%, transparent);
+    border-radius: 999px;
+  }
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
 }
 
 /* Subtle hero grid. */

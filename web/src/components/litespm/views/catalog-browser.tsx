@@ -294,7 +294,7 @@ export function CatalogBrowser({ query, tab }: { query: ExploreQuery; tab: Marke
             value={searchText}
             onChange={(e) => setSearchText(e.target.value)}
             maxLength={200}
-            placeholder={`Search ${TAB_NOUN[tab]} — name, publisher, summary, command…`}
+            placeholder={`Search ${TAB_NOUN[tab]}…`}
             autoComplete="off"
             spellCheck={false}
             className="h-full min-w-0 flex-1 bg-transparent text-[13.5px] outline-none placeholder:text-muted-foreground/70 [&::-webkit-search-cancel-button]:hidden"
@@ -325,14 +325,14 @@ export function CatalogBrowser({ query, tab }: { query: ExploreQuery; tab: Marke
             </span>
           )}
         </Button>
-        <div className="flex items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-1.5">
           <Select
             value={query.sort ?? (query.q ? "relevance" : "rank")}
             onValueChange={(v) => setParam("sort", v === "rank" && !query.q ? undefined : (v as SortKey))}
           >
-            <SelectTrigger className="h-11 w-[160px] rounded-xl text-[12.5px]" aria-label="Sort">
-              <SlidersHorizontal className="h-3.5 w-3.5 text-muted-foreground" />
-              <SelectValue />
+            <SelectTrigger className="h-11 min-w-[152px] shrink-0 rounded-xl px-3 text-[12.5px]" aria-label="Sort">
+              <SlidersHorizontal className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+              <SelectValue placeholder="Top ranked" />
             </SelectTrigger>
             <SelectContent className="z-50 border border-border bg-popover text-popover-foreground shadow-xl">
               <SelectItem value="rank">Top ranked</SelectItem>

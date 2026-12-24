@@ -517,7 +517,7 @@ export function HomeView() {
                     aria-pressed={installMode === "npm"}
                     onClick={() => setInstallMode("npm")}
                     className={cn(
-                      "rounded-md px-2.5 py-0.5 transition-colors",
+                      "min-h-[44px] min-w-[44px] rounded-md px-3 py-2 transition-colors sm:min-h-0 sm:min-w-0 sm:px-2.5 sm:py-0.5",
                       installMode === "npm"
                         ? "bg-brand text-brand-foreground font-semibold shadow-xs"
                         : "text-muted-foreground hover:text-foreground",
@@ -530,7 +530,7 @@ export function HomeView() {
                     aria-pressed={installMode === "npx"}
                     onClick={() => setInstallMode("npx")}
                     className={cn(
-                      "rounded-md px-2.5 py-0.5 transition-colors",
+                      "min-h-[44px] min-w-[44px] rounded-md px-3 py-2 transition-colors sm:min-h-0 sm:min-w-0 sm:px-2.5 sm:py-0.5",
                       installMode === "npx"
                         ? "bg-brand text-brand-foreground font-semibold shadow-xs"
                         : "text-muted-foreground hover:text-foreground",
@@ -543,7 +543,7 @@ export function HomeView() {
                     aria-pressed={installMode === "curl"}
                     onClick={() => setInstallMode("curl")}
                     className={cn(
-                      "rounded-md px-2.5 py-0.5 transition-colors",
+                      "min-h-[44px] min-w-[44px] rounded-md px-3 py-2 transition-colors sm:min-h-0 sm:min-w-0 sm:px-2.5 sm:py-0.5",
                       installMode === "curl"
                         ? "bg-brand text-brand-foreground font-semibold shadow-xs"
                         : "text-muted-foreground hover:text-foreground",
@@ -556,7 +556,7 @@ export function HomeView() {
                     aria-pressed={installMode === "powershell"}
                     onClick={() => setInstallMode("powershell")}
                     className={cn(
-                      "rounded-md px-2.5 py-0.5 transition-colors",
+                      "min-h-[44px] min-w-[44px] rounded-md px-3 py-2 transition-colors sm:min-h-0 sm:min-w-0 sm:px-2.5 sm:py-0.5",
                       installMode === "powershell"
                         ? "bg-brand text-brand-foreground font-semibold shadow-xs"
                         : "text-muted-foreground hover:text-foreground",
@@ -601,10 +601,10 @@ export function HomeView() {
               )}
             </div>
 
-            <div className="mt-5 flex flex-wrap items-center gap-3">
+            <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
               <Button
                 size="lg"
-                className="btn-shine litespm-keycap h-11 rounded-xl bg-brand px-5 text-[14px] font-semibold text-brand-foreground hover:bg-brand/90"
+                className="btn-shine litespm-keycap h-11 w-full rounded-xl bg-brand px-5 text-[14px] font-semibold text-brand-foreground hover:bg-brand/90 sm:w-auto"
                 onClick={() => navigate(exploreHash({ installable: "1" }, "all"))}
               >
                 Browse marketplace <ArrowRight className="h-4 w-4" />
@@ -612,21 +612,18 @@ export function HomeView() {
               <Button
                 size="lg"
                 variant="outline"
-                className="h-11 rounded-xl px-5 text-[14px]"
+                className="h-11 w-full rounded-xl px-5 text-[14px] sm:w-auto"
                 onClick={() => navigate("/bundles")}
               >
                 Starter bundles
               </Button>
             </div>
 
-            <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-border/50 pt-4 text-[12.5px] text-muted-foreground">
+            <div className="mt-6 grid grid-cols-2 gap-x-4 gap-y-1.5 border-t border-border/50 pt-4 text-[12.5px] text-muted-foreground sm:flex sm:flex-wrap sm:items-center">
               <span>Local-first</span>
-              <span aria-hidden="true">·</span>
-              <span>No account required</span>
-              <span aria-hidden="true">·</span>
-              <span>Free &amp; open source</span>
-              <span aria-hidden="true">·</span>
-              <span>Automatic backup &amp; undo</span>
+              <span className="sm:before:mr-4 sm:before:text-muted-foreground/60 sm:before:content-['·']">No account required</span>
+              <span className="sm:before:mr-4 sm:before:text-muted-foreground/60 sm:before:content-['·']">Free &amp; open source</span>
+              <span className="sm:before:mr-4 sm:before:text-muted-foreground/60 sm:before:content-['·']">Automatic backup &amp; undo</span>
             </div>
           </div>
 

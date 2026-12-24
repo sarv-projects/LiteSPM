@@ -339,6 +339,8 @@ export function TerminalHero({
   const HOLD_DURATION_MS = 2800;
 
   // Sync scenario and immediately show populated state when visitor interrupts via search/chips
+  const prevPresetRef = React.useRef(activePreset);
+  const prevHostRef = React.useRef(activeHost);
   React.useEffect(() => {
     setScenario(activePreset.scenario);
     if (interrupted) {
@@ -348,9 +350,10 @@ export function TerminalHero({
       setTyped("");
       setSpinnerIdx(null);
       setIsHolding(false);
-    } else {
+    } else if (prevPresetRef.current !== activePreset) {
       setRunKey((k) => k + 1);
     }
+    prevPresetRef.current = activePreset;
   }, [activePreset, interrupted, scenarios]);
 
   // Smoothly replay staged line-by-line animation when host changes
@@ -360,22 +363,31 @@ export function TerminalHero({
       setTyped("");
       setSpinnerIdx(null);
       setIsHolding(false);
-    } else {
+    } else if (prevHostRef.current !== activeHost) {
       setRunKey((k) => k + 1);
     }
+    prevHostRef.current = activeHost;
   }, [activeHost, interrupted, lines.length]);
 
-  // Living, looping CLI stream: character-by-character typing -> spinner -> cascade -> hold -> auto-cycle next tab
+  // Living, looping CLI stream: show complete first frame on initial mount (never blank on load/tablet),
+  // respect prefers-reduced-motion, then cycle character-by-character typing -> spinner -> cascade -> hold.
+  const hasMountedOnceRef = React.useRef(false);
   React.useEffect(() => {
     if (!streaming || paused) return;
 
+    const prefersReducedMotion =
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (prefersReducedMotion) {
+      setVisible(lines.length);
+      setTyped("");
+      setSpinnerIdx(null);
+      setIsHolding(false);
+      return;
+    }
+
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout>;
-
-    setVisible(0);
-    setTyped("");
-    setSpinnerIdx(null);
-    setIsHolding(false);
 
     const runLine = (index: number) => {
       if (cancelled) return;
@@ -452,7 +464,19 @@ export function TerminalHero({
       }
     };
 
-    runLine(0);
+    if (!hasMountedOnceRef.current) {
+      hasMountedOnceRef.current = true;
+      setVisible(lines.length);
+      setTyped("");
+      setSpinnerIdx(null);
+      runLine(lines.length);
+    } else {
+      setVisible(0);
+      setTyped("");
+      setSpinnerIdx(null);
+      setIsHolding(false);
+      runLine(0);
+    }
 
     return () => {
       cancelled = true;
@@ -579,22 +603,24 @@ export function TerminalHero({
       </span>
 
       {/* Titlebar: macOS window dots + active config path + segmented scenario tabs + controls */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.07] bg-white/[0.025] px-3.5 py-2.5 sm:px-4">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <span className="flex shrink-0 items-center gap-1.5" aria-hidden="true">
-            <span className="h-2.5 w-2.5 rounded-full bg-zinc-700 transition-colors hover:bg-rose-500/80" />
-            <span className="h-2.5 w-2.5 rounded-full bg-zinc-700 transition-colors hover:bg-amber-400/80" />
-            <span className="h-2.5 w-2.5 rounded-full bg-zinc-700 transition-colors hover:bg-emerald-500/80" />
-          </span>
-          <span className="hidden items-center gap-1.5 truncate font-mono text-[11px] text-zinc-400 sm:inline-flex">
-            <Terminal className="h-3 w-3 shrink-0 text-emerald-400/80" aria-hidden="true" />
-            <span className="truncate text-zinc-300">Terminal — litespm</span>
-          </span>
+      <div className="flex flex-col gap-2 border-b border-white/[0.07] bg-white/[0.025] px-3.5 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:px-4">
+        <div className="flex min-w-0 items-center justify-between gap-2.5 sm:justify-start">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span className="flex shrink-0 items-center gap-1.5" aria-hidden="true">
+              <span className="h-2.5 w-2.5 rounded-full bg-zinc-700 transition-colors hover:bg-rose-500/80" />
+              <span className="h-2.5 w-2.5 rounded-full bg-zinc-700 transition-colors hover:bg-amber-400/80" />
+              <span className="h-2.5 w-2.5 rounded-full bg-zinc-700 transition-colors hover:bg-emerald-500/80" />
+            </span>
+            <span className="inline-flex min-w-0 items-center gap-1.5 truncate font-mono text-[11px] text-zinc-400">
+              <Terminal className="h-3 w-3 shrink-0 text-emerald-400/80" aria-hidden="true" />
+              <span className="truncate text-zinc-300">Terminal — litespm</span>
+            </span>
+          </div>
         </div>
 
         {/* 3 Segmented Scenario Tabs + Replay/Pause/Copy */}
-        <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1">
-          <div className="flex items-center rounded-lg border border-white/[0.07] bg-black/30 p-0.5" role="tablist" aria-label="CLI scenarios">
+        <div className="flex min-w-0 max-w-full items-center justify-between gap-1.5 sm:justify-end sm:gap-1">
+          <div className="flex min-w-0 items-center rounded-lg border border-white/[0.07] bg-black/30 p-0.5" role="tablist" aria-label="CLI scenarios">
             {SCENARIO_ORDER.map((id, idx) => (
               <button
                 key={id}
@@ -617,7 +643,7 @@ export function TerminalHero({
                     tabRefs.current[nextId]?.focus();
                   }
                 }}
-                className={`relative whitespace-nowrap rounded-md px-2 py-1 font-mono text-[10.5px] transition-colors sm:px-2.5 sm:text-[11px] ${
+                className={`relative inline-flex min-h-[44px] items-center whitespace-nowrap rounded-md px-2.5 py-1 font-mono text-[10.5px] transition-colors sm:min-h-0 sm:px-2.5 sm:text-[11px] ${
                   scenario === id ? "font-medium text-white" : "text-zinc-400 hover:text-zinc-200"
                 }`}
               >
@@ -634,70 +660,72 @@ export function TerminalHero({
             ))}
           </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              setPaused((p) => !p);
-              setStreaming(true);
-            }}
-            aria-label={paused ? "Play preview" : "Pause preview"}
-            title={paused ? "Play preview" : "Pause preview"}
-            className="ml-0.5 inline-flex min-h-8 min-w-8 shrink-0 items-center justify-center rounded-md p-1.5 text-zinc-400 transition-colors hover:bg-white/[0.06] hover:text-white sm:ml-1 sm:min-h-0 sm:min-w-0"
-          >
-            {paused ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setPaused(false);
-              hoveredRef.current = false;
-              setStreaming(true);
-              setRunKey((k) => k + 1);
-            }}
-            aria-label="Replay preview"
-            title="Replay preview"
-            className="inline-flex min-h-8 min-w-8 shrink-0 items-center justify-center rounded-md p-1.5 text-zinc-400 transition-colors hover:bg-white/[0.06] hover:text-white sm:min-h-0 sm:min-w-0"
-          >
-            <RotateCcw className="h-3.5 w-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={copyCommand}
-            aria-label={copied ? `Copied for ${hostSpec.name}` : `Copy ${hostSpec.name} command`}
-            title={copied ? `Copied for ${hostSpec.name}` : `Copy ${hostSpec.name} command`}
-            className={`inline-flex min-h-8 min-w-8 shrink-0 items-center justify-center gap-1 rounded-md px-1.5 py-1.5 text-zinc-400 transition-colors hover:bg-white/[0.06] hover:text-white sm:min-h-0 sm:min-w-0 ${
-              copied ? "bg-emerald-500/15 text-emerald-300" : ""
-            }`}
-          >
-            <AnimatePresence mode="wait" initial={false}>
-              {copied ? (
-                <motion.span
-                  key="copied"
-                  initial={{ opacity: 0, scale: 0.8 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  exit={{ opacity: 0, scale: 0.8 }}
-                  transition={{ duration: 0.14 }}
-                  className="inline-flex items-center gap-1"
-                >
-                  <Check className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
-                  <span className="hidden font-mono text-[10px] font-medium text-emerald-300 sm:inline">
-                    Copied
-                  </span>
-                </motion.span>
-              ) : (
-                <motion.span
-                  key="copy"
-                  initial={{ opacity: 0, scale: 0.8 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  exit={{ opacity: 0, scale: 0.8 }}
-                  transition={{ duration: 0.14 }}
-                  className="inline-flex"
-                >
-                  <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                </motion.span>
-              )}
-            </AnimatePresence>
-          </button>
+          <div className="flex shrink-0 items-center gap-0.5 sm:ml-1">
+            <button
+              type="button"
+              onClick={() => {
+                setPaused((p) => !p);
+                setStreaming(true);
+              }}
+              aria-label={paused ? "Play preview" : "Pause preview"}
+              title={paused ? "Play preview" : "Pause preview"}
+              className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-md p-1.5 text-zinc-400 transition-colors hover:bg-white/[0.06] hover:text-white sm:min-h-0 sm:min-w-0"
+            >
+              {paused ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setPaused(false);
+                hoveredRef.current = false;
+                setStreaming(true);
+                setRunKey((k) => k + 1);
+              }}
+              aria-label="Replay preview"
+              title="Replay preview"
+              className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-md p-1.5 text-zinc-400 transition-colors hover:bg-white/[0.06] hover:text-white sm:min-h-0 sm:min-w-0"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={copyCommand}
+              aria-label={copied ? `Copied for ${hostSpec.name}` : `Copy ${hostSpec.name} command`}
+              title={copied ? `Copied for ${hostSpec.name}` : `Copy ${hostSpec.name} command`}
+              className={`inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1 rounded-md px-1.5 py-1.5 text-zinc-400 transition-colors hover:bg-white/[0.06] hover:text-white sm:min-h-0 sm:min-w-0 ${
+                copied ? "bg-emerald-500/15 text-emerald-300" : ""
+              }`}
+            >
+              <AnimatePresence mode="wait" initial={false}>
+                {copied ? (
+                  <motion.span
+                    key="copied"
+                    initial={{ opacity: 0, scale: 0.8 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={{ opacity: 0, scale: 0.8 }}
+                    transition={{ duration: 0.14 }}
+                    className="inline-flex items-center gap-1"
+                  >
+                    <Check className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
+                    <span className="hidden font-mono text-[10px] font-medium text-emerald-300 sm:inline">
+                      Copied
+                    </span>
+                  </motion.span>
+                ) : (
+                  <motion.span
+                    key="copy"
+                    initial={{ opacity: 0, scale: 0.8 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={{ opacity: 0, scale: 0.8 }}
+                    transition={{ duration: 0.14 }}
+                    className="inline-flex"
+                  >
+                    <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                  </motion.span>
+                )}
+              </AnimatePresence>
+            </button>
+          </div>
         </div>
       </div>
 
@@ -721,9 +749,9 @@ export function TerminalHero({
             {lines.slice(0, visible).map((line, i) => (
               <motion.div
                 key={`${activeHost}-${scenario}-${i}`}
-                initial={{ opacity: 0, y: 6, filter: "blur(3px)" }}
-                animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-                transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+                initial={{ opacity: 0, y: 4 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
                 className="whitespace-pre"
               >
                 <FormattedLine line={line} />

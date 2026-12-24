@@ -76,7 +76,7 @@ export function Footer() {
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="LiteSPM on GitHub"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border/70 text-muted-foreground transition-colors hover:border-brand/40 hover:text-brand"
+                className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-border/70 text-muted-foreground transition-colors hover:border-brand/40 hover:text-brand sm:h-8 sm:w-8"
               >
                 <Github className="h-4 w-4" />
               </a>
@@ -85,7 +85,7 @@ export function Footer() {
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="LiteSPM on npm (opens in new tab)"
-                className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border/70 px-2.5 text-[12px] font-medium text-muted-foreground transition-colors hover:border-brand/40 hover:text-brand"
+                className="inline-flex h-11 items-center gap-1.5 rounded-lg border border-border/70 px-3 text-[12px] font-medium text-muted-foreground transition-colors hover:border-brand/40 hover:text-brand sm:h-8 sm:px-2.5"
               >
                 npm
                 <ArrowUpRight className="h-3 w-3" />
@@ -98,13 +98,13 @@ export function Footer() {
               <h3 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
                 {column.title}
               </h3>
-              <ul className="mt-3 space-y-2">
+              <ul className="mt-2 space-y-0.5 sm:mt-3 sm:space-y-2">
                 {column.links.map((link) => (
                   <li key={link.label}>
                     {link.hash ? (
                       <NavLink
                         to={link.hash}
-                        className="text-left text-[13px] text-muted-foreground transition-colors hover:text-brand"
+                        className="inline-flex min-h-[44px] items-center text-left text-[13px] text-muted-foreground transition-colors hover:text-brand sm:min-h-0"
                       >
                         {link.label}
                       </NavLink>
@@ -113,7 +113,7 @@ export function Footer() {
                         href={link.href}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-[13px] text-muted-foreground transition-colors hover:text-brand"
+                        className="inline-flex min-h-[44px] items-center text-[13px] text-muted-foreground transition-colors hover:text-brand sm:min-h-0"
                       >
                         {link.label}
                       </a>

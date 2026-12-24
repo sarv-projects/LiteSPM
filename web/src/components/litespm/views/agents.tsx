@@ -405,7 +405,7 @@ function websiteDomain(url: string): string {
 
 export function AgentCard({ agent }: { agent: AgentRow }) {
   const href = `/agent/${agent.pageId ?? agent.slug}`;
-  const capabilities = [agent.hostId ? "MCP" : null, agent.skill ? "Skills" : null].filter(Boolean).join(" · ");
+  const iface = agent.interface ? shortInterface(agent.interface) : null;
 
   return (
     <NavLink
@@ -417,9 +417,21 @@ export function AgentCard({ agent }: { agent: AgentRow }) {
         <h3 id={`agent-name-${agent.slug}`} className="truncate text-[14px] font-semibold tracking-tight group-hover:text-brand">
           {agent.name}
         </h3>
-        <p className="mt-0.5 truncate text-[11.5px] text-muted-foreground">
-          {[agent.interface ? shortInterface(agent.interface) : null, capabilities].filter(Boolean).join(" · ") || "AI coding app"}
-        </p>
+        <div className="mt-1 flex flex-wrap items-center gap-1">
+          {agent.hostId && (
+            <span className="rounded-md border border-brand/25 bg-brand-soft/60 px-1.5 py-0.2 font-mono text-[10px] font-semibold text-brand">
+              MCP
+            </span>
+          )}
+          {agent.skill && (
+            <span className="rounded-md border border-border/70 bg-muted/50 px-1.5 py-0.2 font-mono text-[10px] font-medium text-muted-foreground">
+              Skills
+            </span>
+          )}
+          {!agent.hostId && !agent.skill && (
+            <span className="text-[11px] text-muted-foreground">{iface || "AI coding app"}</span>
+          )}
+        </div>
       </div>
     </NavLink>
   );
