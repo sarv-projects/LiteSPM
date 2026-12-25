@@ -370,21 +370,10 @@ export function TerminalHero({
   }, [activeHost, interrupted, lines.length]);
 
   // Living, looping CLI stream: show complete first frame on initial mount (never blank on load/tablet),
-  // respect prefers-reduced-motion, then cycle character-by-character typing -> spinner -> cascade -> hold.
+  // then cycle character-by-character typing -> spinner -> cascade -> hold (user can pause anytime).
   const hasMountedOnceRef = React.useRef(false);
   React.useEffect(() => {
     if (!streaming || paused) return;
-
-    const prefersReducedMotion =
-      typeof window !== "undefined" &&
-      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    if (prefersReducedMotion) {
-      setVisible(lines.length);
-      setTyped("");
-      setSpinnerIdx(null);
-      setIsHolding(false);
-      return;
-    }
 
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout>;
